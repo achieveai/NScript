@@ -11,7 +11,7 @@ namespace System.Web.Html
     /// <summary>
     /// Definition for TextAreaElement.
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("HTMLTextAreaElement")]
     public sealed class TextAreaElement : InputElement
     {
         /// <summary>

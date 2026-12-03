@@ -11,7 +11,7 @@ namespace System.Web.Html
     /// <summary>
     /// Definition for TableSectionElement
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("HTMLTableSectionElement")]
     public sealed class TableSectionElement : Element
     {
         private extern TableSectionElement();

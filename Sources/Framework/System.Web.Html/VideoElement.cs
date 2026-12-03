@@ -12,7 +12,7 @@ namespace System.Web.Html
     /// <summary>
     /// Definition for VideoElement.
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("HTMLVideoElement")]
     public class VideoElement : MediaElement
     {
         /// <summary>

@@ -11,7 +11,7 @@ namespace System.Web.Html
     /// <summary>
     /// Definition for AreaElement.
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("HTMLAreaElement")]
     public sealed class AreaElement : Element
     {
         /// <summary>

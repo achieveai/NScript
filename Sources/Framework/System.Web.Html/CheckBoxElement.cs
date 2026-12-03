@@ -11,7 +11,7 @@ namespace System.Web.Html
     /// <summary>
     /// Definition for CheckBoxElement
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("HTMLInputElement")]
     public class CheckBoxElement : InputElement
     {
         internal extern CheckBoxElement();

@@ -11,7 +11,7 @@ namespace System.Web.Html
     /// <summary>
     /// Definition for AudioElement
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("HTMLAudioElement")]
     public sealed class AudioElement : MediaElement
     {
         private extern AudioElement();
