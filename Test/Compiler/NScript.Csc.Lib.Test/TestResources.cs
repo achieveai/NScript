@@ -3,6 +3,7 @@
     using JsCsc.Lib.Serialization;
     using Microsoft.CodeAnalysis;
     using Microsoft.CodeAnalysis.CSharp;
+    using Microsoft.CodeAnalysis.Emit;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -651,14 +652,26 @@
                     .Select(_ => MetadataReference.CreateFromFile(_))
                     .ToList());
 
-            rv = SerializationHelper.ExpressionVisitMap(
-                compilation,
-                FixtureDirectory,
-                resources.outName,
-                runtimeMetadataVersion);
-
+            rv = CompileFixture(compilation, resources.outName, runtimeMetadataVersion);
             moduleMethodBodyMap[moduleName] = rv;
             return rv;
         }
+
+        internal static Dictionary<IMethodSymbol, MethodBody> CompileFixture(
+            CSharpCompilation compilation,
+            string outName,
+            string runtimeMetadataVersion = null)
+            => SerializationHelper.ExpressionVisitMap(
+                compilation,
+                FixtureDirectory,
+                outName,
+                runtimeMetadataVersion)
+                ?? throw new InvalidOperationException(
+                    outName + " did not compile:" + Environment.NewLine + string.Join(
+                        Environment.NewLine,
+                        compilation.Clone()
+                            .Emit(Stream.Null, options: new EmitOptions(runtimeMetadataVersion: runtimeMetadataVersion))
+                            .Diagnostics
+                            .Where(diag => diag.Severity == DiagnosticSeverity.Error)));
     }
 }

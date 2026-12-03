@@ -2,6 +2,8 @@ namespace NScript.Csc.Lib.Test
 {
     using System;
     using System.IO;
+    using Microsoft.CodeAnalysis;
+    using Microsoft.CodeAnalysis.CSharp;
     using Microsoft.VisualStudio.TestTools.UnitTesting;
 
     /// <summary>
@@ -24,6 +26,26 @@ namespace NScript.Csc.Lib.Test
                 Path.GetFullPath(Path.GetTempPath()).TrimEnd(Path.DirectorySeparatorChar),
                 Path.GetFullPath(Path.GetDirectoryName(dir)).TrimEnd(Path.DirectorySeparatorChar));
             StringAssert.StartsWith(Path.GetFileName(dir), "nscript-csclib-" + Environment.ProcessId + "-");
+        }
+
+        /// <summary>
+        /// A fixture that did not compile left an empty DLL, and every test of the project failed
+        /// with a BadImageFormatException instead of the compile error. The lock has only an emit error.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("class Broken { Missing field; }", "Broken.cs(1,16): error CS0246")]
+        [DataRow("class Broken { void M(object o) { lock (o) { } } }", "error CS0656")]
+        public void CompileFixture_WithAnError_ThrowsTheError(string source, string expected)
+        {
+            _ = TestResources.MscorlibMethods;
+            var compilation = CSharpCompilation.Create(
+                "broken",
+                new[] { CSharpSyntaxTree.ParseText(source, path: "Broken.cs") },
+                new[] { MetadataReference.CreateFromFile(Path.Combine(TestResources.FixtureDirectory, "mscorlib.dll")) },
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+            var ex = Assert.ThrowsException<InvalidOperationException>(() => TestResources.CompileFixture(compilation, "broken.dll"));
+            StringAssert.Contains(ex.Message, expected);
         }
 
         /// <summary>
