@@ -10,11 +10,12 @@ namespace NScript.Converter.ExpressionsConverter
         {
             var lhs = ExpressionConverterBase.Convert(converter, isPattern.Lhs);
 
-            // Binary (and/or) patterns reference the scrutinee in both branches.
+            // Binary (and/or) patterns reference the scrutinee in both branches, and a relational
+            // pattern may test it for null first.
             // Reusing a JST node with side effects would emit it twice and re-evaluate.
             // Mirror SwitchExpressionConverter: hoist non-trivial scrutinees to a temp.
             var lhsNeedsHoisting =
-                ContainsBinaryPattern(isPattern.Pattern)
+                ReadsScrutineeTwice(isPattern.Pattern)
                 && !(isPattern.Lhs is VariableReference || isPattern.Lhs is LiteralExpression);
 
             if (!lhsNeedsHoisting)
@@ -45,10 +46,13 @@ namespace NScript.Converter.ExpressionsConverter
             return new JST.ExpressionsList(null, converter.Scope, assign, condition);
         }
 
-        private static bool ContainsBinaryPattern(Pattern pattern) => pattern switch
+        private static bool ReadsScrutineeTwice(Pattern pattern) => pattern switch
         {
+            // `_ and var x` is `var x`.
+            BinaryPattern { Disjunction: false, Left: DiscardPattern } b => ReadsScrutineeTwice(b.Right),
             BinaryPattern _ => true,
-            NegatedPattern n => ContainsBinaryPattern(n.Inner),
+            RelationalPattern _ => true,
+            NegatedPattern n => ReadsScrutineeTwice(n.Inner),
             _ => false,
         };
     }

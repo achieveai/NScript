@@ -38,6 +38,10 @@ namespace RealScript
             TestSwitchGuardReassignsScrutinee();
             TestSwitchArmGuards();
             TestTypePattern();
+            TestSwitchStatementGuards();
+            TestSwitchStatementPatterns();
+            TestSwitchStatementNull();
+            TestSwitchStatementValueType();
         }
 
         private static void TestRelationalPattern()
@@ -379,6 +383,431 @@ namespace RealScript
         private class One : First.Options { }
 
         private class Two : Second.Options { }
+
+        // A `case` label keeps its guard, and a guard that reassigns the switch variable changes no later label.
+        private static void TestSwitchStatementGuards()
+        {
+            Console.WriteLine("stmt:" + CaseConstant(1, true) + " " + CaseConstant(1, false) + " " + CaseConstant(2, false));
+            Console.WriteLine("stmt:" + CaseReassign(1));
+            Console.WriteLine("stmt:" + CaseRelational(7, true) + " " + CaseRelational(1, true) + " " + CaseRelational(1, false)
+                + " " + CaseRelational(-1, true) + " " + CaseRelational(3, true));
+            Console.WriteLine("stmt:" + CaseDefaultFirst(1, true) + " " + CaseDefaultFirst(1, false) + " " + CaseDefaultFirst(2, false));
+            Console.WriteLine("stmt:" + CaseEnum(Shade.Red, true) + " " + CaseEnum(Shade.Red, false) + " " + CaseEnum(Shade.Green, true));
+            calls = 0;
+            Console.WriteLine("stmt:" + CaseCall(5) + calls);
+            Console.WriteLine("stmt:" + CaseInLoop(true) + " " + CaseInLoop(false));
+        }
+
+        private static string CaseConstant(int x, bool g)
+        {
+            switch (x)
+            {
+                case 1 when g:
+                    return "one";
+                case 2:
+                    return "two";
+                default:
+                    return "other";
+            }
+        }
+
+        private static string CaseReassign(int x)
+        {
+            switch (x)
+            {
+                case 1 when (x = 2) == 5:
+                    return "never";
+                case 2:
+                    return "two";
+                case int y when y == 1:
+                    return "y1";
+                default:
+                    return "other";
+            }
+        }
+
+        private static string CaseRelational(int x, bool g)
+        {
+            switch (x)
+            {
+                case > 5 when g:
+                    return "big";
+                case 1 or 2 when g:
+                    return "low";
+                case < 0:
+                    return "negative";
+                case var _ when !g:
+                    return "off";
+                default:
+                    return "other";
+            }
+        }
+
+        private static string CaseDefaultFirst(int x, bool g)
+        {
+            switch (x)
+            {
+                default:
+                    return "other";
+                case 1 when g:
+                    return "one";
+                case 2:
+                    return "two";
+            }
+        }
+
+        private static string CaseEnum(Shade shade, bool g)
+        {
+            switch (shade)
+            {
+                case Shade.Red when g:
+                    return "guarded";
+                case Shade.Red:
+                    return "red";
+                default:
+                    return "other";
+            }
+        }
+
+        private static string CaseCall(int x)
+        {
+            switch (Counted(x))
+            {
+                case > 3 when calls > 1:
+                    return "twice";
+                case > 3:
+                    return "once";
+                default:
+                    return "other";
+            }
+        }
+
+        private static string CaseInLoop(bool g)
+        {
+            string rv = "";
+            for (int i = 0; i < 4; i++)
+            {
+                switch (i)
+                {
+                    case 1 when g:
+                        continue;
+                    case > 2:
+                        rv += "x";
+                        break;
+                    default:
+                        rv += i;
+                        break;
+                }
+            }
+
+            return rv;
+        }
+
+        // A label takes every pattern a switch arm takes.
+        private static void TestSwitchStatementPatterns()
+        {
+            Console.WriteLine("stmt:" + CaseType("x") + " " + CaseType(new Derived()) + " " + CaseType(new BaseClass()) + " "
+                + CaseType(null) + " " + CaseType(new object()));
+            Console.WriteLine("stmt:" + CaseVar("x") + " " + CaseVar("") + " " + CaseVar(null));
+            Console.WriteLine("stmt:" + CaseVarDiscard(1) + " " + CaseVarDiscard(2) + " " + CaseVarBeforeDefault(1) + " " + CaseVarBeforeDefault(2));
+            Console.WriteLine("stmt:" + CaseBoxed(5, true) + " " + CaseBoxed(5, false) + " " + CaseBoxed(6, false) + " " + CaseBoxed("5x", true));
+            Console.WriteLine("stmt:" + CaseInt(1) + " " + CaseInt(0) + " " + CaseInt(7));
+            Console.WriteLine("stmt:" + CaseText("a") + " " + CaseText("abcd") + " " + CaseText("") + "." + CaseText(null));
+        }
+
+        private static string CaseType(object o)
+        {
+            switch (o)
+            {
+                case string:
+                    return "string";
+                case Derived:
+                    return "derived";
+                case BaseClass:
+                    return "base";
+                case null:
+                    return "null";
+                case not BaseClass:
+                    return "other";
+            }
+        }
+
+        private static string CaseVar(string s)
+        {
+            switch (s)
+            {
+                case "x":
+                    return "x";
+                case var t:
+                    return t == null ? "var:null" : "var:" + t;
+            }
+        }
+
+        private static string CaseVarDiscard(int x)
+        {
+            switch (x)
+            {
+                case 1:
+                    return "one";
+                case var _:
+                    return "any";
+            }
+        }
+
+        private static string CaseVarBeforeDefault(int x)
+        {
+            switch (x)
+            {
+                case 1:
+                    return "one";
+                case var _:
+                    return "any";
+                default:
+                    return "default";
+            }
+        }
+
+        private static string CaseBoxed(object o, bool g)
+        {
+            switch (o)
+            {
+                case 5 when g:
+                    return "guarded";
+                case 5:
+                    return "five";
+                case 6 or 7:
+                    return "more";
+                default:
+                    return "other";
+            }
+        }
+
+        private static string CaseInt(int x)
+        {
+            switch (x)
+            {
+                case 1:
+                    return "one";
+                case int y when y > 5:
+                    return "big" + y;
+                case int y:
+                    return "int" + y;
+            }
+        }
+
+        private static string CaseText(string s)
+        {
+            switch (s)
+            {
+                case string t when t.Length < 3:
+                    return "short" + t;
+                case string t:
+                    return "long" + t;
+                default:
+                    return "null";
+            }
+        }
+
+        // JavaScript's undefined is null to a label, as it is to `==`.
+        private static void TestSwitchStatementNull()
+        {
+            string undefined = Undefined();
+            Console.WriteLine("stmt:" + CaseNull(null, true) + " " + CaseNull(null, false) + " " + CaseNull("a", true) + " " + CaseNull("b", true));
+            Console.WriteLine("stmt:" + CaseNull(undefined, true) + " " + CaseNull(undefined, false) + " " + CaseNotNull(undefined) + " "
+                + CaseNotNull("") + " " + CaseOrNull(undefined) + " " + CaseOrNull("a") + " " + CaseOrNull("b"));
+        }
+
+        private static string CaseNull(string s, bool g)
+        {
+            switch (s)
+            {
+                case null when g:
+                    return "guarded";
+                case null:
+                    return "null";
+                case "a":
+                    return "a";
+                default:
+                    return "other";
+            }
+        }
+
+        private static string CaseNotNull(string s)
+        {
+            switch (s)
+            {
+                case not null:
+                    return "some";
+                default:
+                    return "none";
+            }
+        }
+
+        private static string CaseOrNull(string s)
+        {
+            switch (s)
+            {
+                case "a" or null:
+                    return "a/null";
+                default:
+                    return "other";
+            }
+        }
+
+        // What a label matches depends on the value, not on the type of one side of `?:`.
+        private static void TestSwitchStatementValueType()
+        {
+            Console.WriteLine("stmt:" + CaseConditional(true, new Derived(), null) + " " + CaseConditional(false, null, new BaseClass()));
+            Console.WriteLine("stmt:" + CaseConditionalVar(false, "x", "y") + " " + CaseConditionalVar(false, "x", null) + " "
+                + CaseCastVar("x") + " " + CaseCastObject("x") + " " + CaseCastObject(null));
+            Console.WriteLine("stmt:" + CaseNested(new One()) + " " + CaseNested(new Two()) + " " + ArmNested(new One()) + " " + ArmNested(new Two()));
+            Console.WriteLine("stmt:" + CaseNullable(null) + " " + CaseNullable(3) + " " + CaseNullable(7));
+            Console.WriteLine("rel:" + ArmNullable(null) + " " + ArmNullable(3) + " " + ArmNullable(7) + " " + NotNullable(null) + " " + NotNullable(7));
+            calls = 0;
+            Console.WriteLine("rel:" + (CountedOrNull(3) is < 5 ? "y" : "n") + calls + (CountedOrNull(null) is not < 5 ? "y" : "n") + calls);
+            Console.WriteLine("stmt:" + CaseNestedVar("x") + " " + CaseNestedVar(null) + " " + CaseNestedVarText("x") + " " + CaseNestedVarText(null)
+                + " " + CaseNestedVarText("no"));
+            Console.WriteLine("stmt:" + CaseGeneric("x") + " " + CaseGeneric<string>(null) + " " + CaseGeneric(0));
+            Console.WriteLine("stmt:" + CaseBool(true, true) + " " + CaseBool(true, false) + " " + CaseBool(false, true));
+            Console.WriteLine("stmt:" + CaseGrouped(1, true) + " " + CaseGrouped(1, false) + " " + CaseGrouped(2, false));
+        }
+
+        private static string CaseConditional(bool first, Derived d, BaseClass b)
+        {
+            switch (first ? d : b)
+            {
+                case Derived x:
+                    return "derived";
+                default:
+                    return "base";
+            }
+        }
+
+        private static string CaseConditionalVar(bool first, string s, object o)
+        {
+            switch (first ? s : o)
+            {
+                case var x:
+                    return x == null ? "var:null" : "var";
+            }
+        }
+
+        private static string CaseCastVar(string s)
+        {
+            switch ((object)s)
+            {
+                case var x:
+                    return "var";
+            }
+        }
+
+        private static string CaseCastObject(string s)
+        {
+            switch ((object)s)
+            {
+                case object x:
+                    return "object";
+                default:
+                    return "null";
+            }
+        }
+
+        private static string CaseNested(First.Options o)
+        {
+            switch (o)
+            {
+                case Second.Options s:
+                    return "second";
+                default:
+                    return "first";
+            }
+        }
+
+        private static string ArmNested(First.Options o) => o switch { Second.Options s => "second", _ => "first" };
+
+        private static string CaseNullable(int? n)
+        {
+            switch (n)
+            {
+                case < 5:
+                    return "less";
+                case null:
+                    return "null";
+                default:
+                    return "more";
+            }
+        }
+
+        private static string ArmNullable(int? n) => n switch { < 5 => "less", null => "null", _ => "more" };
+
+        private static int? CountedOrNull(int? n)
+        {
+            calls++;
+            return n;
+        }
+
+        private static string CaseNestedVar(object o)
+        {
+            switch (o)
+            {
+                case not null and var x:
+                    return "var" + x;
+                default:
+                    return "null";
+            }
+        }
+
+        private static string CaseNestedVarText(string s)
+        {
+            switch (s)
+            {
+                case var t and not "no":
+                    return "var" + (t ?? ":null");
+                default:
+                    return "no";
+            }
+        }
+
+        private static string NotNullable(int? n) => n is not < 5 ? "y" : "n";
+
+        private static string CaseGeneric<T>(T x)
+        {
+            switch (x)
+            {
+                case T t:
+                    return "T";
+                default:
+                    return "null";
+            }
+        }
+
+        private static string CaseBool(bool b, bool g)
+        {
+            switch (b)
+            {
+                case true when g:
+                    return "guarded";
+                case true:
+                    return "true";
+                default:
+                    return "false";
+            }
+        }
+
+        private static string CaseGrouped(int x, bool g)
+        {
+            switch (x)
+            {
+                case 1 when g:
+                case 2:
+                    return "both";
+                default:
+                    return "other";
+            }
+        }
+
+        [System.Runtime.CompilerServices.Script("var u; return u;")]
+        private static extern string Undefined();
 
         private static string Run(Func<string> f)
         {

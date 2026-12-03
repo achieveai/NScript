@@ -22,12 +22,15 @@ namespace NScript.Converter.ExpressionsConverter
         /// Build a JS boolean expression that evaluates whether <paramref name="scrutinee"/>
         /// satisfies <paramref name="pattern"/>. The resulting expression may have side
         /// effects (assignments to declaration-pattern capture variables).
+        /// With <paramref name="looseEquals"/> a constant is compared with `==`: null matches
+        /// undefined and a number matches its box, as on a plain constant `case` label.
         /// </summary>
         public static JST.Expression LowerToCondition(
             IMethodScopeConverter converter,
             Pattern pattern,
             JST.Expression scrutinee,
-            Mono.Cecil.TypeReference scrutineeStaticType = null)
+            Mono.Cecil.TypeReference scrutineeStaticType = null,
+            bool looseEquals = false)
         {
             if (pattern is null)
             {
@@ -43,7 +46,9 @@ namespace NScript.Converter.ExpressionsConverter
                     return new JST.BinaryExpression(
                         scrutinee.Location,
                         converter.Scope,
-                        JST.BinaryOperator.StrictEquals,
+                        looseEquals
+                            ? JST.BinaryOperator.Equals
+                            : JST.BinaryOperator.StrictEquals,
                         scrutinee,
                         ExpressionConverterBase.Convert(converter, constantPattern.ConstantExpression));
 
@@ -51,27 +56,53 @@ namespace NScript.Converter.ExpressionsConverter
                     return new JST.BooleanLiteralExpression(converter.Scope, true);
 
                 case RelationalPattern relPattern:
-                    return new JST.BinaryExpression(
+                    var comparison = new JST.BinaryExpression(
                         relPattern.Location,
                         converter.Scope,
                         ToJsOperator(relPattern.Operator),
                         scrutinee,
                         ExpressionConverterBase.Convert(converter, relPattern.ConstantExpression));
 
+                    // JS takes null for 0: `null < 5` is true.
+                    return CanBeNull(converter, scrutineeStaticType)
+                        ? new JST.BinaryExpression(
+                            relPattern.Location,
+                            converter.Scope,
+                            JST.BinaryOperator.LogicalAnd,
+                            new JST.BinaryExpression(
+                                relPattern.Location,
+                                converter.Scope,
+                                JST.BinaryOperator.NotEquals,
+                                scrutinee,
+                                new JST.NullLiteralExpression(converter.Scope)),
+                            comparison)
+                        : comparison;
+
                 case NegatedPattern negPattern:
                     return new JST.UnaryExpression(
                         negPattern.Location,
                         converter.Scope,
                         JST.UnaryOperator.LogicalNot,
-                        LowerToCondition(converter, negPattern.Inner, scrutinee, scrutineeStaticType));
+                        LowerToCondition(converter, negPattern.Inner, scrutinee, scrutineeStaticType, looseEquals));
+
+                case BinaryPattern { Disjunction: false, Left: DiscardPattern } andPattern:
+                    // `_ and var x` is how Stage 1 writes `var x`: bind, whatever the scrutinee type.
+                    return LowerToCondition(
+                        converter,
+                        andPattern.Right,
+                        scrutinee,
+                        andPattern.Right is DeclarationPattern { RejectsNull: false, VariableOpt: { } variable }
+                            ? variable.ResultType
+                            : scrutineeStaticType,
+                        looseEquals);
 
                 case BinaryPattern binPattern:
                     return new JST.BinaryExpression(
                         binPattern.Location,
                         converter.Scope,
                         binPattern.Disjunction ? JST.BinaryOperator.LogicalOr : JST.BinaryOperator.LogicalAnd,
-                        LowerToCondition(converter, binPattern.Left, scrutinee, scrutineeStaticType),
-                        LowerToCondition(converter, binPattern.Right, scrutinee, scrutineeStaticType));
+                        LowerToCondition(converter, binPattern.Left, scrutinee, scrutineeStaticType, looseEquals),
+                        LowerToCondition(converter, binPattern.Right, scrutinee, scrutineeStaticType, looseEquals));
 
                 case DeclarationPattern declarationPattern:
                     return LowerDeclarationPattern(
@@ -118,12 +149,9 @@ namespace NScript.Converter.ExpressionsConverter
 
             if (declarationPattern.VariableOpt == null
                 && (converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference)
-                    || (scrutineeStaticType != null
-                        && declarationPattern.TypeReference.IsSame(scrutineeStaticType)
-                        && declarationPattern.TypeReference.FullName == scrutineeStaticType.FullName)))
+                    || IsSameType(declarationPattern.TypeReference, scrutineeStaticType)))
             {
                 // `object` or the same static type, and nothing to bind (`T =>`, `T _`): only null fails.
-                // IsSame alone takes nested types of one name for one type.
                 // Older DLLs leave RejectsNull unset here, so it is not asked.
                 typeCheck = new JST.BinaryExpression(
                     null,
@@ -133,8 +161,9 @@ namespace NScript.Converter.ExpressionsConverter
                     new JST.NullLiteralExpression(converter.Scope));
             }
             else if (declarationPattern.VariableOpt != null
-                && scrutineeStaticType != null
-                && declarationPattern.VariableOpt.ResultType.IsSame(scrutineeStaticType))
+                && (IsSameType(declarationPattern.VariableOpt.ResultType, scrutineeStaticType)
+                    || (declarationPattern.RejectsNull
+                        && converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference))))
             {
                 // Same static type: just bind. A named type matches unless null, ((y = x) != null);
                 // `var` and value types always match, ((y = x) || true).
@@ -198,6 +227,25 @@ namespace NScript.Converter.ExpressionsConverter
                 typeCheck,
                 whenExpr);
         }
+
+        // IsSame alone takes nested types of one name for one type.
+        private static bool IsSameType(Mono.Cecil.TypeReference left, Mono.Cecil.TypeReference right)
+            => right != null && left.IsSame(right) && left.FullName == right.FullName;
+
+        private static bool CanBeNull(IMethodScopeConverter converter, Mono.Cecil.TypeReference type)
+            => type == null
+                || !type.IsValueOrEnum()
+                || (type.IsGenericInstance && type.Resolve().IsSameDefinition(converter.ClrKnownReferences.NullableType));
+
+        /// <summary>
+        /// True when the pattern runs a `when` clause, which could reassign the scrutinee variable.
+        /// </summary>
+        public static bool HasGuard(Pattern pattern) => pattern switch
+        {
+            DeclarationPattern declaration => declaration.WhenExpressionOpt != null,
+            BinaryPattern binary => HasGuard(binary.Left) || HasGuard(binary.Right),
+            _ => false,
+        };
 
         private static JST.BinaryOperator ToJsOperator(CLR.AST.BinaryOperator op)
             => op switch

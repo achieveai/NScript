@@ -1221,15 +1221,24 @@
             => this.Visit(node.SourceTuple, arg);
 
         public override AstBase VisitDeclarationPattern(BoundDeclarationPattern node, SerializationContext arg)
-            => new DeclarationPattern
-            {
-                LocalVariableOpt = node.VariableAccess != null
-                    ? ((LocalVariableRefExpression)this.VisitLocal((BoundLocal)node.VariableAccess, arg)).LocalVariable
-                    : null,
-                DeclaredType = arg.SymbolSerializer.GetTypeSpecId(node.NarrowedType),
-                RejectsNull = RejectsNull(node),
-                Location = node.Syntax.GetSerLoc()
-            };
+            => WrapVar(
+                node,
+                new DeclarationPattern
+                {
+                    LocalVariableOpt = node.VariableAccess != null
+                        ? ((LocalVariableRefExpression)this.VisitLocal((BoundLocal)node.VariableAccess, arg)).LocalVariable
+                        : null,
+                    DeclaredType = arg.SymbolSerializer.GetTypeSpecId(node.NarrowedType),
+                    RejectsNull = RejectsNull(node),
+                    Location = node.Syntax.GetSerLoc()
+                });
+
+        // `var x` is written as `_ and var x`: it binds whatever Stage 2 takes the value's
+        // type to be, and a bare declaration label tests for null.
+        private static Pattern WrapVar(BoundPattern node, Pattern pattern)
+            => node is BoundDeclarationPattern { IsVar: true }
+                ? new BinaryPattern { Left = new DiscardPattern(), Right = pattern }
+                : pattern;
 
         // A type pattern is a declaration that binds nothing.
         public override AstBase VisitTypePattern(BoundTypePattern node, SerializationContext arg)
@@ -3036,15 +3045,15 @@
                 _ => (Pattern)Visit(boundPattern, arg)
             };
 
-            if (whenClause == null)
-            {
-                return pattern;
-            }
-
-            var when = (ExpressionSer)Visit(whenClause, arg);
+            var when = whenClause != null ? (ExpressionSer)Visit(whenClause, arg) : null;
             if (pattern is DeclarationPattern declaration)
             {
                 declaration.When = when;
+                return WrapVar(boundPattern, pattern);
+            }
+
+            if (when == null)
+            {
                 return pattern;
             }
 
@@ -3086,43 +3095,13 @@
                         foreach (var label in section.SwitchLabels)
                         {
                             // Also check BoundSwitchLabel visitor.
+                            var pattern = GetGuardedPattern(label.Pattern, label.WhenClause, arg);
 
-                            if (label.Pattern.Kind == BoundKind.ConstantPattern)
-                            {
-                                var constPattern = (BoundConstantPattern)label.Pattern;
-                                caseLabels.Add(
-                                    new ConstantPattern
-                                    {
-                                        ConstantExpression = (ExpressionSer)GetConstLiteral(constPattern.ConstantValue)
-                                    });
-                            }
-                            else if (label.Pattern.Kind == BoundKind.DiscardPattern)
-                            {
-                                caseLabels.Add(new DiscardPattern());
-                            }
-                            else if (label.Pattern.Kind == BoundKind.DeclarationPattern)
-                            {
-                                var declaredTypeOpt = ((BoundDeclarationPattern)label.Pattern).DeclaredType.Type;
-                                var ty = arg.SymbolSerializer.GetTypeSpecId(declaredTypeOpt);
-
-                                var boundPattern = (BoundDeclarationPattern)label.Pattern;
-                                BoundLocal? boundLocalOpt = (BoundLocal?)boundPattern.VariableAccess;
-
-                                caseLabels.Add(new DeclarationPattern()
-                                {
-                                    LocalVariableOpt = boundLocalOpt != null
-                                        ? ((LocalVariableRefExpression)this.VisitLocal(boundLocalOpt, arg)).LocalVariable
-                                        : null,
-                                    When = label.WhenClause != null
-                                        ? (ExpressionSer)this.Visit(label.WhenClause, arg)
-                                        : null,
-                                    DeclaredType = ty,
-                                });
-                            }
-                            else
-                            {
-                                throw new NotImplementedException();
-                            }
+                            // A bare discard is `default:`, so `case var _:` is written as `_ and _`.
+                            caseLabels.Add(
+                                pattern is DiscardPattern && label.Syntax.IsKind(SyntaxKind.CasePatternSwitchLabel)
+                                    ? new BinaryPattern { Left = new DiscardPattern(), Right = pattern }
+                                    : pattern);
                         }
 
                         StatementSer blockSer = null;

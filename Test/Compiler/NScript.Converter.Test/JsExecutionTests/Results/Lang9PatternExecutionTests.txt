@@ -55,3 +55,28 @@ typepattern:y n y n
 typepattern:n y y text null
 typepattern:object null object n y
 typepattern:first second null
+stmt:one other two
+stmt:y1
+stmt:big low off negative other
+stmt:one other two
+stmt:guarded red other
+stmt:once1
+stmt:02x 012x
+stmt:string derived base null other
+stmt:x var: var:null
+stmt:one any one any
+stmt:guarded five more other
+stmt:one int0 big7
+stmt:shorta longabcd short.null
+stmt:guarded null a other
+stmt:guarded null none some a/null a/null other
+stmt:derived base
+stmt:var var:null var object null
+stmt:first second first second
+stmt:null less more
+rel:null less more y y
+rel:y1y2
+stmt:varx null varx var:null no
+stmt:T null T
+stmt:guarded true false
+stmt:both other both

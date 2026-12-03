@@ -6,6 +6,7 @@
 
 namespace NScript.Converter.StatementsConverter
 {
+    using NScript.CLR;
     using NScript.CLR.AST;
     using NScript.Converter.ExpressionsConverter;
     using NScript.Converter.TypeSystemConverter;
@@ -25,7 +26,7 @@ namespace NScript.Converter.StatementsConverter
             var conversionVariant = GetSwitchConversionVariant(statement);
             var (jsSwitchValue, reusableSwitchValue) = ConvertSwitchValue(
                 converter,
-                statement.SwitchValue,
+                statement,
                 conversionVariant);
 
             converter.PushScopeBlock(statement);
@@ -43,7 +44,10 @@ namespace NScript.Converter.StatementsConverter
                         cases.Add(
                             Convert(
                                 converter,
-                                keyValuePair.cases[literalIndex], reusableSwitchValue, conversionVariant));
+                                keyValuePair.cases[literalIndex],
+                                reusableSwitchValue,
+                                statement.SwitchValue,
+                                conversionVariant));
                     }
                     else
                     {
@@ -71,6 +75,7 @@ namespace NScript.Converter.StatementsConverter
             IMethodScopeConverter converter,
             Pattern label,
             JST.Expression reusableSwitchValue,
+            Expression switchValue,
             ConversionVariant conversionVariant)
         {
             switch (label)
@@ -86,46 +91,47 @@ namespace NScript.Converter.StatementsConverter
                             reusableSwitchValue,
                             constantExpression);
 
-                case DeclarationPattern dcl:
-                    var variableOpt = dcl.VariableOpt != null
-                        ? (JST.IdentifierExpression)ExpressionConverterBase.Convert(converter, dcl.VariableOpt)
-                        : null;
-                    var ty = dcl.TypeReference.Resolve();
-                    var methodReference = converter.KnownReferences.AsTypeMethod;
-                    var typeRefExpr = JST.IdentifierExpression.Create(null, converter.Scope,
-                        converter.Resolve(ty));
-                    // JS: Type__AsType(Type, ident)
-                    var asType = MethodCallExpressionConverter.CreateMethodCallExpression(
-                        new MethodCallContext(typeRefExpr, methodReference, false),
-                        new JST.Expression[] { reusableSwitchValue },
-                        converter,
-                        converter.RuntimeManager
-                    );
-
-                    var binding = variableOpt != null
-                        ? new JST.BinaryExpression(null, converter.Scope, JST.BinaryOperator.Assignment, variableOpt, asType)
-                        : asType;
-
-                     // JS: Type__AsType(Type, ident) != null
-                    var typeCheckExpr = new JST.BinaryExpression(
-                        null,
-                        converter.Scope,
-                        JST.BinaryOperator.NotEquals,
-                        binding,
-                        new JST.NullLiteralExpression(converter.Scope));
-
-                    var whenExprOpt = dcl.WhenExpressionOpt != null
-                        ? ExpressionConverterBase.Convert(converter, dcl.WhenExpressionOpt)
-                        : null;
-
-                    return whenExprOpt != null
-                        ? new JST.BinaryExpression(null, converter.Scope, JST.BinaryOperator.LogicalAnd, typeCheckExpr, whenExprOpt)
-                        : typeCheckExpr;
-
                 default:
-                    throw new NotImplementedException();
+                    // A `?:` or `??` value reports the type of one side, so a reference type is tested at run time.
+                    var switchValueType = switchValue.ResultType;
+                    var condition = PatternMatcher.LowerToCondition(
+                        converter,
+                        label,
+                        reusableSwitchValue,
+                        switchValueType.IsValueOrEnum() || switchValueType.IsGenericParameter ? switchValueType : null,
+                        looseEquals: true);
+
+                    // `switch (true)` compares with ===, so the label must be a real boolean.
+                    return IsBoolean(condition)
+                        ? condition
+                        : new JST.UnaryExpression(
+                            null,
+                            converter.Scope,
+                            JST.UnaryOperator.LogicalNot,
+                            new JST.UnaryExpression(
+                                null,
+                                converter.Scope,
+                                JST.UnaryOperator.LogicalNot,
+                                condition));
             }
         }
+
+        private static bool IsBoolean(JST.Expression expression) => expression switch
+        {
+            JST.BooleanLiteralExpression => true,
+            JST.UnaryExpression unary => unary.Operator == JST.UnaryOperator.LogicalNot,
+            JST.BinaryExpression binary => binary.Operator switch
+            {
+                JST.BinaryOperator.LogicalAnd or JST.BinaryOperator.LogicalOr
+                    => IsBoolean(binary.Left) && IsBoolean(binary.Right),
+                JST.BinaryOperator.Equals or JST.BinaryOperator.NotEquals
+                    or JST.BinaryOperator.StrictEquals or JST.BinaryOperator.StrictNotEquals
+                    or JST.BinaryOperator.LessThan or JST.BinaryOperator.LessThanOrEqual
+                    or JST.BinaryOperator.GreaterThan or JST.BinaryOperator.GreaterThanOrEqual => true,
+                _ => false,
+            },
+            _ => false,
+        };
 
         private enum ConversionVariant
         {
@@ -135,9 +141,10 @@ namespace NScript.Converter.StatementsConverter
 
         private static (JST.Expression, JST.Expression) ConvertSwitchValue(
             IMethodScopeConverter converter,
-            Expression switchValue,
+            SwitchStatement statement,
             ConversionVariant conversionVariant)
         {
+            var switchValue = statement.SwitchValue;
             var jsSwitchValue = ExpressionConverterBase.Convert(converter, switchValue);
 
             if (conversionVariant == ConversionVariant.RegularSwitchValue)
@@ -149,7 +156,8 @@ namespace NScript.Converter.StatementsConverter
             var shouldRequireTempVariable = switchValue switch
             {
                 LiteralExpression => false,
-                VariableReference => false,
+                // A guard could reassign the variable.
+                VariableReference => statement.CaseBlocks.Any(cb => cb.cases.Any(PatternMatcher.HasGuard)),
                 _ => true
             };
 
@@ -184,7 +192,7 @@ namespace NScript.Converter.StatementsConverter
         {
             return statement.CaseBlocks
                 .SelectMany(cb => cb.cases)
-                .Any(cs => cs is DeclarationPattern)
+                .Any(cs => cs != null && cs is not ConstantPattern)
                     ? ConversionVariant.BooleanSwitchValue
                     : ConversionVariant.RegularSwitchValue;
         }

@@ -8,15 +8,15 @@
       ageBlock = "the big five-oh";
       break;
     }
-    case(testAge = Type__AsType(Int32, stmtTemp1)) != null && l.cons(Type__BoxTypeInstance(Int32, testAge)): {
+    case!!(((testAge = stmtTemp1) || true) && l.cons(Type__BoxTypeInstance(Int32, testAge))): {
       ageBlock = "octogenarian";
       break;
     }
-    case(testAge = Type__AsType(Int32, stmtTemp1)) != null && testAge >= 90 & testAge <= 99: {
+    case!!(((testAge = stmtTemp1) || true) && testAge >= 90 & testAge <= 99): {
       ageBlock = "nonagenarian";
       break;
     }
-    case(testAge = Type__AsType(Int32, stmtTemp1)) != null && testAge >= 100: {
+    case!!(((testAge = stmtTemp1) || true) && testAge >= 100): {
       ageBlock = "centenarian";
       break;
     }
