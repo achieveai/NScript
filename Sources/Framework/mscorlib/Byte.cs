@@ -4,6 +4,8 @@
 
     public struct Byte
     {
+        public const byte MaxValue = 255;
+
         [Script("return parseInt(s);")]
         public extern static sbyte Parse(string s);
 

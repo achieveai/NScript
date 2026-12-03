@@ -30,6 +30,11 @@ function String__Compare(s1, s2) {
   else
     return -1;
 }
+function String__CompareOrdinal(strA, strB) {
+  if (Object__IsNullOrUndefined(strA))
+    return Object__IsNullOrUndefined(strB) ? 0 : -1;
+  return Object__IsNullOrUndefined(strB) ? 1 : String__Compare(strA, strB);
+}
 function String__Comparea(s1, s2, ignoreCase) {
   if (ignoreCase) {
     if (s1)

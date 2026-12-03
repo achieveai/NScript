@@ -19,3 +19,10 @@ b:t
 null
 type:y
 type:n
+switch:one
+switch:throws
+enum:green
+enum:throws
+nested:a calls:1
+nested:throws calls:1
+nested:throws calls:1

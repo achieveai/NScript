@@ -46,5 +46,24 @@ namespace Sunlight.Framework.Test
             assert.Equal("a1b2c3".ReplaceFirst(new RegularExpression("\\d"), "#"), "a#b2c3", "a non-global regex replaces the first match");
             assert.Equal("a1b2c3".Replace(global, "#"), "a#b#c#", "Replace with a global regex still replaces every match");
         }
+
+        private static int OrdinalSign(string a, string b)
+        {
+            var result = string.CompareOrdinal(a, b);
+            return result < 0 ? -1 : result > 0 ? 1 : 0;
+        }
+
+        // #166
+        [Test]
+        public static void CompareOrdinalOrdersAsNetDoes(Assert assert)
+        {
+            assert.Equal(OrdinalSign("a", "b"), -1, "a before b");
+            assert.Equal(OrdinalSign("a", "B"), 1, "upper case first");
+            assert.Equal(OrdinalSign("ab", "abc"), -1, "a prefix first");
+            assert.Equal(OrdinalSign("abc", "abc"), 0, "equal");
+            assert.Equal(OrdinalSign(null, ""), -1, "null before the empty string");
+            assert.Equal(OrdinalSign("", null), 1, "the empty string after null");
+            assert.Equal(OrdinalSign(null, null), 0, "null equals null");
+        }
     }
 }

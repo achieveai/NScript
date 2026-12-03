@@ -93,7 +93,8 @@
             CSharpCompilation compilation)
         {
             var context = new SerializationContext(
-                new SymbolSerializer());
+                new SymbolSerializer(),
+                compilation);
 
             var rv = new Dictionary<IMethodSymbol, MethodBody>();
             compilation.OnBoundExpressionGenerated = (methodSymbol, boundBody, initializers) =>

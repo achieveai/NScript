@@ -76,6 +76,15 @@
                 return -1;")]
         public extern static int Compare(string s1, string s2);
 
+        // Unlike Compare, null sorts before the empty string.
+        public static int CompareOrdinal(string strA, string strB)
+        {
+            if (object.IsNullOrUndefined(strA))
+            { return object.IsNullOrUndefined(strB) ? 0 : -1; }
+
+            return object.IsNullOrUndefined(strB) ? 1 : String.Compare(strA, strB);
+        }
+
         [Script(@"
             if (ignoreCase)
             {

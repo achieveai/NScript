@@ -82,6 +82,18 @@
         }
     }
 
+    public class ArgumentOutOfRangeException : ArgumentException
+    {
+        public ArgumentOutOfRangeException()
+        {
+        }
+
+        public ArgumentOutOfRangeException(string message)
+            : base(message)
+        {
+        }
+    }
+
     public class InvalidProgramException : Exception
     {
         public InvalidProgramException()
@@ -121,6 +133,135 @@
         }
     }
 
+    public class InvalidOperationException : Exception
+    {
+        public InvalidOperationException()
+            : base(null)
+        {
+        }
+
+        public InvalidOperationException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class ObjectDisposedException : InvalidOperationException
+    {
+        public ObjectDisposedException()
+        {
+        }
+
+        public ObjectDisposedException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class IndexOutOfRangeException : Exception
+    {
+        public IndexOutOfRangeException()
+            : base(null)
+        {
+        }
+
+        public IndexOutOfRangeException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class FormatException : Exception
+    {
+        public FormatException()
+            : base(null)
+        {
+        }
+
+        public FormatException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class OverflowException : Exception
+    {
+        public OverflowException()
+            : base(null)
+        {
+        }
+
+        public OverflowException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class InvalidCastException : Exception
+    {
+        public InvalidCastException()
+            : base(null)
+        {
+        }
+
+        public InvalidCastException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class NullReferenceException : Exception
+    {
+        public NullReferenceException()
+            : base(null)
+        {
+        }
+
+        public NullReferenceException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class TimeoutException : Exception
+    {
+        public TimeoutException()
+            : base(null)
+        {
+        }
+
+        public TimeoutException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class OperationCanceledException : Exception
+    {
+        public OperationCanceledException()
+            : base(null)
+        {
+        }
+
+        public OperationCanceledException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class DivideByZeroException : Exception
+    {
+        public DivideByZeroException()
+            : base(null)
+        {
+        }
+
+        public DivideByZeroException(string message)
+            : base(message)
+        {
+        }
+    }
+
     public class EventBasedException : Exception
     {
         private readonly Event _evt;
@@ -137,5 +278,21 @@
 
         public Event Event
         { get { return _evt; } }
+    }
+}
+
+namespace System.Collections.Generic
+{
+    public class KeyNotFoundException : Exception
+    {
+        public KeyNotFoundException()
+            : base(null)
+        {
+        }
+
+        public KeyNotFoundException(string message)
+            : base(message)
+        {
+        }
     }
 }

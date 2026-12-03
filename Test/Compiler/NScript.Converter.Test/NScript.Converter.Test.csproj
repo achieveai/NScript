@@ -89,6 +89,7 @@
     <None Remove="MethodConverterTests\Lang8Features\IsVarPattern.js" />
     <None Remove="MethodConverterTests\Lang8Features\SwitchConstantExpression.js" />
     <None Remove="MethodConverterTests\Lang8Features\SwitchEnumExpression.js" />
+    <None Remove="MethodConverterTests\Lang8Features\SwitchBoolExpression.js" />
     <None Remove="MethodConverterTests\Lang8Features\TestAsyncForEach.js" />
     <None Remove="MethodConverterTests\Lang8Features\TestIsPattern.js" />
     <None Remove="MethodConverterTests\Lang8Features\TestNullCoalescing.js" />
@@ -234,6 +235,7 @@
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\IsVarPattern.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\SwitchConstantExpression.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\SwitchEnumExpression.js" />
+    <EmbeddedResource Include="MethodConverterTests\Lang8Features\SwitchBoolExpression.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\TestAsyncForEach.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\TestIsPattern.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\TestNullCoalescing.js" />

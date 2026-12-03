@@ -4,6 +4,37 @@ function Array__Sort(T, array, comparator) {
   ArrayG_$T$_ = ArrayG(T, true);
   array.sort(comparator);
 }
+function Array__Copya(sourceArray, destinationArray, length) {
+  Array__Copy(sourceArray, 0, destinationArray, 0, length);
+}
+function Array__Copy(sourceArray, sourceIndex, destinationArray, destinationIndex, length) {
+  if (Object__IsNullOrUndefined(sourceArray))
+    throw ArgumentNullException_factory("sourceArray");
+  if (Object__IsNullOrUndefined(destinationArray))
+    throw ArgumentNullException_factory("destinationArray");
+  if (length < 0)
+    throw ArgumentOutOfRangeException_factory("length");
+  if (sourceIndex < 0)
+    throw ArgumentOutOfRangeException_factory("sourceIndex");
+  if (destinationIndex < 0)
+    throw ArgumentOutOfRangeException_factory("destinationIndex");
+  if (sourceIndex + length > sourceArray.gl())
+    throw ArgumentException_factory("sourceArray");
+  if (destinationIndex + length > destinationArray.gl())
+    throw ArgumentException_factory("destinationArray");
+  Array__CopyElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length);
+}
+function Array__CopyElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length) {
+  var src, dst, i;
+  src = sourceArray.innerArray, dst = destinationArray.innerArray;
+  if (sourceIndex < destinationIndex) {
+    for (i = length - 1; i >= 0; i--)
+      dst[destinationIndex + i] = src[sourceIndex + i];
+  }
+  else
+    for (i = 0; i < length; i++)
+      dst[destinationIndex + i] = src[sourceIndex + i];
+}
 Type__RegisterReferenceType(Array, "System.Array", Object, [IList, ICollection, IEnumerable]);
 function ArrayImpl() { }
 ArrayImpl.typeId = "c";

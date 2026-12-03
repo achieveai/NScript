@@ -4,6 +4,13 @@
 
     public struct Double
     {
+        public const double MaxValue = 1.7976931348623157E+308;
+        public const double MinValue = -1.7976931348623157E+308;
+        public const double Epsilon = 4.9406564584124654E-324;
+        public const double NaN = 0.0 / 0.0;
+        public const double PositiveInfinity = 1.0 / 0.0;
+        public const double NegativeInfinity = -1.0 / 0.0;
+
         [Script("return this.toString(radix);")]
         public extern string ToString(int radix);
 

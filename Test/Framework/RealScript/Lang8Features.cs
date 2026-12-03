@@ -107,6 +107,16 @@ namespace RealScript
             };
         }
 
+        public static void SwitchBoolExpression()
+        {
+            var b = true;
+            var str = b switch
+            {
+                true => "yes",
+                false => "no"
+            };
+        }
+
         public static async void TestAsyncForEach()
         {
             await foreach (var item in GetIntsAsync())

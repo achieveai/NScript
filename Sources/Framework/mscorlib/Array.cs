@@ -20,6 +20,51 @@
             ((ArrayG<T>)(object)array).Sort(comparator);
         }
 
+        public static void Copy(Array sourceArray, Array destinationArray, int length)
+        {
+            Array.Copy(sourceArray, 0, destinationArray, 0, length);
+        }
+
+        public static void Copy(Array sourceArray, int sourceIndex, Array destinationArray, int destinationIndex, int length)
+        {
+            if (object.IsNullOrUndefined(sourceArray))
+            { throw new ArgumentNullException("sourceArray"); }
+
+            if (object.IsNullOrUndefined(destinationArray))
+            { throw new ArgumentNullException("destinationArray"); }
+
+            if (length < 0)
+            { throw new ArgumentOutOfRangeException("length"); }
+
+            if (sourceIndex < 0)
+            { throw new ArgumentOutOfRangeException("sourceIndex"); }
+
+            if (destinationIndex < 0)
+            { throw new ArgumentOutOfRangeException("destinationIndex"); }
+
+            if (sourceIndex + length > sourceArray.Length)
+            { throw new ArgumentException("sourceArray"); }
+
+            if (destinationIndex + length > destinationArray.Length)
+            { throw new ArgumentException("destinationArray"); }
+
+            Array.CopyElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length);
+        }
+
+        // Source and destination may be one array: going down when it shifts up, no element is overwritten before it is read.
+        [Script(@"
+            var src = sourceArray.@{[mscorlib]System.ArrayG`1::innerArray},
+                dst = destinationArray.@{[mscorlib]System.ArrayG`1::innerArray},
+                i;
+            if (sourceIndex < destinationIndex)
+                for (i = length - 1; i >= 0; i--)
+                    dst[destinationIndex + i] = src[sourceIndex + i];
+            else
+                for (i = 0; i < length; i++)
+                    dst[destinationIndex + i] = src[sourceIndex + i];
+            ")]
+        private extern static void CopyElements(Array sourceArray, int sourceIndex, Array destinationArray, int destinationIndex, int length);
+
         [ScriptName("cl")]
         public extern Array Clone();
 

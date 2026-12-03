@@ -16,7 +16,8 @@ The full file list lives under `Sources/Framework/mscorlib/`. Highlights:
 | Time | `DateTime`, `DateFormatInfo`, `NumberFormatInfo`, `CultureInfo` |
 | Delegates / events | `Delegate`, `MulticastDelegate`, `Action`, `Action<...>` (up to 8 args), `Func<...>`, `EventHandler`, `EventArgs`, `EventBinder`, `EventTarget` |
 | Collections | `Array`, `NativeArray`, `Collections.Generic.List<T>`, `StringDictionary<T>`, `NumberDictionary<T>` (constructing `Dictionary<TKey,TValue>` is a compile error), `IEnumerable<T>`, `IEnumerator<T>`, `HashSet<T>`, LINQ enumerable extensions in `System.Linq` |
-| Exceptions | `Exception`, `ArgumentException`, `InvalidOperationException`, `NotSupportedException`, `NotImplementedException`, `Error`, `ErrorEvent` |
+| Exceptions | `Exception`, `ArgumentException`, `ArgumentNullException`, `ArgumentOutOfRangeException`, `InvalidOperationException`, `ObjectDisposedException`, `NotSupportedException`, `NotImplementedException`, `InvalidProgramException`, `IndexOutOfRangeException`, `FormatException`, `OverflowException`, `InvalidCastException`, `NullReferenceException`, `KeyNotFoundException`, `TimeoutException`, `OperationCanceledException`, `DivideByZeroException`, `EventBasedException`, `Error`, `ErrorEvent` |
+| Numeric constants | `int.MaxValue` / `MinValue`, `uint.MaxValue`, `long.MaxValue` / `MinValue`, `short.MaxValue`, `byte.MaxValue`, `char.MaxValue`, `float.MaxValue`, `double.MaxValue` / `MinValue` / `Epsilon` / `NaN` / `PositiveInfinity` / `NegativeInfinity` |
 | Async | `Threading.Tasks.Task`, `Task<T>`, `IAsyncStateMachine`, `Promise`, async/await machinery in `Runtime.CompilerServices` |
 | Strings | `StringBuilder`, `String.Format`, `RegularExpression`, `String.Replace` (`StringReplaceCallback`) |
 | Math | `Math`, `Number` |
@@ -67,6 +68,19 @@ This compiles cleanly: generics, LINQ, lambdas, and string indexing all work as 
 ### Integer arithmetic is JS double semantics
 
 All numeric primitives compile through JavaScript `Number` (IEEE-754 double). Beyond `2^53` you lose integer precision. `Int64` / `UInt64` use a polyfill but are still backed by doubles in many operations — do not assume bit-exact 64-bit semantics. `Decimal` is similarly non-faithful: it does not give .NET-style decimal arithmetic.
+
+### BCL members that are not exact in JavaScript
+
+| Member | In JavaScript |
+|---|---|
+| `long.MaxValue` | 2^63, one too high. `long.MaxValue - 1 == long.MaxValue`, and it prints `9223372036854776000`. The other numeric constants are exact. |
+| `int.MaxValue` and the other limits | No wrap at run time: `i = int.MaxValue; i++` gives 2147483648. |
+| `double.NaN` in a pattern or a `case` label | Build error CS0656: mscorlib has no `Double.IsNaN`. Use `x != x`. |
+| `double.MaxValue.ToString()` | Lower-case `e`: `1.7976931348623157e+308`. A `float` prints as a double. |
+| `Array.Copy` | Same argument checks and overlap behavior as .NET. No `ArrayTypeMismatchException`: `int[]` to `string[]` copies. Structs are copied by reference, as in every assignment. |
+| Exception constructors | `()` and `(string message)` only. The string of `ArgumentOutOfRangeException` and `ObjectDisposedException` is the message; in .NET it is a name. |
+| Exception base types | `OverflowException` and `DivideByZeroException` derive from `Exception`; there is no `ArithmeticException` or `SystemException`. |
+| Runtime errors | The runtime does not throw the new types: a bad index throws `Error`, a bad cast throws a string, dividing by zero gives 0 for `int` and `long` and Infinity for `double`, and `int % 0` gives NaN. They are for your own `throw`. Two places do throw them: `Array.Copy`, and a switch expression with no matching arm (`InvalidOperationException`). |
 
 ### `Activator.CreateInstance` works only with parameterless types known at compile time
 

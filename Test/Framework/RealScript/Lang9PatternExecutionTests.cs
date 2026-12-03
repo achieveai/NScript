@@ -30,6 +30,9 @@ namespace RealScript
             TestSwitchRelationalArm();
             TestSwitchDeclarationArm();
             TestTypeTestPattern();
+            TestSwitchNoMatchingArm();
+            TestSwitchEnumNoMatchingArm();
+            TestSwitchScrutineeEvaluatedOnce();
         }
 
         private static void TestRelationalPattern()
@@ -129,6 +132,66 @@ namespace RealScript
             Console.WriteLine(d is Derived ? "type:y" : "type:n");
             BaseClass b = new BaseClass();
             Console.WriteLine(b is Derived ? "type:y" : "type:n");
+        }
+
+        // #166: without a matching arm a switch expression throws, as on .NET; it must not give null.
+        private static void TestSwitchNoMatchingArm()
+        {
+            Console.WriteLine("switch:" + Run(() => Name(1)));
+            Console.WriteLine("switch:" + Run(() => Name(3)));
+        }
+
+        private static string Name(int x) => x switch { 1 => "one", 2 => "two" };
+
+        private enum Shade
+        {
+            Red,
+            Green,
+        }
+
+        private static void TestSwitchEnumNoMatchingArm()
+        {
+            var unnamed = (Shade)5;
+            Console.WriteLine("enum:" + Run(() => ShadeName(Shade.Green)));
+            Console.WriteLine("enum:" + Run(() => ShadeName(unnamed)));
+        }
+
+        private static string ShadeName(Shade shade) => shade switch { Shade.Red => "red", Shade.Green => "green" };
+
+        private static int calls;
+
+        private static void TestSwitchScrutineeEvaluatedOnce()
+        {
+            calls = 0;
+            Console.WriteLine("nested:" + Run(() => Nested(1, 1)) + " calls:" + calls);
+            calls = 0;
+            Console.WriteLine("nested:" + Run(() => Nested(1, 9)) + " calls:" + calls);
+            calls = 0;
+            Console.WriteLine("nested:" + Run(() => Nested(9, 1)) + " calls:" + calls);
+        }
+
+        private static string Nested(int outer, int inner) => Counted(outer) switch
+        {
+            1 => inner switch { 1 => "a", 2 => "b" },
+            2 => "c"
+        };
+
+        private static int Counted(int x)
+        {
+            calls++;
+            return x;
+        }
+
+        private static string Run(Func<string> f)
+        {
+            try
+            {
+                return f();
+            }
+            catch (Exception e)
+            {
+                return e is InvalidOperationException ? "throws" : "other";
+            }
         }
 
         private class BaseClass { }

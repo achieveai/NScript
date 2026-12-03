@@ -4,6 +4,8 @@
 
     public struct Char
     {
+        public const char MaxValue = '\uFFFF';
+
         public static explicit operator string(char ch)
         {
             return string.FromCharCode(ch) ;

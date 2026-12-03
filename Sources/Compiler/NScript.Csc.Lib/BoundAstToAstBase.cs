@@ -2988,6 +2988,16 @@
                 arms.Add(pattern);
             }
 
+            // Roslyn throws when no arm matches; without this arm Stage 2 ends the chain in null.
+            // A missing constructor is reported by Roslyn itself (CS0656).
+            if (node.DefaultLabel != null
+                && arg.Compilation.GetWellKnownTypeMember(WellKnownMember.System_InvalidOperationException__ctor) is MethodSymbol ctor)
+            {
+                var thrown = new BoundObjectCreationExpression(node.Syntax, ctor);
+                arms.Add(new DiscardPattern());
+                exprs.Add((ExpressionSer)Visit(new BoundThrowExpression(node.Syntax, thrown, null), arg));
+            }
+
             return new SwitchExpression
             {
                 SwitchExpr = Visit(node.Expression, arg) as ExpressionSer,

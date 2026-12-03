@@ -4,6 +4,8 @@
 
     public struct Int16
     {
+        public const short MaxValue = 32767;
+
         [Script("return parseInt(s);")]
         public extern static short Parse(string s);
 

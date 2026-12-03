@@ -4,6 +4,8 @@
 
     public struct Single
     {
+        public const float MaxValue = 3.40282347E+38F;
+
         [Script("return this.toString(radix);")]
         public extern string ToString(int radix);
 

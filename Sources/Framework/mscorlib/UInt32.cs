@@ -4,6 +4,8 @@
 
     public struct UInt32
     {
+        public const uint MaxValue = 4294967295;
+
         [Script("return parseInt(s);")]
         public extern static uint Parse(string s);
 
