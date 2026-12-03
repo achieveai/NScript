@@ -76,8 +76,79 @@ namespace NScript.Csc.Lib.Test
             Assert.AreEqual(expected, diagnostics.Length, string.Join(", ", diagnostics.Select(d => d.ToString())));
             foreach (var diagnostic in diagnostics)
             {
+                Assert.AreEqual("NSC0169", diagnostic.Id);
                 Assert.AreEqual(DiagnosticSeverity.Error, diagnostic.Severity);
                 StringAssert.StartsWith(diagnostic.ToString(), "Probe.cs(4,");
+            }
+        }
+
+        /// <summary>PR #172: C# drops these calls with their receiver and arguments, so their holes are never read.</summary>
+        [DataTestMethod]
+        [DataRow("Off($\"{n:X2}\");", 0)]
+        [DataRow("On($\"{n:X2}\");", 1)]
+        [DataRow("Off(Text($\"{n:X2}\"));", 0)]
+        [DataRow("On(Text($\"{n:X2}\"));", 1)]
+        [DataRow("Off($\"{n:X2}\"); On($\"{n,4}\");", 1)]
+        [DataRow("Run(() => Off($\"{n:X2}\"));", 0)]
+        [DataRow("Run(() => On($\"{n:X2}\"));", 1)]
+        [DataRow("Make($\"{n:X2}\").InstanceOff();", 0)]
+        [DataRow("Make($\"{n:X2}\")?.InstanceOff();", 0)]
+        [DataRow("Make(null)?.InstanceOff($\"{n:X2}\");", 0)]
+        [DataRow("Make(null)?.Self?.InstanceOff($\"{n:X2}\");", 0)]
+        [DataRow("Make($\"{n:X2}\")?.InstanceOn();", 1)]
+        [DataRow("Make(null)?.InstanceOn($\"{n:X2}\");", 1)]
+        [DataRow("Make(null).ExtensionOff($\"{n:X2}\");", 0)]
+        [DataRow("Make(null).ExtensionOn($\"{n:X2}\");", 1)]
+        [DataRow("NotImplemented($\"{n:X2}\");", 0)]
+        [DataRow("for (; n < 3; Off($\"{n:X2}\"), n++) { }", 0)]
+        [DataRow("Off(null, $\"{n:X2}\");", 1)]
+        public void HolesInOmittedCalls_AreNotErrors(string statement, int expected)
+        {
+            var source = $$"""
+                #define KEPT
+                using System;
+                using System.Diagnostics;
+                public partial class Probe
+                {
+                    public void Body(int n)
+                    {
+                        {{statement}}
+                    }
+
+                    public Probe Self => this;
+                    public static Probe Make(string s) => null;
+                    public static string Text(string s) => s;
+                    public static void Run(Action a) { }
+                    [Conditional("DROPPED")] public static void Off(string s) { }
+                    [Conditional("KEPT")] public static void On(string s) { }
+                    [Conditional("DROPPED")] public void InstanceOff(string s = null) { }
+                    [Conditional("KEPT")] public void InstanceOn(string s = null) { }
+                    partial void NotImplemented(string s);
+                }
+
+                public static class Extensions
+                {
+                    [Conditional("DROPPED")] public static void ExtensionOff(this Probe p, string s) { }
+                    [Conditional("KEPT")] public static void ExtensionOn(this Probe p, string s) { }
+                }
+                """;
+
+            var diagnostics = SerializationHelper.GetUnsupportedInterpolations(CreateCompilation(source))
+                .Select(d => d.ToString())
+                .ToArray();
+
+            Assert.AreEqual(expected, diagnostics.Length, string.Join(", ", diagnostics));
+            foreach (var diagnostic in diagnostics)
+            {
+                StringAssert.StartsWith(diagnostic, "Probe.cs(8,");
+                StringAssert.Contains(diagnostic, "NSC0169");
+            }
+
+            if (expected == 0)
+            {
+                // The serializer throws on any hole that it reads.
+                var errors = Emit(source);
+                Assert.AreEqual(0, errors.Length, string.Join(", ", errors));
             }
         }
 

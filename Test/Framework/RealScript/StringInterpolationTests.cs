@@ -38,6 +38,10 @@ namespace RealScript
             Console.WriteLine(field);
             Func<string, int?, string> lambda = (text, number) => $"{text}|{number}|{text}";
             Console.WriteLine("lambda " + lambda(null, 1) + lambda("x", null));
+            NullText(new NullTextClass(), new NullTextClass(), new NullTextStruct { X = 1 }, new NullTextStruct { X = 2 }, null);
+            Falsy(0, false, "", 0.0);
+            Others(new RegularExpression("a+"), new int[] { 1, 2 }, () => 1);
+            NoRuntimeType(StringInterpolationExtended.Two, StringInterpolationExtended.Two, null, StringInterpolationImported.Two);
             Console.WriteLine(await Async("a", null));
         }
 
@@ -76,6 +80,43 @@ namespace RealScript
 
             // Not .NET: a [Flags] combination and a nullable enum print the number.
             Console.WriteLine($"enum numbers {flags} {nullable}");
+
+            // As on .NET: a value with no name prints the number.
+            Console.WriteLine($"unnamed {(StringInterpolationColor)7} {(StringInterpolationColor)(-1)}");
+        }
+
+        // PR #172: a ToString() that returns null prints nothing, as on .NET, and runs once.
+        private static void NullText(NullTextClass named, INullText face, NullTextStruct point, NullTextStruct? some, NullTextStruct? none)
+        {
+            object value = named;
+            NullTextClass missing = null;
+            NullTextClass.Calls = 0;
+            Console.WriteLine($"[{named}]" + $"[{face}][{value}][{point}][{some}][{none}][{missing}] {NullTextClass.Calls} calls");
+            Generic("T", named);
+            Generic("T struct", point);
+            Generic<NullTextClass>("T null", null);
+            Generic("T int", 0);
+            Generic("T bool", false);
+            Generic("T char", 'c');
+            Generic("T empty", "");
+            GenericStruct(point);
+        }
+
+        private static void Falsy(object zero, object no, object empty, object zeroDouble)
+        {
+            Console.WriteLine($"falsy [{zero}] [{no}] [{empty}] [{zeroDouble}]");
+        }
+
+        private static void Others(RegularExpression extended, object array, object function)
+        {
+            Console.WriteLine($"{extended} {extended}. {array} {(function == null ? "null" : "function")}");
+        }
+
+        // PR #172: JavaScript has no object for this enum, so its names are not known.
+        private static void NoRuntimeType(StringInterpolationExtended value, StringInterpolationExtended? some, StringInterpolationExtended? none, StringInterpolationImported imported)
+        {
+            Console.WriteLine($"imported {imported} {StringInterpolationImported.One}");
+            Console.WriteLine($"extended {value} {StringInterpolationExtended.One} {some} [{none}]");
         }
 
         private static void Constants()
@@ -151,6 +192,42 @@ namespace RealScript
 
             public override string ToString() { return $"point {this.X}"; }
         }
+    }
+
+    public interface INullText
+    {
+    }
+
+    public class NullTextClass : INullText
+    {
+        public static int Calls;
+
+        public override string ToString()
+        {
+            Calls++;
+            return null;
+        }
+    }
+
+    public struct NullTextStruct
+    {
+        public int X;
+
+        public override string ToString() { return null; }
+    }
+
+    [System.Runtime.CompilerServices.Extended]
+    public enum StringInterpolationExtended
+    {
+        One = 1,
+        Two
+    }
+
+    [System.Runtime.CompilerServices.ImportedType]
+    public enum StringInterpolationImported
+    {
+        One = 1,
+        Two
     }
 
     public enum StringInterpolationColor

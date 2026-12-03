@@ -542,7 +542,8 @@ namespace JsCsc.Lib
                                 ParseLocalVariable(declarationLabel.LocalVariableOpt))
                             : null,
                         DeserializeType(declarationLabel.DeclaredType),
-                        ParseExpression(declarationLabel.When)),
+                        ParseExpression(declarationLabel.When),
+                        declarationLabel.RejectsNull),
 
                 Serialization.DiscardPattern discardLabel =>
                     new DiscardPattern(_clrContext, LocFromJObject(discardLabel)),

@@ -1227,8 +1227,12 @@
                     ? ((LocalVariableRefExpression)this.VisitLocal((BoundLocal)node.VariableAccess, arg)).LocalVariable
                     : null,
                 DeclaredType = arg.SymbolSerializer.GetTypeSpecId(node.NarrowedType),
+                RejectsNull = RejectsNull(node),
                 Location = node.Syntax.GetSerLoc()
             };
+
+        private static bool RejectsNull(BoundDeclarationPattern node)
+            => !node.IsVar && !node.DeclaredType.Type.IsValueType;
 
         public override AstBase VisitDeconstructionAssignmentOperator(
             BoundDeconstructionAssignmentOperator node,
@@ -2396,35 +2400,63 @@
 
             var type = hole.Value.Type;
             var value = (ExpressionSer)Visit(hole.Value, arg);
-            if (type.IsEnumType())
+            var isBareNumber = HasNoRuntimeType(type.StrippedType());
+            if (type.IsEnumType() && !isBareNumber)
             {
                 // A boxed enum is a bare number in JS, so call ToString by name. The cast keeps the
                 // type of an enum constant, which is visited as a number.
-                return new MethodCallExpression
-                {
-                    Method = arg.SymbolSerializer.GetMethodSpecId(type.BaseTypeNoUseSiteDiagnostics
-                        .GetMembers(WellKnownMemberNames.ObjectToString)
-                        .OfType<MethodSymbol>()
-                        .Single(m => m.ParameterCount == 0)),
-                    Instance = new TypeCastExpression { Expression = value, Type = arg.SymbolSerializer.GetTypeSpecId(type) },
-                    Arguments = new List<MethodCallArg>()
-                };
+                return CallToString(
+                    type.BaseTypeNoUseSiteDiagnostics,
+                    new TypeCastExpression { Expression = value, Type = arg.SymbolSerializer.GetTypeSpecId(type) },
+                    arg);
             }
 
-            if (!type.IsReferenceType)
+            if (!type.IsReferenceType && !isBareNumber)
             {
                 value = new BoxCastExpression { Expression = value };
             }
 
-            return type.IsNonNullableValueType() || hole.Value.ConstantValueOpt is { IsString: true }
-                ? value
-                : new NullCoalescingOperatorSer
-                {
-                    Left = value,
-                    Right = new StringLiteralExpression { Value = string.Empty },
-                    Type = arg.SymbolSerializer.GetTypeSpecId(objectType)
-                };
+            ExpressionSer OrEmpty(ExpressionSer expression) => new NullCoalescingOperatorSer
+            {
+                Left = expression,
+                Right = new StringLiteralExpression { Value = string.Empty },
+                Type = arg.SymbolSerializer.GetTypeSpecId(objectType)
+            };
+
+            if (!type.IsNonNullableValueType() && hole.Value.ConstantValueOpt is not { IsString: true })
+            {
+                value = OrEmpty(value);
+            }
+
+            // The text of an enum, a number, bool, char or string is never null.
+            if (type.StrippedType() is var bare
+                && (bare.IsEnumType() || bare.SpecialType is >= SpecialType.System_Boolean and <= SpecialType.System_String))
+            {
+                return value;
+            }
+
+            // Any other ToString may return null, which + would print as "null".
+            return OrEmpty(CallToString(objectType, value, arg));
         }
+
+        private static MethodCallExpression CallToString(TypeSymbol declaringType, ExpressionSer instance, SerializationContext arg)
+            => new MethodCallExpression
+            {
+                Method = arg.SymbolSerializer.GetMethodSpecId(declaringType
+                    .GetMembers(WellKnownMemberNames.ObjectToString)
+                    .OfType<MethodSymbol>()
+                    .Single(m => m.ParameterCount == 0)),
+                Instance = instance,
+                Arguments = new List<MethodCallArg>()
+            };
+
+        // Stage 2 emits no JS object for these enums, so nothing may name the type.
+        private static bool HasNoRuntimeType(TypeSymbol type)
+            => type.IsEnumType()
+                && type.GetAttributes().Any(attribute => attribute.AttributeClass.ToDisplayString()
+                    is "System.Runtime.CompilerServices.ExtendedAttribute"
+                    or "System.Runtime.CompilerServices.ImportedTypeAttribute"
+                    or "System.Runtime.CompilerServices.JsonTypeAttribute");
 
         public override AstBase VisitIsOperator(BoundIsOperator node, SerializationContext arg)
             => new IsExpression
@@ -2958,6 +2990,8 @@
 
                             DeclaredType = arg.SymbolSerializer.GetTypeSpecId(declarationPattern.DeclaredType.Type),
 
+                            RejectsNull = RejectsNull(declarationPattern),
+
                             When = switchArm.WhenClause != null
                                 ? (ExpressionSer)Visit(switchArm.WhenClause, arg)
                                 : null,
@@ -2980,6 +3014,22 @@
                     throw new NotImplementedException(
                         "'when' clauses are only supported on declaration and constant patterns. "
                         + "Track via docs/language/csharp9-13-status.md.");
+                }
+
+                if (switchArm.WhenClause != null && pattern is ConstantPattern)
+                {
+                    // `C when g` is written as `C and var _ when g`: a guard field on ConstantPattern
+                    // would change the layout and break DLLs of older compilers.
+                    pattern = new BinaryPattern
+                    {
+                        Left = pattern,
+                        Right = new DeclarationPattern
+                        {
+                            DeclaredType = arg.SymbolSerializer.GetTypeSpecId(
+                                arg.Compilation.GetSpecialType(SpecialType.System_Object)),
+                            When = (ExpressionSer)Visit(switchArm.WhenClause, arg),
+                        },
+                    };
                 }
 
                 var expr = Visit(switchArm.Value, arg) as ExpressionSer;

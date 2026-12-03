@@ -10,7 +10,8 @@ namespace NScript.Converter.ExpressionsConverter
         public static JST.Expression Convert(IMethodScopeConverter methodConverter, SwitchExpression expression)
         {
             // 1. Convert switch value. If evaluation of switchValue leads to side effects,
-            //    assign it to a variable after conversion for reuse
+            //    or a guard could reassign the variable it names, assign it to a variable
+            //    after conversion for reuse
             // 2. Convert each switch arm
 
             var switchValue = ExpressionConverterBase.Convert(
@@ -18,7 +19,7 @@ namespace NScript.Converter.ExpressionsConverter
                 expression.SwitchValue);
 
             var needsSwitchValueAssignment = !(
-                expression.SwitchValue is VariableReference
+                (expression.SwitchValue is VariableReference && !expression.Patterns.Any(HasGuard))
                 || expression.SwitchValue is LiteralExpression);
 
             var switchVarExpression = needsSwitchValueAssignment
@@ -78,5 +79,11 @@ namespace NScript.Converter.ExpressionsConverter
                 : new JST.ExpressionsList(null, methodConverter.Scope, switchVarInitialization, rv);
         }
 
+        private static bool HasGuard(Pattern pattern) => pattern switch
+        {
+            DeclarationPattern declaration => declaration.WhenExpressionOpt != null,
+            BinaryPattern binary => HasGuard(binary.Left) || HasGuard(binary.Right),
+            _ => false,
+        };
     }
 }

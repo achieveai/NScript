@@ -107,22 +107,36 @@ namespace NScript.Converter.ExpressionsConverter
                 : null;
 
             JST.Expression typeCheck;
+            if (declarationPattern.VariableOpt == null
+                && !declarationPattern.RejectsNull
+                && whenExpression != null
+                && converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference))
+            {
+                // `var _ when g`: Stage 1 writes the guard of a constant arm this way.
+                return ExpressionConverterBase.Convert(converter, whenExpression);
+            }
+
             if (declarationPattern.VariableOpt != null
                 && scrutineeStaticType != null
                 && declarationPattern.VariableOpt.ResultType.IsSame(scrutineeStaticType))
             {
-                // Same static type: just bind and return true. Equivalent to ((y = x) || true).
+                // Same static type: just bind. A named type matches unless null, ((y = x) != null);
+                // `var` and value types always match, ((y = x) || true).
                 typeCheck = new JST.BinaryExpression(
                     null,
                     converter.Scope,
-                    JST.BinaryOperator.LogicalOr,
+                    declarationPattern.RejectsNull
+                        ? JST.BinaryOperator.NotEquals
+                        : JST.BinaryOperator.LogicalOr,
                     new JST.BinaryExpression(
                         null,
                         converter.Scope,
                         JST.BinaryOperator.Assignment,
                         variableAccess,
                         scrutinee),
-                    new JST.BooleanLiteralExpression(converter.Scope, true));
+                    declarationPattern.RejectsNull
+                        ? new JST.NullLiteralExpression(converter.Scope)
+                        : new JST.BooleanLiteralExpression(converter.Scope, true));
             }
             else
             {

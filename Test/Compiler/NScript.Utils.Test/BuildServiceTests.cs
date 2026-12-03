@@ -256,9 +256,13 @@ namespace NScript.Utils.Test
             serve.Start();
             try
             {
-                ServiceResponse Compile(string hole)
+                ServiceResponse Compile(string hole, string call = "M")
                 {
-                    WriteFile(project, "C.cs", "public class C { public string M(int n) { return $\"" + hole + "\"; } }");
+                    WriteFile(
+                        project,
+                        "C.cs",
+                        "public class C { public void B(int n) { " + call + "($\"" + hole + "\"); } public void M(string s) { }"
+                            + " [System.Diagnostics.Conditional(\"DROPPED\")] public void Omitted(string s) { } }");
                     return Send(
                         pipeName,
                         ServiceProtocol.KindCompile,
@@ -271,16 +275,25 @@ namespace NScript.Utils.Test
                         "C.cs");
                 }
 
-                var rejected = Compile("{n:X2}");
-                Assert.IsFalse(rejected.InternalError, "The daemon failed the compile: " + rejected.Message);
-                Assert.AreEqual(1, rejected.ExitCode, rejected.Stdout + rejected.Stderr);
-                StringAssert.Contains(rejected.Stdout, "C.cs(1,");
-                StringAssert.Contains(rejected.Stdout, "error NSC0169");
-                Assert.IsFalse(File.Exists(Path.Combine(project, "out.dll")));
+                foreach (var hole in new[] { "{n:X2}", "{n,5}" })
+                {
+                    var rejected = Compile(hole);
+                    Assert.IsFalse(rejected.InternalError, "The daemon failed the compile: " + rejected.Message);
+                    Assert.AreEqual(1, rejected.ExitCode, rejected.Stdout + rejected.Stderr);
+                    StringAssert.Contains(rejected.Stdout, "C.cs(1,");
+                    StringAssert.Contains(rejected.Stdout, "error NSC0169");
+                    Assert.IsFalse(File.Exists(Path.Combine(project, "out.dll")));
+                }
+
+                // PR #172: C# drops the call to a [Conditional] method, so nothing reads this hole.
+                var omitted = Compile("{n:X2}", "Omitted");
+                Assert.IsFalse(omitted.InternalError, "The daemon failed the compile: " + omitted.Message);
+                Assert.AreEqual(0, omitted.ExitCode, omitted.Stdout + omitted.Stderr + omitted.Message);
+                Assert.IsTrue(File.Exists(Path.Combine(project, "out.dll")));
 
                 var accepted = Compile("text");
+                Assert.IsFalse(accepted.InternalError, "The daemon failed the compile: " + accepted.Message);
                 Assert.AreEqual(0, accepted.ExitCode, accepted.Stdout + accepted.Stderr + accepted.Message);
-                Assert.IsTrue(File.Exists(Path.Combine(project, "out.dll")));
             }
             finally
             {
