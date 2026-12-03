@@ -1,0 +1,13 @@
+argument [arg message] frames text
+two level [null message] frames text
+two level empty [] frames text
+own [my message] frames text
+own this() [seven] frames text
+own empty [] frames text
+plain [plain message] frames text
+field [base text] frames text
+field [field text] message [base text]
+is Exception ArgumentException
+is Exception ArgumentException ArgumentNullException
+rethrow [again]
+plain class value

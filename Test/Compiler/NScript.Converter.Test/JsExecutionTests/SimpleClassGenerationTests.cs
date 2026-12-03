@@ -66,6 +66,8 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow(TestType.Debug, "StringFormatTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "StringInterpolationTests", "Main", false, true, false)]
         [DataRow(TestType.Debug, "StringInterpolationTests", "Main", false, true, true)]
+        [DataRow(TestType.Debug, "ExceptionSubclassTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "ExceptionSubclassTests", "Main", false, false, true)]
         public void TestMcs(
             TestType testType,
             string className,

@@ -84,7 +84,16 @@ namespace NScript.Converter.ExpressionsConverter
                 {
                     // There is no point of generating call to constructor for Object
                     // and also that constructor is not really implemented.
-                    return null;
+                    if (!methodConverter.ClrKnownReferences.Exception.IsSame(
+                            methodReferenceExpression.MethodReference.DeclaringType))
+                    { return null; }
+
+                    // Error never runs for a subclass: set its message and stack instead.
+                    methodReferenceExpression = new MethodReferenceExpression(
+                        methodReferenceExpression.Context,
+                        methodReferenceExpression.Location,
+                        methodConverter.KnownReferences.ExceptionInitializeSubclassMethod,
+                        methodReferenceExpression.LeftExpression);
                 }
             }
 

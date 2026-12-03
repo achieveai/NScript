@@ -307,6 +307,11 @@ namespace NScript.Converter
         private MethodReference enumToStringMethod;
 
         /// <summary>
+        /// Backing field for ExceptionInitializeSubclassMethod.
+        /// </summary>
+        private MethodReference exceptionInitializeSubclassMethod;
+
+        /// <summary>
         /// Backing field for GetEnumeratorIEnumerbleMethod.
         /// </summary>
         private MethodReference getEnumeratorIEnumerableMethod;
@@ -2702,6 +2707,26 @@ namespace NScript.Converter
                 }
 
                 return this.enumToStringMethod;
+            }
+        }
+
+        /// <summary>
+        /// Gets the method called for base(message) of an Exception subclass.
+        /// </summary>
+        public MethodReference ExceptionInitializeSubclassMethod
+        {
+            get
+            {
+                if (this.exceptionInitializeSubclassMethod == null)
+                {
+                    this.exceptionInitializeSubclassMethod = this.GetMethodReference(
+                        "InitializeSubclass",
+                        this.ClrReferences.Void,
+                        this.ClrReferences.Exception,
+                        this.ClrReferences.String);
+                }
+
+                return this.exceptionInitializeSubclassMethod;
             }
         }
 

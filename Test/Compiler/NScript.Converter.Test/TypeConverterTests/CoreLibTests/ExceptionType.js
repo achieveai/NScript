@@ -15,6 +15,10 @@ function NotImplementedException_factorya(message) {
 }
 ptyp_ = Object.create(Error.prototype);
 NotImplementedException.prototype = ptyp_;
-ptyp_.__ctor = function NotImplementedException____ctor() { };
-ptyp_.__ctora = function NotImplementedException____ctora(message) { };
+ptyp_.__ctor = function NotImplementedException____ctor() {
+  Exception__InitializeSubclass(this, null);
+};
+ptyp_.__ctora = function NotImplementedException____ctora(message) {
+  Exception__InitializeSubclass(this, message);
+};
 Type__RegisterReferenceType(NotImplementedException, "System.NotImplementedException", Error, []);

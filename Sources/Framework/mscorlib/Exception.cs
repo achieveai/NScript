@@ -46,6 +46,15 @@
         [IntrinsicProperty]
         public extern string Stack
         { get; }
+
+        // The compiler calls this for base(message) of a subclass: Error itself never runs there.
+        // captureStackTrace gets no constructor: it has returned, so V8 would drop every frame.
+        [Script(@"
+            if (message != null) this.message = message;
+            if (@:Error.captureStackTrace) @:Error.captureStackTrace(this);
+            else this.stack = new @:Error(this.message).stack;
+            ")]
+        internal extern void InitializeSubclass(string message);
     }
 
     public class ArgumentException : Exception
