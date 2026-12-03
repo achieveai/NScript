@@ -41,13 +41,13 @@ NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code
 | `unsafe`, pointers, `stackalloc` | ❌ Not supported | No native memory model on the JS target. |
 | P/Invoke, `[DllImport]` | ❌ Not supported | No interop boundary — use `[Script]` for native JS instead. |
 | `lock` / monitors | ⚠️ No-op | JS is single-threaded; `lock` compiles but provides no synchronisation. |
-| `try` / `catch` / `finally` | ⚠️ One `catch`, not filtered by type | Compiled to JS `try`/`catch`/`finally`. `catch (FormatException e)` catches **every** error, so use `catch (Exception e)` and test `e is FormatException`. A second `catch` block fails the build. |
+| `try` / `catch` / `finally` | ⚠️ One `catch`, not filtered by type | Compiled to JS `try`/`catch`/`finally`. `catch (FormatException e)` catches **every** error, so use `catch (Exception e)` and test `e is FormatException`. A second `catch` block fails the build. A `when` filter is ignored, and a bare `throw;` fails the build: use `throw e;`. |
 | `throw` expressions | ⚠️ Bug | Pre-existing C# 8 codegen bug; tracked under "Fix throw expressions code generation" in [csharp8-todos.md](../../csharp8-todos.md). Use `throw` *statements* until fixed. |
 | `params T[]` | ✅ Supported | Variadic JS calls. |
 | Operator overloading | ✅ Supported | Operators emit as static methods. |
 | Extension methods | ✅ Supported | Static methods invoked with instance syntax. |
 | `string` interpolation `$"…"` in C# files | ✅ Supported | Verbatim, raw and `const` forms included. Emitted as a JS `+` chain. A null hole prints nothing and an enum hole prints its name, as on .NET. Not .NET: `bool` prints `true` / `false`; a `[Flags]` combination, a nullable enum and an enum passed as a generic `T` print the number; a class or struct with no `ToString` override prints `[object Object]`. |
-| An enum declared `[Extended]` or imported, as text | ❌ Not supported | `ToString()`, a `$"…"` hole and `string +` all name its type, which JavaScript does not have, so the bundle stops at load with a `ReferenceError`. Cast it first: `(int)value`. |
+| An enum declared `[Extended]` (such as `XmlNodeType`), as text | ❌ Not supported | `ToString()`, a `$"…"` hole and `string +` all name its type, which JavaScript does not have, so the bundle stops at load with a `ReferenceError`. Cast it first: `(int)value`. |
 | Alignment and format in a hole (`{n,5}`, `{n:X2}`) | ❌ Not supported | Build error `NSC0169` with file and line. The check is by syntax, so it also fires inside a `[Conditional]` call that the build omits, such as `Debug.Assert(ok, $"{x:0.0}")` in Release. |
 | `string` + non-string | ✅ Supported | JS calls `toString` on the operand. Not .NET: an enum prints its number; null prints `null`, including a null `int?`; two null strings added together are not a string. |
 | Numeric `decimal` | ⚠️ Maps to `number` | No 128-bit decimal in JS; loss of precision past 2^53. |
