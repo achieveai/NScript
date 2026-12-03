@@ -82,6 +82,8 @@ The converter iterates until both queues are empty:
 2. **ProcessMembers** — for each member (method or field) in the queue, ensure its declaring type is processed, then convert it to JST. During conversion, any referenced types, methods, or fields are enqueued (the converter calls `RuntimeScopeManager.Resolve()` which triggers `usedMembersToProcess.Enqueue()`).
 3. **Virtual dispatch expansion** — after each iteration, scan all processed types for interface overrides. If a virtual method is in the `virtualMethodsUsed` set, all concrete implementations of that method across all known types are enqueued. This ensures that `interface.Method()` calls work correctly when the concrete type is only known at runtime.
 
+JavaScript calls `toString` itself when an object is an operand of a string `+` or an element of a native `join`. No C# call records that, so the converter marks `Object.ToString` as a used virtual method at those places. An mscorlib `[Script]` body that does it names `Object.ToString` in the script.
+
 The walk terminates when no new types or members are discovered. At this point, `typesDefinitionsUsed` and `membersProcessed` contain exactly the set of reachable code.
 
 ### Phase 3: Eliminate

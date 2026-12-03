@@ -14,6 +14,15 @@
         [Implement]
         private readonly static Dictionary typeMapping;
 
+        /// <summary>
+        /// Type keys of the imported types, see KeyOf.
+        /// </summary>
+        [Implement]
+        private static object importedKeys;
+
+        [Implement]
+        private static int importedKeyCount;
+
         [Implement]
         public readonly bool IsDelegate;
 
@@ -133,6 +142,24 @@
             ")]
         [KeepInstanceUsage]
         public extern bool IsInstanceOfType(object instance);
+
+        /// <summary>
+        /// Gets what a generic type uses for a type argument that has no TypeId: an imported type.
+        /// The key is kept here, and not on the constructor, which other bundles share. No TypeId
+        /// has an '@'.
+        /// </summary>
+        [Script(@"
+            var key, keys = @{[mscorlib]System.Type::importedKeys};
+            if (!keys)
+                @{[mscorlib]System.Type::importedKeys} = keys = new @:WeakMap();
+            key = keys.get(type);
+            if (!key) {
+                key = ""@"" + ++@{[mscorlib]System.Type::importedKeyCount};
+                keys.set(type, key);
+            }
+            return key;
+            ")]
+        private static extern string KeyOf(Type type);
 
         [Script(@"return this.@{[mscorlib]System.Type::IsInstanceOfType([mscorlib]System.Object)}(instance) ? instance : null;")]
         public extern object AsType(object instance);

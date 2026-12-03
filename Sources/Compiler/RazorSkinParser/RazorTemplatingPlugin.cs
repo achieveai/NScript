@@ -1582,6 +1582,11 @@ namespace Sunlight.Framework.Observables
         {
             if (string.IsNullOrEmpty(expression) || _clrContext == null) return;
 
+            // JS calls toString on the operand of a string + itself, so no C# call records the use.
+            if (BindingExpressionConverter.HasPlus(expression))
+                _runtimeScopeManager.ResolveVirtualMethod(
+                    _runtimeScopeManager.Context.KnownReferences.ToStringMethod, _runtimeScopeManager.Scope, null);
+
             foreach (var invocation in BindingExpressionConverter.CollectInvocations(expression))
             {
                 var method = ResolveBindingInvocationMethod(

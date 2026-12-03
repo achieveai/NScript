@@ -77,7 +77,7 @@
                 instance[fn] = function() {
                     return func.apply(instance, arguments);
                 };
-                instance[fn].@{[mscorlib]System.Type::FullName} = instance.constructor.toString() + '::' + functionName;
+                instance[fn].@{[mscorlib]System.Type::FullName} = (instance.constructor.@{[mscorlib]System.Type::FullName} || instance.constructor.name) + '::' + functionName;
                 instance[fn].@{[mscorlib]System.Type::IsDelegate} = true;
             }
 
@@ -97,7 +97,7 @@
                 instance[fn] = function() {
                     return instance[functionName].apply(instance, arguments);
                 };
-                instance[fn].@{[mscorlib]System.Type::FullName} = instance.constructor.toString() + '::' + functionName;
+                instance[fn].@{[mscorlib]System.Type::FullName} = (instance.constructor.@{[mscorlib]System.Type::FullName} || instance.constructor.name) + '::' + functionName;
                 instance[fn].@{[mscorlib]System.Type::IsDelegate} = true;
             }
 
@@ -127,13 +127,13 @@
         [Script(@"
             var rv, i, fn = ""__@"" + functionName;
             for(i = 0; i < genericArguments.length; ++i) {
-                fn = fn + ""_@"" + genericArguments[i].@{[mscorlib]System.Type::TypeId} + ""@"";
+                fn = fn + ""_@"" + (genericArguments[i].@{[mscorlib]System.Type::TypeId} || @{[mscorlib]System.Type::KeyOf([mscorlib]System.Type)}(genericArguments[i])) + ""@"";
             }
             if (!(fn in instanceOrType)) {
                 instanceOrType[fn] = function() {
                     return f.apply(instanceOrType, genericArguments.concat(Array.prototype.slice.call(arguments)));
                 };
-                instanceOrType[fn].@{[mscorlib]System.Type::FullName} = instanceOrType.constructor.toString() + '::' + functionName;
+                instanceOrType[fn].@{[mscorlib]System.Type::FullName} = (instanceOrType.constructor.@{[mscorlib]System.Type::FullName} || instanceOrType.constructor.name) + '::' + functionName;
                 instanceOrType[fn].@{[mscorlib]System.Type::IsDelegate} = true;
             }
 

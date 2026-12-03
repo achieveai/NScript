@@ -160,6 +160,16 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
+        public void SkinWithPlus_KeepsToString()
+        {
+            // JS calls toString on the operand itself, so the binding has to ask for it.
+            var (plugin, clrContext, manager, _) = BuildSkins(liveHook: true);
+            Edit(clrContext, Simple, text => text.Replace(SimpleOld, SimpleOld + "<i>@(\"x\" + Model.PropStr1)</i>"));
+            plugin.TryPatchResources(new List<Statement>(), new Dictionary<string, string>()).Should().BeNull();
+            manager.TakeNewDemand(manager.VirtualMethodsUsedCount).Should().Contain("System.Object::ToString()");
+        }
+
+        [TestMethod]
         public void SkinEdit_InABundleWithNoRazorCss_IsStillAPatch()
         {
             // An app whose skins name no stylesheet (AgentWorkBench) writes no CSS line.

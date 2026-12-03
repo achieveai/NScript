@@ -23,6 +23,8 @@
     <None Remove="JsExecutionTests\Results\StringInterpolationTests.txt" />
     <None Remove="JsExecutionTests\Results\TestAsyncAwait.txt" />
     <None Remove="JsExecutionTests\Results\TestStdlib.txt" />
+    <None Remove="JsExecutionTests\Results\TypedCatchTests.txt" />
+    <None Remove="JsExecutionTests\Results\ImportedGenericTests.txt" />
     <None Remove="JsExecutionTests\Results\YieldReturnTests.txt" />
     <None Remove="JsExecutionTests\Results\TupleTests.txt" />
     <None Remove="MethodConverterTests\AsyncAwait\Test1.js" />
@@ -189,6 +191,8 @@
     <EmbeddedResource Include="JsExecutionTests\Results\Lang13ExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\StringConcatTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\StringFormatTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\TypedCatchTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\ImportedGenericTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\StringInterpolationTests.txt" />
     <EmbeddedResource Include="MethodConverterTests\AsyncAwait\Test10.js" />
     <EmbeddedResource Include="MethodConverterTests\AsyncAwait\Test3.static.js" />

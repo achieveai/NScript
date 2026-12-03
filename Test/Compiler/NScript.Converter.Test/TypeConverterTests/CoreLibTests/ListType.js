@@ -92,12 +92,12 @@ function NativeArray$1__op_Implicit(n) {
 }
 function List(T, _callStatiConstructor) {
   var List$1_$T$_, ArrayG$1_$T$_, T$5b$5d_$T$_, ListEnumerator$1_$T$_, IList$1_$T$_, ICollection$1_$T$_, IEnumerable$1_$T$_, __initTracker;
-  if (List["9" + T.typeId])
-    return List["9" + T.typeId];
-  List["9" + T.typeId] = List$1_$T$_ = function System__Collections__Generic__List$1() { };
+  if (List["9" + (T.typeId || Type__KeyOf(T))])
+    return List["9" + (T.typeId || Type__KeyOf(T))];
+  List["9" + (T.typeId || Type__KeyOf(T))] = List$1_$T$_ = function System__Collections__Generic__List$1() { };
   List$1_$T$_.genericParameters = [T];
   List$1_$T$_.genericClosure = List;
-  List$1_$T$_.typeId = "f$" + T.typeId + "$";
+  List$1_$T$_.typeId = "f$" + (T.typeId || Type__KeyOf(T)) + "$";
   IList$1_$T$_ = ILista(T, _callStatiConstructor);
   ICollection$1_$T$_ = ICollectiona(T, _callStatiConstructor);
   IEnumerable$1_$T$_ = IEnumerablea(T, _callStatiConstructor);

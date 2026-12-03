@@ -641,6 +641,12 @@ namespace NScript.Converter.ExpressionsConverter
             }
             else
             {
+                if ((jstOperator == JST.BinaryOperator.Plus || jstOperator == JST.BinaryOperator.PlusAssignment)
+                    && (CallsToString(converter, leftExpression) || CallsToString(converter, rightExpression)))
+                {
+                    BinaryExpressionConverter.RecordToString(converter);
+                }
+
                 rv = new JST.BinaryExpression(
                     location,
                     converter.Scope,
@@ -715,6 +721,57 @@ namespace NScript.Converter.ExpressionsConverter
             }
 
             return rv;
+        }
+
+        /// <summary>
+        /// Determines whether the operand of a JS + is an object that JS converts with toString.
+        /// Only a string + has such an operand: a boxed value, a class or a type parameter.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="operand">The operand.</param>
+        /// <returns>true if JS may call toString on the operand.</returns>
+        private static bool CallsToString(
+            IMethodScopeConverter converter,
+            Expression operand)
+        {
+            if (operand is NullLiteral)
+            {
+                return false;
+            }
+
+            if (operand is NullConditional coalesce)
+            {
+                // The hole of a string is text ?? "", typed as object.
+                return CallsToString(converter, coalesce.FirstChoice)
+                    || CallsToString(converter, coalesce.Alternate);
+            }
+
+            return CallsToString(converter, operand.ResultType);
+        }
+
+        /// <summary>
+        /// Determines whether JS converts a value of the type with a toString that C# code may override.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="type">The type.</param>
+        /// <returns>true if JS may call toString on the value.</returns>
+        internal static bool CallsToString(
+            IMethodScopeConverter converter,
+            TypeReference type)
+        {
+            return type.IsGenericParameter
+                || (!type.IsSame(converter.ClrKnownReferences.String)
+                    && !(type.Resolve() ?? type).IsValueOrEnum());
+        }
+
+        /// <summary>
+        /// Records the use of Object.ToString where JS calls toString itself, so that the overrides
+        /// stay in the bundle (ADR 0022).
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        internal static void RecordToString(IMethodScopeConverter converter)
+        {
+            converter.ResolveVirtualMethod(converter.KnownReferences.ToStringMethod, converter.Scope);
         }
 
         /// <summary>

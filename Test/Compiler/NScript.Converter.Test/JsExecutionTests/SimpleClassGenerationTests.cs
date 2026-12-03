@@ -68,6 +68,10 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow(TestType.Debug, "StringInterpolationTests", "Main", false, true, true)]
         [DataRow(TestType.Debug, "ExceptionSubclassTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "ExceptionSubclassTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "TypedCatchTests", "Main", false, true, false)]
+        [DataRow(TestType.Debug, "TypedCatchTests", "Main", false, true, true)]
+        [DataRow(TestType.Debug, "ImportedGenericTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "ImportedGenericTests", "Main", false, false, true)]
         public void TestMcs(
             TestType testType,
             string className,
@@ -107,6 +111,41 @@ namespace NScript.Converter.Test.JsExecutionTests
                     className,
                     false,
                     Tuple.Create(className, entryPointMethod),
+                    true,
+                    instanceAsStatic);
+            }
+        }
+
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow("PlusBoxed", "x7")]
+        [DataRow("PlusClass", "namedx")]
+        [DataRow("PlusObject", "xnamed")]
+        [DataRow("PlusNullable", "x7")]
+        [DataRow("PlusChar", "xc")]
+        [DataRow("PlusGeneric", "x7")]
+        [DataRow("PlusCoalesce", "xnamed")]
+        [DataRow("AssignLocal", "x7")]
+        [DataRow("AssignElement", "xnamed")]
+        [DataRow("AssignObject", "namedx")]
+        [DataRow("HoleBoxed", "x7")]
+        [DataRow("HoleNumber", "x7")]
+        [DataRow("Lambda", "xnamed")]
+        [DataRow("Format", "xnamed")]
+        [DataRow("ConcatArray", "x7named89")]
+        [DataRow("Concat", "xnamed")]
+        [DataRow("Join", "named-7")]
+        [DataRow("JoinTyped", "named,7")]
+        [DataRow("JoinNumbers", "7,8 native")]
+        [DataRow("None", "cabanullnull-threeabanullnull-threedef native n")]
+        public void StringConversionIsSeen(string entryPoint, string expected)
+        {
+            foreach (bool instanceAsStatic in new[] { false, true })
+            {
+                JsExecutionHelper.ExecuteScript(
+                    expected,
+                    true,
+                    Tuple.Create("StringConversionTests", entryPoint),
                     true,
                     instanceAsStatic);
             }

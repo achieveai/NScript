@@ -1,8 +1,5 @@
 ﻿Function.typeId = "b";
 Type__typeMapping = null;
-function Type__ToString(this_) {
-  return this_.fullName ? this_.fullName : this_.name;
-}
 function Type__RegisterReferenceType(this_, typeName, parentType, interfaces) {
   this_.isClass = true;
   this_.fullName = typeName;
@@ -22,9 +19,6 @@ ptyp_.typeId = null;
 ptyp_.interfaces = null;
 ptyp_.getDefaultValue = function Type__GetDefaultValue() {
   return null;
-};
-ptyp_.toString = function() {
-  return Type__ToString(this);
 };
 Type__RegisterReferenceType(Function, "System.Type", Object, []);
 Object.typeId = "c";

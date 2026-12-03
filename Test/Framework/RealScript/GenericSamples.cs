@@ -237,4 +237,165 @@ namespace RealScript
             return base.GetValue() + v.ToString();
         }
     }
+
+    /// <summary>
+    /// An imported type has no type id of its own, and still is its own type argument (PR #172).
+    /// </summary>
+    public static class ImportedGenericTests
+    {
+        public static void Main()
+        {
+            object bytes = new List<Uint8Array>();
+            Write("list same", bytes is List<Uint8Array>);
+            Write("list other", bytes is List<Int8Array>);
+            Write("list own id", bytes is List<RegularExpression>);
+            Write("list class", bytes is List<Plain>);
+            Write("list JsonType", (object)new List<JsonA>() is List<JsonB>);
+
+            object nested = new List<List<Uint8Array>>();
+            Write("nested same", nested is List<List<Uint8Array>>);
+            Write("nested other", nested is List<List<Int8Array>>);
+
+            Write("first same", (object)new Pair<Uint8Array, int>() is Pair<Uint8Array, int>);
+            Write("first other", (object)new Pair<Uint8Array, int>() is Pair<Int8Array, int>);
+            Write("second same", (object)new Pair<int, Uint8Array>() is Pair<int, Uint8Array>);
+            Write("second other", (object)new Pair<Plain, Uint8Array>() is Pair<Plain, Int8Array>);
+            Write("both same", IsPair<Int16Array, Int32Array>(new Pair<Int16Array, Int32Array>()));
+            Write("both swapped", IsPair<Int32Array, Int16Array>(new Pair<Int16Array, Int32Array>()));
+
+            Write("method same", Is<Uint8Array>(Make<Uint8Array>()));
+            Write("method other", Is<Int8Array>(Make<Uint8Array>()));
+            Write("named then method", Is<Uint8Array>(bytes));
+            Write("method then named", Make<Uint8Array>() is List<Uint8Array>);
+            Write("one type object", TypeOfList<Uint8Array>() == typeof(List<Uint8Array>));
+            Write("nested method same", Make<List<Uint8Array>>() is List<List<Uint8Array>>);
+            Write("nested method other", Make<List<Uint8Array>>() is List<List<Int8Array>>);
+            Write("only in methods", Is<Uint32Array>(Make<Uint32Array>()));
+            Write("only in methods other", Is<Float32Array>(Make<Uint32Array>()));
+
+            Holder<Uint8Array>.Count = 3;
+            Holder<Plain>.Count = 5;
+            Console.WriteLine("static same " + Holder<Uint8Array>.Count);
+            Console.WriteLine("static other " + Holder<Int8Array>.Count);
+            Console.WriteLine("static class " + Holder<Plain>.Count + " " + Holder<JsonA>.Count);
+            Holder<Uint8Array>.Add();
+            AddTo<Uint8Array>();
+            Console.WriteLine("static methods " + Holder<Uint8Array>.Count + " " + Holder<Int8Array>.Count);
+
+            Write("class method same", new Holder<Uint8Array>().IsList(new Holder<Uint8Array>().MakeList()));
+            Write("class method other", new Holder<Int8Array>().IsList(new Holder<Uint8Array>().MakeList()));
+
+            Func<object, bool> isBytes = Is<Uint8Array>;
+            Func<object, bool> isSigned = Is<Int8Array>;
+            Write("delegate same", isBytes(bytes));
+            Write("delegate other", isSigned(bytes));
+
+            var items = new System.Collections.Generic.List<Uint8Array>();
+            items.Add(null);
+            items.Add(null);
+            Console.WriteLine("foreach " + CountOf(items));
+            int yielded = 0;
+            foreach (Uint8Array item in Repeat<Uint8Array>(null))
+            {
+                yielded++;
+            }
+
+            Console.WriteLine("yield " + yielded);
+            Write("nothing written", typeof(Uint8Array).TypeId == null && WrittenNames(typeof(Uint8Array)) == "");
+        }
+
+        private static void Write(string name, bool value)
+        {
+            Console.WriteLine(name + (value ? " true" : " false"));
+        }
+
+        private static object Make<T>()
+        {
+            return new List<T>();
+        }
+
+        private static bool Is<T>(object value)
+        {
+            return value is List<T>;
+        }
+
+        private static bool IsPair<A, B>(object value)
+        {
+            return value is Pair<A, B>;
+        }
+
+        private static Type TypeOfList<T>()
+        {
+            return typeof(List<T>);
+        }
+
+        private static void AddTo<T>()
+        {
+            Holder<T>.Add();
+        }
+
+        private static int CountOf<T>(IEnumerable<T> items)
+        {
+            int count = 0;
+            foreach (T item in items)
+            {
+                count++;
+            }
+
+            return count;
+        }
+
+        private static IEnumerable<T> Repeat<T>(T item)
+        {
+            yield return item;
+            yield return item;
+        }
+
+        [Script("return @:Object.keys(type).join();")]
+        private static extern string WrittenNames(Type type);
+
+        private class List<T>
+        {
+        }
+
+        private class Holder<T>
+        {
+            public static int Count;
+
+            public static void Add()
+            {
+                Count++;
+            }
+
+            public object MakeList()
+            {
+                return new List<T>();
+            }
+
+            public bool IsList(object value)
+            {
+                return value is List<T>;
+            }
+        }
+
+        private class Pair<A, B>
+        {
+        }
+
+        private class Plain
+        {
+        }
+
+        [JsonType]
+        private class JsonA
+        {
+            public int Value;
+        }
+
+        [JsonType]
+        private class JsonB
+        {
+            public int Value;
+        }
+    }
 }

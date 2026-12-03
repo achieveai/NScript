@@ -78,6 +78,14 @@ namespace NScript.RazorSkin.CodeGen
         }
 
         /// <summary>
+        /// True when <paramref name="csharpExpression"/> has a <c>+</c>, whose operands may be objects.
+        /// </summary>
+        internal static bool HasPlus(string csharpExpression)
+            => csharpExpression.IndexOf('+') >= 0
+                && SyntaxFactory.ParseExpression(csharpExpression).DescendantNodesAndSelf()
+                    .Any(node => node.Kind() == SyntaxKind.AddExpression);
+
+        /// <summary>
         /// An instance method call found in a binding expression: the receiver's dotted segments,
         /// the method name, and its argument count. Used to retain invoked methods for emission.
         /// </summary>
