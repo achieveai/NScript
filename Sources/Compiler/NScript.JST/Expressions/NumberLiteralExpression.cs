@@ -53,8 +53,9 @@ namespace NScript.JST
         {
             if (this.Number < 0)
             {
+                // As a double: long.MinValue has no positive long.
                 writer.Write(Symbols.UnaryMinus)
-                    .Write(-this.Number);
+                    .Write(-(double)this.Number);
             }
             else
             {

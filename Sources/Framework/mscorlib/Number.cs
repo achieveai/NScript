@@ -5,16 +5,12 @@
     [IgnoreNamespace, Extended]
     public sealed class Number
     {
-        [PreserveCase]
-        public const int MAX_VALUE = 0;
-        [PreserveCase]
-        public const int MIN_VALUE = 0;
-        [PreserveCase]
-        public const int NaN = 0;
-        [PreserveCase]
-        public const int NEGATIVE_INFINITY = 0;
-        [PreserveCase]
-        public const int POSITIVE_INFINITY = 0;
+        public const double MAX_VALUE = 1.7976931348623157E+308;
+        // As in JavaScript, the smallest positive value; not .NET's double.MinValue.
+        public const double MIN_VALUE = 4.9406564584124654E-324;
+        public const double NaN = 0.0 / 0.0;
+        public const double NEGATIVE_INFINITY = -1.0 / 0.0;
+        public const double POSITIVE_INFINITY = 1.0 / 0.0;
 
         public extern Number();
 
