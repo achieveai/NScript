@@ -244,6 +244,53 @@ namespace NScript.Utils.Test
         }
 
         /// <summary>
+        /// #169: the compile must stop on the unsupported hole. Past it, the serializer can only
+        /// throw, which ends the process. The fixed file must then compile in the same daemon.
+        /// </summary>
+        [TestMethod]
+        public void Daemon_Compile_FormatHole_IsABuildError_AndKeepsServing()
+        {
+            var project = NewTempDir();
+            var host = NewHost(TimeSpan.FromMinutes(5), out var pipeName);
+            var serve = new Thread(() => host.Serve());
+            serve.Start();
+            try
+            {
+                ServiceResponse Compile(string hole)
+                {
+                    WriteFile(project, "C.cs", "public class C { public string M(int n) { return $\"" + hole + "\"; } }");
+                    return Send(
+                        pipeName,
+                        ServiceProtocol.KindCompile,
+                        project,
+                        "/noconfig",
+                        "/nostdlib+",
+                        "/target:library",
+                        "/out:out.dll",
+                        "/reference:" + typeof(object).Assembly.Location,
+                        "C.cs");
+                }
+
+                var rejected = Compile("{n:X2}");
+                Assert.IsFalse(rejected.InternalError, "The daemon failed the compile: " + rejected.Message);
+                Assert.AreEqual(1, rejected.ExitCode, rejected.Stdout + rejected.Stderr);
+                StringAssert.Contains(rejected.Stdout, "C.cs(1,");
+                StringAssert.Contains(rejected.Stdout, "error NSC0169");
+                Assert.IsFalse(File.Exists(Path.Combine(project, "out.dll")));
+
+                var accepted = Compile("text");
+                Assert.AreEqual(0, accepted.ExitCode, accepted.Stdout + accepted.Stderr + accepted.Message);
+                Assert.IsTrue(File.Exists(Path.Combine(project, "out.dll")));
+            }
+            finally
+            {
+                Send(pipeName, ServiceProtocol.KindStop, project);
+                Assert.IsTrue(serve.Join(HostLoadWait), "Stop must end Serve.");
+                Directory.Delete(project, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Cs2Jsc hosts the daemon for <c>service ...</c> and for the SDK's <c>cs2jsc service ...</c>;
         /// it printed usage for the second.
         /// </summary>

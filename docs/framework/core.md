@@ -57,7 +57,8 @@ This compiles cleanly: generics, LINQ, lambdas, and string indexing all work as 
 - Range and index operators (`..`, `^`)
 - `using` / `using var` for `IDisposable`
 - Tuples and value tuples
-- `String.Format` and interpolated strings
+- `String.Format`
+- Interpolated strings, except as listed in [limitations](../language/limitations.md)
 
 ## Known gotchas
 
@@ -78,7 +79,8 @@ All numeric primitives compile through JavaScript `Number` (IEEE-754 double). Be
 | `double.NaN` in a pattern or a `case` label | Build error CS0656: mscorlib has no `Double.IsNaN`. Use `x != x`. |
 | `double.MaxValue.ToString()` | Lower-case `e`: `1.7976931348623157e+308`. A `float` prints as a double. |
 | `Array.Copy` | Same argument checks and overlap behavior as .NET. No `ArrayTypeMismatchException`: `int[]` to `string[]` copies. Structs are copied by reference, as in every assignment. |
-| Exception constructors | `()` and `(string message)` only. The string of `ArgumentOutOfRangeException` and `ObjectDisposedException` is the message; in .NET it is a name. |
+| Exception constructors | `(string message)`, and `()` on the types below `Exception`; `new Exception()` does not compile. The string of `ArgumentOutOfRangeException` and `ObjectDisposedException` is the message; in .NET it is a name. |
+| `catch (SomeException e)` | Not filtered: it catches **every** error, so `catch (OperationCanceledException) { }` hides all of them. Catch `Exception e` and test `e is SomeException`. A second `catch` block fails the build. |
 | Exception base types | `OverflowException` and `DivideByZeroException` derive from `Exception`; there is no `ArithmeticException` or `SystemException`. |
 | Runtime errors | The runtime does not throw the new types: a bad index throws `Error`, a bad cast throws a string, dividing by zero gives 0 for `int` and `long` and Infinity for `double`, and `int % 0` gives NaN. They are for your own `throw`. Two places do throw them: `Array.Copy`, and a switch expression with no matching arm (`InvalidOperationException`). |
 
