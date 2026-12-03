@@ -1761,8 +1761,8 @@ namespace NScript.Converter.TypeSystemConverter
 
                 if (typeDefinition == Context.ClrKnownReferences.Object)
                 {
-                    usedMembersToProcess.Enqueue(
-                        Context.KnownReferences.ToStringMethod);
+                    // JS calls toString itself (string +, string.Format), so no C# call marks it used.
+                    ResolveVirtualMethodHelper(Context.KnownReferences.ToStringMethod);
                 }
 
                 typeConverter = TypeConverter.Create(this, typeDefinition, true);

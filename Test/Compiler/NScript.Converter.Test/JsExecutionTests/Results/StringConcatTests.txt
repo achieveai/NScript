@@ -1,0 +1,23 @@
+int 7
+long 8
+double 1.5
+float 2.5
+bool true
+char c
+7 value first 8
+zero 0
+int? 4
+class named
+derived named
+struct point 3
+object int 9
+object class named
+local 7named
+field 7
+property 7
+indexer 7
+T int 5
+T class named
+order 1-2-3|1|2|3
+enum 1
+null null

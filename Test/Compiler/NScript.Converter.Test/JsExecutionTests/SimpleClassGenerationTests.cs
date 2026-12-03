@@ -60,6 +60,10 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow(TestType.Debug, "Lang9PatternExecutionTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "Lang9FeatureExecutionTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "Lang13ExecutionTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "StringConcatTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "StringConcatTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "StringFormatTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "StringFormatTests", "Main", false, false, true)]
         public void TestMcs(
             TestType testType,
             string className,
