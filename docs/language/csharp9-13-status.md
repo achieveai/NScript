@@ -110,7 +110,7 @@ is *transparent*; otherwise it is a planned phase.
 | Global usings | ✅ Supported | Validated by `Lang10GlobalUsingTests.cs::UsesGloballyImportedText` together with the project-level `GlobalUsings.cs` directive (`global using System.Text;`). The bound tree sees the fully-qualified `System.Text.StringBuilder` reference after symbol resolution; `global using` is purely a symbol-resolution concern, no new Stage 1 shape reaches `BoundAstToAstBase`. |
 | `record struct` | ⚠️ Partial | The `IsRecord` metadata flag flows through the same path as record classes. Construction, member access, and `Deconstruct` are transparent. **Caveat:** Roslyn does not synthesise a `<Clone>$` method for record structs (the struct copy happens at IL level), so a `with` expression on a record struct currently raises a clear `NotImplementedException` from `BondToAst.ParseWithExpression` rather than emitting nonsense JS. Closing this gap requires routing struct `with` through NScript's struct codegen (which today does not preserve value-copy semantics on assignment). Tracked as a follow-up to issue #47. The compile-only fixture `Lang9RecordTests.cs::RecordStructWith` exists to flag any future regression in the diagnostic. |
 | Mixed deconstruction declaration & assignment | ✅ Supported | Validated in `Lang10Features.cs::MixedDeconstructionAssignment`. |
-| Constant interpolated strings | ❌ Pre-existing gap | `VisitInterpolatedString` throws — affects only the `const` context (`const string s = $"...";`); ordinary `$"..."` is lowered to `string.Concat` / `string.Format` by Roslyn before reaching Stage 1. Surfaced as two rows in `limitations.md` (non-constant ✅ Supported / constant ⚠️ Bug). |
+| Constant interpolated strings | ✅ Supported | Emitted as the folded literal. Validated in `StringInterpolationTests.cs`. |
 | Extended property patterns (`{ A.B: ... }`) | ❌ Needs implementation | Lowers to recursive pattern. **Phase C.** |
 | Lambda natural type (via `var`) | ✅ Supported | Validated in `Lang10Features.cs::NaturalLambdaType`. Roslyn synthesises the delegate type at bind time. |
 | Lambda explicit return type | ✅ Supported | Validated in `Lang10Features.cs::LambdaExplicitReturnType` via `int (int a) => a + 1;`. Roslyn carries the explicit return-type symbol on the anonymous function shape. |
@@ -130,7 +130,7 @@ is *transparent*; otherwise it is a planned phase.
 | Generic attributes | ✅ Supported | Validated in `Lang11GenericAttributeTests.cs` — defines `MarkerAttribute<T> : Attribute` and exercises generic-attribute applications with concrete reference (`[Marker<string>]`), value (`[Marker<int>]`), user-defined (`[Marker<TargetedClass>]`), and BCL primitive (`[Marker<long>]`) type arguments across class, method, and property targets, plus both parameterised and parameterless ctor overloads. Empirical-probe audit (see issue #72): `SymbolSerializer` already emits `GenericInstanceTypeSer` for any `NamedTypeSymbol` with `Arity > 0` (`SymbolSerializer.cs:257-278`), and Cecil reads `CustomAttribute.AttributeType` as `GenericInstanceType` for the consumer side — no bespoke serializer work was needed. Sibling-file layout follows the `Lang9RecordTests.cs` precedent (file is NOT in `TestResources.cs`'s explicit Roslyn-driven list; MSBuild's `Sources/Framework` glob exercises it end-to-end). |
 | Auto-default of struct fields | ✅ Supported | Validated in `Lang11Features.cs::StructAutoDefault`. The auto-default prologue is part of Roslyn's lowering — bound tree shape unchanged. |
 | List patterns (`[1, 2, ..]`) | ❌ Needs implementation | `BoundListPattern`, `BoundSlicePattern` unvisited. **Phase C.** |
-| Newlines in interpolation holes | ❌ Pre-existing gap | Subsumed by the broader interpolated-string gap. |
+| Newlines in interpolation holes | ✅ Supported | Validated in `StringInterpolationTests.cs::Shapes`. |
 | UTF-8 string literals (`"…"u8`) | ❌ Out of scope | Issue #47 Non-Goals — depends on `ReadOnlySpan<byte>`. |
 | Extended `nameof` for type parameters | ✅ Supported | Validated in `Lang11Features.cs::NameOfTypeParameter<T>` via `nameof(T)`. Roslyn folds the type-parameter name to a constant string at bind time. |
 | `ref` fields, `ref struct` improvements | ❌ Out of scope | Issue #47 Non-Goals. |
@@ -186,7 +186,6 @@ contributors do not re-discover them and so the matrix above is grounded.
 
 | Fixture under test | Failure | Root cause |
 |---|---|---|
-| `private const string Salutation = $"{Greeting}, world";` | `NotImplementedException` from `VisitInterpolatedString` (line 937). | Pre-existing C# 6 gap — interpolated strings have never been visited; Roslyn does not lower them eagerly when the operand is a const. |
 | `public override DerivedClass Make() => …` | `CS8830`: target runtime doesn't support covariant return types. | `netstandard2.1` doesn't surface `RuntimeFeature.CovariantReturnsOfClasses`. Out of scope. |
 
 ## Cross-links

@@ -1,0 +1,33 @@
+int 7 long 8 double 1.5 float 2.5 bool true char c
+78
+8 yes 7 -7
+class named struct point 3 object 9
+zeros [0] [false] [0] []
+nul char 1
+ start
+end 
+nulls [] [] [] [] []
+alone [] 0
+two []
+empty []
+coalesce a b  c 
+enum Green Red A
+enum numbers 3 1
+const const-folded q 4 0.5 true 5 r literal
+{n} {7}
+{n} 7 "q" \s
+{n} 7 "q" \
+nested <7(s)>
+a7b7
+seven newline hole
+object 7
+acc 7s
+T int [5]
+T class [named]
+T null []
+T int? null []
+T struct [6]
+order 123|1|2|3
+field 2 const
+lambda |1|x||x
+async a wa .

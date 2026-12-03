@@ -2353,7 +2353,78 @@
 
         public override AstBase VisitInstrumentationPayloadRoot(BoundInstrumentationPayloadRoot node, SerializationContext arg) => throw new NotImplementedException();
 
-        public override AstBase VisitInterpolatedString(BoundInterpolatedString node, SerializationContext arg) => throw new NotImplementedException();
+        // A JS + chain that starts with a string: each hole is converted by its own toString, in order.
+        // Roslyn's own lowering runs after these bound trees are captured.
+        public override AstBase VisitInterpolatedString(BoundInterpolatedString node, SerializationContext arg)
+        {
+            var location = node.Syntax.Location.GetSerLoc();
+            if (node.ConstantValueOpt != null)
+            {
+                var literal = GetConstLiteral(node.ConstantValueOpt);
+                literal.Location = location;
+                return literal;
+            }
+
+            var operands = node.Parts
+                .Select(part => part is BoundStringInsert hole
+                    ? ToStringOperand(hole, node.Type.BaseTypeNoUseSiteDiagnostics, arg)
+                    : (ExpressionSer)Visit(part, arg))
+                .ToList();
+            if (node.Parts[0] is BoundStringInsert)
+            {
+                operands.Insert(0, new StringLiteralExpression { Value = string.Empty, Location = location });
+            }
+
+            return operands.Aggregate((left, right) => new BinaryExpression
+            {
+                Left = left,
+                Right = right,
+                Operator = (int)CLR.AST.BinaryOperator.Plus,
+                Location = location
+            });
+        }
+
+        private ExpressionSer ToStringOperand(BoundStringInsert hole, TypeSymbol objectType, SerializationContext arg)
+        {
+            // Csc.CreateCompilation reports these as errors; this catches what it cannot see, such as generated code.
+            if (hole.Alignment != null || hole.Format != null)
+            {
+                var span = hole.Syntax.Location.GetMappedLineSpan();
+                throw new NotSupportedException(
+                    $"{span.Path}({span.StartLinePosition.Line + 1}): {SerializationHelper.UnsupportedInterpolationMessage}");
+            }
+
+            var type = hole.Value.Type;
+            var value = (ExpressionSer)Visit(hole.Value, arg);
+            if (type.IsEnumType())
+            {
+                // A boxed enum is a bare number in JS, so call ToString by name. The cast keeps the
+                // type of an enum constant, which is visited as a number.
+                return new MethodCallExpression
+                {
+                    Method = arg.SymbolSerializer.GetMethodSpecId(type.BaseTypeNoUseSiteDiagnostics
+                        .GetMembers(WellKnownMemberNames.ObjectToString)
+                        .OfType<MethodSymbol>()
+                        .Single(m => m.ParameterCount == 0)),
+                    Instance = new TypeCastExpression { Expression = value, Type = arg.SymbolSerializer.GetTypeSpecId(type) },
+                    Arguments = new List<MethodCallArg>()
+                };
+            }
+
+            if (!type.IsReferenceType)
+            {
+                value = new BoxCastExpression { Expression = value };
+            }
+
+            return type.IsNonNullableValueType() || hole.Value.ConstantValueOpt is { IsString: true }
+                ? value
+                : new NullCoalescingOperatorSer
+                {
+                    Left = value,
+                    Right = new StringLiteralExpression { Value = string.Empty },
+                    Type = arg.SymbolSerializer.GetTypeSpecId(objectType)
+                };
+        }
 
         public override AstBase VisitIsOperator(BoundIsOperator node, SerializationContext arg)
             => new IsExpression

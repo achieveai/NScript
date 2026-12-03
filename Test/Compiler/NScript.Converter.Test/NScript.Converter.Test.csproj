@@ -19,6 +19,7 @@
     <None Remove="JsExecutionTests\Results\Lang13ExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\StringConcatTests.txt" />
     <None Remove="JsExecutionTests\Results\StringFormatTests.txt" />
+    <None Remove="JsExecutionTests\Results\StringInterpolationTests.txt" />
     <None Remove="JsExecutionTests\Results\TestAsyncAwait.txt" />
     <None Remove="JsExecutionTests\Results\TestStdlib.txt" />
     <None Remove="JsExecutionTests\Results\YieldReturnTests.txt" />
@@ -185,6 +186,7 @@
     <EmbeddedResource Include="JsExecutionTests\Results\Lang13ExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\StringConcatTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\StringFormatTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\StringInterpolationTests.txt" />
     <EmbeddedResource Include="MethodConverterTests\AsyncAwait\Test10.js" />
     <EmbeddedResource Include="MethodConverterTests\AsyncAwait\Test3.static.js" />
     <EmbeddedResource Include="MethodConverterTests\CompilerGeneratedStuff\AddTestEvent.static.js" />

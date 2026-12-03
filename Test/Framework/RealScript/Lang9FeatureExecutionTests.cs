@@ -31,10 +31,6 @@ namespace RealScript
         // `ConversionKind.ObjectCreation` to `VisitConversion`. The Stage 1
         // pass-through arm forwards to the inner `BoundObjectCreationExpression`
         // so the ordinary constructor pipeline emits the constructed instance.
-        // NOTE: NScript boxes `int` through `System.Object` for `string + object`
-        // concat (`String.Concat(object, object)` → `obj.ToString()`), which prints
-        // `[object Object]` for primitive ints under the V8 harness. Mirror the
-        // safe pattern from `Lang13Features.Take` and call `ToString()` explicitly.
         private static void TestTargetTypedNewParameterless()
         {
             Holder h = new();

@@ -46,8 +46,9 @@ NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code
 | `params T[]` | ✅ Supported | Variadic JS calls. |
 | Operator overloading | ✅ Supported | Operators emit as static methods. |
 | Extension methods | ✅ Supported | Static methods invoked with instance syntax. |
-| `string` interpolation `$"…"` (non-constant context) | ✅ Supported | Including verbatim `@$"…"`. Roslyn lowers each interpolation hole to `string.Concat` / `string.Format` calls before the bound tree reaches Stage 1. |
-| `string` interpolation in a `const` context | ⚠️ Bug | `const string s = $"hello {Name}";` reaches Stage 1 as an unlowered `BoundInterpolatedString` and `VisitInterpolatedString` throws. Pre-existing C# 6 gap; expand to ordinary `string` constant concatenation until fixed. |
+| `string` interpolation `$"…"` in C# files | ✅ Supported | Verbatim, raw and `const` forms included. Emitted as a JS `+` chain. A null hole prints nothing and an enum hole prints its name, as on .NET. Not .NET: `bool` prints `true` / `false`; a `[Flags]` combination, a nullable enum and an enum passed as a generic `T` print the number; a class or struct with no `ToString` override prints `[object Object]`. |
+| Alignment and format in a hole (`{n,5}`, `{n:X2}`) | ❌ Not supported | Build error `NSC0169` with file and line. The check is by syntax, so it also fires inside a `[Conditional]` call that the build omits, such as `Debug.Assert(ok, $"{x:0.0}")` in Release. |
+| `string` + non-string | ✅ Supported | JS calls `toString` on the operand. Not .NET: an enum prints its number; null prints `null`, including a null `int?`; two null strings added together are not a string. |
 | Numeric `decimal` | ⚠️ Maps to `number` | No 128-bit decimal in JS; loss of precision past 2^53. |
 | Numeric `long` / `ulong` | ⚠️ Maps to `number` | Loss of precision past 2^53. Use `BigInt` via `[Script]` for large integers. |
 | `DateTime`, `TimeSpan` | ⚠️ Limited | Maps to JS `Date`; only the subset shipped in `mscorlib` is available. See [framework/core.md](../framework/core.md). |
@@ -157,7 +158,7 @@ NScript's `Task` is an `[ImportedType]` over JS `Promise`. `await task` and `awa
 | `Activator.CreateInstance with parameters not supported` | Only parameterless `Activator.CreateInstance<T>()` is supported |
 | Wrong arithmetic on large integers | `long` precision loss past 2^53 |
 | `Cannot find type 'IAsyncEnumerable'` | Async streams not yet supported |
-| `NotImplementedException` from `VisitInterpolatedString` | Interpolated string in a `const` context — rewrite as ordinary `string` concatenation |
+| `NSC0169` | Alignment or format in an interpolated string hole — call `ToString` / pad yourself, then interpolate the result |
 
 ## Cross-links
 
