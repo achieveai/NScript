@@ -3,6 +3,7 @@
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
+    using System.Text.RegularExpressions;
     using JsCsc.Lib.Serialization;
     using Microsoft.CodeAnalysis;
     using Microsoft.CodeAnalysis.CSharp;
@@ -25,19 +26,42 @@
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
 
-        /// <summary>
-        /// Errors for holes such as {n:X2} and {n,5}, except in calls that the serializer omits.
-        /// </summary>
-        public static IEnumerable<Diagnostic> GetUnsupportedInterpolations(Compilation compilation)
-            => compilation.SyntaxTrees
+        private static readonly DiagnosticDescriptor unsupportedPattern = new DiagnosticDescriptor(
+            "NSC0170",
+            "Unsupported pattern",
+            "Property, positional and list patterns are not supported. Test the members yourself, for example in a 'when' clause.",
+            "NScript",
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
 
-                // Walking every tree costs about as much as parsing it; most have no interpolated string.
-                .Where(tree => tree.GetText().ToString().Contains('$'))
-                .SelectMany(tree => tree.GetRoot().DescendantNodes())
-                .OfType<InterpolationSyntax>()
-                .Where(hole => hole.AlignmentClause != null || hole.FormatClause != null)
-                .Where(hole => !hole.Ancestors().Any(node => IsOmittedCall(node, compilation)))
-                .Select(hole => Diagnostic.Create(unsupportedInterpolation, hole.GetLocation()));
+        // Walking a tree costs a good part of parsing it; most files have no interpolated string or pattern.
+        private static readonly Regex mayBeUnsupported = new Regex(@"\$|(?<![\p{L}_])(is|switch)\b", RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// Errors for holes such as {n:X2} and {n,5} and for patterns such as { N: 1 }, (1, 2) and [1, ..],
+        /// except in calls that the serializer omits.
+        /// </summary>
+        public static IEnumerable<Diagnostic> GetUnsupportedSyntax(Compilation compilation)
+            => compilation.SyntaxTrees
+                .Where(tree => mayBeUnsupported.IsMatch(tree.GetText().ToString()))
+                .SelectMany(tree => tree.GetRoot().DescendantNodes(node => !IsUnsupportedPattern(node)))
+                .Select(node => (node, error: GetError(node)))
+                .Where(item => item.error != null)
+                .Where(item => !item.node.Ancestors().Any(node => IsOmittedCall(node, compilation)))
+
+                // Error recovery can build a pattern from broken code; the syntax error says more.
+                .Where(item => item.node.SyntaxTree.GetDiagnostics().All(diag => diag.Severity != DiagnosticSeverity.Error))
+                .Select(item => Diagnostic.Create(item.error, item.node.GetLocation()));
+
+        private static DiagnosticDescriptor GetError(SyntaxNode node)
+            => node is InterpolationSyntax hole && (hole.AlignmentClause != null || hole.FormatClause != null)
+                ? unsupportedInterpolation
+                : IsUnsupportedPattern(node) ? unsupportedPattern : null;
+
+        private static bool IsUnsupportedPattern(SyntaxNode node)
+            => node is RecursivePatternSyntax
+                or ListPatternSyntax
+                or VarPatternSyntax { Designation: ParenthesizedVariableDesignationSyntax };
 
         // The syntax form of BoundAstToAstBase.IsOmittedCall.
         private static bool IsOmittedCall(SyntaxNode node, Compilation compilation)

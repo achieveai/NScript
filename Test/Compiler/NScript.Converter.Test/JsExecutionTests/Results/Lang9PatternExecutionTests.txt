@@ -80,3 +80,5 @@ stmt:varx null varx var:null no
 stmt:T null T
 stmt:guarded true false
 stmt:both other both
+discard:y1y2
+discard:more other

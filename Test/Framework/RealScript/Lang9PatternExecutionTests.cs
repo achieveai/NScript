@@ -42,6 +42,7 @@ namespace RealScript
             TestSwitchStatementPatterns();
             TestSwitchStatementNull();
             TestSwitchStatementValueType();
+            TestNestedDiscard();
         }
 
         private static void TestRelationalPattern()
@@ -805,6 +806,16 @@ namespace RealScript
                     return "other";
             }
         }
+
+        // A discard matches all, and the value is still read once.
+        private static void TestNestedDiscard()
+        {
+            calls = 0;
+            Console.WriteLine("discard:" + (Counted(1) is var _ ? "y" : "n") + calls + (Counted(1) is > 0 or _ ? "y" : "n") + calls);
+            Console.WriteLine("discard:" + DiscardArm(1) + " " + DiscardArm(0));
+        }
+
+        private static string DiscardArm(int x) => x switch { > 0 and _ => "more", _ => "other" };
 
         [System.Runtime.CompilerServices.Script("var u; return u;")]
         private static extern string Undefined();

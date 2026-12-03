@@ -1240,6 +1240,9 @@
                 ? new BinaryPattern { Left = new DiscardPattern(), Right = pattern }
                 : pattern;
 
+        public override AstBase VisitDiscardPattern(BoundDiscardPattern node, SerializationContext arg)
+            => new DiscardPattern { Location = node.Syntax.GetSerLoc() };
+
         // A type pattern is a declaration that binds nothing.
         public override AstBase VisitTypePattern(BoundTypePattern node, SerializationContext arg)
             => new DeclarationPattern

@@ -64,7 +64,7 @@ namespace NScript.Csc.Lib.Test
         [DataRow("{(n > 0 ? 1 : 2)} {{n:X2}}", 0)]
         public void AlignmentAndFormatHoles_AreErrorsOnTheirLine(string holes, int expected)
         {
-            var diagnostics = SerializationHelper.GetUnsupportedInterpolations(CreateCompilation(
+            var diagnostics = SerializationHelper.GetUnsupportedSyntax(CreateCompilation(
                 $$"""
                 public static class Probe
                 {
@@ -133,7 +133,7 @@ namespace NScript.Csc.Lib.Test
                 }
                 """;
 
-            var diagnostics = SerializationHelper.GetUnsupportedInterpolations(CreateCompilation(source))
+            var diagnostics = SerializationHelper.GetUnsupportedSyntax(CreateCompilation(source))
                 .Select(d => d.ToString())
                 .ToArray();
 

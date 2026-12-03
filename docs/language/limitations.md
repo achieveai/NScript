@@ -25,7 +25,7 @@ NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code
 | `IObservable<T>` (Rx) | ⚠️ Partial | `Sunlight.Framework.Observables` provides the reactive contract used by templates; it's *not* a port of System.Reactive. |
 | Pattern matching (basic — `is Type`, `case`) | ✅ Supported | Type tests compile to `instanceof` plus metadata checks. A `case` label takes the same patterns and `when` clauses as a switch expression arm. When any label has a pattern or a `when` clause, constant labels compare with JS `==`, so on an `object` the text `"5"` matches `case 5`. |
 | Switch expressions | ✅ Supported | Constant / declaration / discard / relational / logical / negated arms all lower through the shared `PatternMatcher`. Property, positional, list, and extended-property patterns are still open — see [`csharp9-13-status.md`](./csharp9-13-status.md). When no arm matches, it throws `InvalidOperationException`, as on .NET (there the type is `SwitchExpressionException`, a subclass). Every kind of arm can have a `when` clause. |
-| Property / positional / list patterns | ❌ Open work | Property and positional patterns are tracked under Phase C in [`csharp9-13-status.md`](./csharp9-13-status.md); the C# 11 list pattern (`[1, 2, ..]`) shares that work item. Extended property patterns (`{ A.B: ... }`) ride the same path. |
+| Property / positional / list patterns | ❌ Open work | Build error `NSC0170` with file and line. Property and positional patterns are tracked under Phase C in [`csharp9-13-status.md`](./csharp9-13-status.md); the C# 11 list pattern (`[1, 2, ..]`) shares that work item. Extended property patterns (`{ A.B: ... }`) ride the same path. |
 | Indices and ranges (`x[^1]`, `x[1..3]`) | ✅ Supported (Phase F6) | `^x` and `x..y` lower to `new System.Index(...)` / `new System.Range(...)`. `arr[^1]` / `list[^1]` / `string[^1]` lower to `instance[idx.GetOffset(instance.Length-or-Count)]`; `arr[range]` lowers to `RuntimeHelpers.GetSubArray<T>(arr, range)`. Range slicing on `List<T>` and `string` is deferred to a follow-up (no `List<T>.Slice` facade member; `string.Substring`-by-Range needs more wiring). Validated in `Lang8IndexRangeTests.cs`. |
 | Null-coalescing `??`, `??=` | ✅ Supported | `??=` is supported. |
 | Null-conditional `?.`, `?[]` | ✅ Supported | Compiled to JS short-circuit chains. |
@@ -160,6 +160,7 @@ NScript's `Task` is an `[ImportedType]` over JS `Promise`. `await task` and `awa
 | Wrong arithmetic on large integers | `long` precision loss past 2^53 |
 | `Cannot find type 'IAsyncEnumerable'` | Async streams not yet supported |
 | `NSC0169` | Alignment or format in an interpolated string hole — call `ToString` / pad yourself, then interpolate the result |
+| `NSC0170` | Property, positional or list pattern — test the members yourself, for example in a `when` clause |
 
 ## Cross-links
 
