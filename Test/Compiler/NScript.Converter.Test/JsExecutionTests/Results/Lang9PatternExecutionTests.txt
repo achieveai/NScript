@@ -43,3 +43,15 @@ is:y y y
 is:x n n
 reassign:one2 y1 other2
 reassign:two calls:1
+arm:big off low off off other off
+arm:text other null
+arm:x other other other
+arm:still
+arm:once1
+typepattern:string int derived base null other
+typepattern:string other other object other
+typepattern:derived null object null int T null
+typepattern:y n y n
+typepattern:n y y text null
+typepattern:object null object n y
+typepattern:first second null

@@ -1231,6 +1231,15 @@
                 Location = node.Syntax.GetSerLoc()
             };
 
+        // A type pattern is a declaration that binds nothing.
+        public override AstBase VisitTypePattern(BoundTypePattern node, SerializationContext arg)
+            => new DeclarationPattern
+            {
+                DeclaredType = arg.SymbolSerializer.GetTypeSpecId(node.DeclaredType.Type),
+                RejectsNull = !node.DeclaredType.Type.IsValueType,
+                Location = node.Syntax.GetSerLoc()
+            };
+
         private static bool RejectsNull(BoundDeclarationPattern node)
             => !node.IsVar && !node.DeclaredType.Type.IsValueType;
 
@@ -2969,73 +2978,8 @@
 
             foreach (var switchArm in node.SwitchArms)
             {
-                Pattern pattern = switchArm.Pattern switch
-                {
-                    // BoundRelationalPattern is a subclass of BoundConstantPattern; it must match first.
-                    // Delegate to VisitRelationalPattern to avoid duplicating its Location wiring.
-                    BoundRelationalPattern relPattern => (Pattern)Visit(relPattern, arg),
-
-                    BoundConstantPattern constPattern =>
-                        new ConstantPattern
-                        {
-                            ConstantExpression = GetConstLiteral(constPattern.ConstantValue) as ExpressionSer
-                        },
-
-                    BoundDeclarationPattern declarationPattern =>
-                        new DeclarationPattern
-                        {
-                            LocalVariableOpt = declarationPattern.VariableAccess is BoundLocal local
-                                ? ((LocalVariableRefExpression)VisitLocal(local, arg)).LocalVariable
-                                : null,
-
-                            DeclaredType = arg.SymbolSerializer.GetTypeSpecId(declarationPattern.DeclaredType.Type),
-
-                            RejectsNull = RejectsNull(declarationPattern),
-
-                            When = switchArm.WhenClause != null
-                                ? (ExpressionSer)Visit(switchArm.WhenClause, arg)
-                                : null,
-                        },
-
-                    BoundDiscardPattern _ => new DiscardPattern { },
-
-                    // C# 9-11 patterns dispatch through their per-pattern visitors.
-                    // Switch arms attach their `when` clause via WhenExpressionOpt on the dispatched
-                    // pattern by wrapping in a BinaryPattern (and-style) below.
-                    _ => (Pattern)Visit(switchArm.Pattern, arg)
-                };
-
-                if (switchArm.WhenClause != null
-                    && pattern is not DeclarationPattern
-                    && pattern is not ConstantPattern)
-                {
-                    // We only support 'when' on declaration/constant patterns today.
-                    // For the new pattern shapes, surface a clear error early.
-                    throw new NotImplementedException(
-                        "'when' clauses are only supported on declaration and constant patterns. "
-                        + "Track via docs/language/csharp9-13-status.md.");
-                }
-
-                if (switchArm.WhenClause != null && pattern is ConstantPattern)
-                {
-                    // `C when g` is written as `C and var _ when g`: a guard field on ConstantPattern
-                    // would change the layout and break DLLs of older compilers.
-                    pattern = new BinaryPattern
-                    {
-                        Left = pattern,
-                        Right = new DeclarationPattern
-                        {
-                            DeclaredType = arg.SymbolSerializer.GetTypeSpecId(
-                                arg.Compilation.GetSpecialType(SpecialType.System_Object)),
-                            When = (ExpressionSer)Visit(switchArm.WhenClause, arg),
-                        },
-                    };
-                }
-
-                var expr = Visit(switchArm.Value, arg) as ExpressionSer;
-
-                exprs.Add(expr);
-                arms.Add(pattern);
+                arms.Add(GetGuardedPattern(switchArm.Pattern, switchArm.WhenClause, arg));
+                exprs.Add(Visit(switchArm.Value, arg) as ExpressionSer);
             }
 
             // Roslyn throws when no arm matches; without this arm Stage 2 ends the chain in null.
@@ -3054,6 +2998,67 @@
                 Patterns = arms,
                 Expressions = exprs,
                 Type = arg.SymbolSerializer.GetTypeSpecId(node.Type),
+            };
+        }
+
+        /// <summary>
+        /// The pattern of a switch arm or label together with its `when` clause.
+        /// </summary>
+        private Pattern GetGuardedPattern(BoundPattern boundPattern, BoundExpression whenClause, SerializationContext arg)
+        {
+            Pattern pattern = boundPattern switch
+            {
+                // BoundRelationalPattern is a subclass of BoundConstantPattern; it must match first.
+                // Delegate to VisitRelationalPattern to avoid duplicating its Location wiring.
+                BoundRelationalPattern relPattern => (Pattern)Visit(relPattern, arg),
+
+                BoundConstantPattern constPattern =>
+                    new ConstantPattern
+                    {
+                        ConstantExpression = GetConstLiteral(constPattern.ConstantValue) as ExpressionSer
+                    },
+
+                BoundDeclarationPattern declarationPattern =>
+                    new DeclarationPattern
+                    {
+                        LocalVariableOpt = declarationPattern.VariableAccess is BoundLocal local
+                            ? ((LocalVariableRefExpression)VisitLocal(local, arg)).LocalVariable
+                            : null,
+
+                        DeclaredType = arg.SymbolSerializer.GetTypeSpecId(declarationPattern.DeclaredType.Type),
+
+                        RejectsNull = RejectsNull(declarationPattern),
+                    },
+
+                BoundDiscardPattern _ => new DiscardPattern { },
+
+                // C# 9-11 patterns dispatch through their per-pattern visitors.
+                _ => (Pattern)Visit(boundPattern, arg)
+            };
+
+            if (whenClause == null)
+            {
+                return pattern;
+            }
+
+            var when = (ExpressionSer)Visit(whenClause, arg);
+            if (pattern is DeclarationPattern declaration)
+            {
+                declaration.When = when;
+                return pattern;
+            }
+
+            // Any other `P when g` is written as `P and var _ when g`: a guard field on every
+            // pattern would change the layout and break DLLs of older compilers.
+            return new BinaryPattern
+            {
+                Left = pattern,
+                Right = new DeclarationPattern
+                {
+                    DeclaredType = arg.SymbolSerializer.GetTypeSpecId(
+                        arg.Compilation.GetSpecialType(SpecialType.System_Object)),
+                    When = when,
+                },
             };
         }
 

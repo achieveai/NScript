@@ -112,11 +112,27 @@ namespace NScript.Converter.ExpressionsConverter
                 && whenExpression != null
                 && converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference))
             {
-                // `var _ when g`: Stage 1 writes the guard of a constant arm this way.
+                // `var _ when g`: Stage 1 writes the guard of an arm without a declaration this way.
                 return ExpressionConverterBase.Convert(converter, whenExpression);
             }
 
-            if (declarationPattern.VariableOpt != null
+            if (declarationPattern.VariableOpt == null
+                && (converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference)
+                    || (scrutineeStaticType != null
+                        && declarationPattern.TypeReference.IsSame(scrutineeStaticType)
+                        && declarationPattern.TypeReference.FullName == scrutineeStaticType.FullName)))
+            {
+                // `object` or the same static type, and nothing to bind (`T =>`, `T _`): only null fails.
+                // IsSame alone takes nested types of one name for one type.
+                // Older DLLs leave RejectsNull unset here, so it is not asked.
+                typeCheck = new JST.BinaryExpression(
+                    null,
+                    converter.Scope,
+                    JST.BinaryOperator.NotEquals,
+                    scrutinee,
+                    new JST.NullLiteralExpression(converter.Scope));
+            }
+            else if (declarationPattern.VariableOpt != null
                 && scrutineeStaticType != null
                 && declarationPattern.VariableOpt.ResultType.IsSame(scrutineeStaticType))
             {

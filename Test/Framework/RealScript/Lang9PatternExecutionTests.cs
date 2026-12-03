@@ -36,6 +36,8 @@ namespace RealScript
             TestSwitchConstantArmGuard();
             TestSameTypeDeclarationPattern();
             TestSwitchGuardReassignsScrutinee();
+            TestSwitchArmGuards();
+            TestTypePattern();
         }
 
         private static void TestRelationalPattern()
@@ -285,6 +287,98 @@ namespace RealScript
         }
 
         private static string GuardedCall(int x) => Counted(x) switch { 1 when x > 1 => "one", var y when y > 2 => "big", 2 => "two", _ => "other" };
+
+        // A guard is kept on every kind of arm, not only on constants and declarations.
+        private static void TestSwitchArmGuards()
+        {
+            Console.WriteLine("arm:" + GuardedArm(7, true) + " " + GuardedArm(7, false) + " " + GuardedArm(2, true)
+                + " " + GuardedArm(2, false) + " " + GuardedArm(1, false) + " " + GuardedArm(3, true) + " " + GuardedArm(3, false));
+            Console.WriteLine("arm:" + GuardedNotNull("x", true) + " " + GuardedNotNull("x", false) + " " + GuardedNotNull(null, true));
+            Console.WriteLine("arm:" + GuardedCapture("x") + " " + GuardedCapture("xx") + " " + GuardedCapture("no") + " " + GuardedCapture(null));
+            Console.WriteLine("arm:" + GuardedReassign(3));
+            calls = 0;
+            Console.WriteLine("arm:" + (Counted(6) switch { > 5 when calls > 1 => "twice", > 5 => "once", _ => "none" }) + calls);
+        }
+
+        private static string GuardedArm(int x, bool g) => x switch
+        {
+            > 5 when g => "big",
+            1 or 2 when g => "low",
+            _ when !g => "off",
+            _ => "other"
+        };
+
+        private static string GuardedNotNull(string s, bool g) => s switch { not null when g => "text", null => "null", _ => "other" };
+
+        private static string GuardedCapture(string s) => s switch { string t and not "no" when t.Length < 2 => t, _ => "other" };
+
+        private static string GuardedReassign(int x) => x switch { > 0 when (x = -1) == 5 => "never", > 0 => "still", _ => "lost" };
+
+        // `T =>` and `T or U` test the type and bind nothing.
+        private static void TestTypePattern()
+        {
+            Console.WriteLine("typepattern:" + TypeArm("x") + " " + TypeArm(5) + " " + TypeArm(new Derived()) + " "
+                + TypeArm(new BaseClass()) + " " + TypeArm(null) + " " + TypeArm(true));
+            Console.WriteLine("typepattern:" + TypeArmGuard("x", true) + " " + TypeArmGuard("x", false) + " " + TypeArmGuard(null, true)
+                + " " + ObjectArmGuard("x", true) + " " + ObjectArmGuard(null, true));
+            Console.WriteLine("typepattern:" + SameType(new Derived()) + " " + SameType(null) + " " + SameObject("x") + " " + SameObject(null)
+                + " " + SameValue(0) + " " + SameGeneric("x") + " " + SameGeneric<string>(null));
+            Console.WriteLine("typepattern:" + EitherType("x") + " " + EitherType(5) + " " + EitherType(new Derived()) + " " + EitherType(null));
+            Console.WriteLine("typepattern:" + NotType("x") + " " + NotType(5) + " " + NotType(null) + " " + Discarded("x") + " " + Discarded(null));
+            Console.WriteLine("typepattern:" + TextIsObject("x") + " " + TextIsObject(null) + " " + NumberIsObject(0) + " " + NotObject("x") + " " + NotObject(null));
+            Console.WriteLine("typepattern:" + NestedType(new One()) + " " + NestedType(new Two()) + " " + NestedType(null));
+        }
+
+        private static string TypeArm(object o) => o switch
+        {
+            string => "string",
+            int => "int",
+            Derived => "derived",
+            BaseClass => "base",
+            null => "null",
+            _ => "other"
+        };
+
+        private static string TypeArmGuard(object o, bool g) => o switch { string when g => "string", _ => "other" };
+
+        private static string ObjectArmGuard(string s, bool g) => s switch { object when g => "object", _ => "other" };
+
+        private static string SameType(Derived d) => d switch { Derived => "derived", _ => "null" };
+
+        private static string SameObject(object o) => o switch { object => "object", _ => "null" };
+
+        private static string SameValue(int x) => x switch { int => "int" };
+
+        private static string SameGeneric<T>(T x) => x switch { T => "T", _ => "null" };
+
+        private static string EitherType(object o) => o is string or BaseClass ? "y" : "n";
+
+        private static string NotType(object o) => o is not string ? "y" : "n";
+
+        private static string Discarded(string s) => s switch { string _ => "text", _ => "null" };
+
+        private static string TextIsObject(string s) => s switch { object => "object", _ => "null" };
+
+        private static string NumberIsObject(int x) => x switch { object => "object" };
+
+        private static string NotObject(string s) => s is not object ? "y" : "n";
+
+        // Two nested types with one name are two types.
+        private static string NestedType(First.Options o) => o switch { Second.Options => "second", First.Options => "first", _ => "null" };
+
+        private class First
+        {
+            public interface Options { }
+        }
+
+        private class Second
+        {
+            public interface Options : First.Options { }
+        }
+
+        private class One : First.Options { }
+
+        private class Two : Second.Options { }
 
         private static string Run(Func<string> f)
         {
