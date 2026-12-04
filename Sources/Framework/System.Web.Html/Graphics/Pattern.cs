@@ -11,7 +11,7 @@ namespace System.Web.Html.Graphics
     /// <summary>
     /// Definition for Pattern
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("CanvasPattern")]
     public class Pattern
     {
         private extern Pattern();

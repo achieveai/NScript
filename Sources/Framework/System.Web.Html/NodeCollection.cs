@@ -12,7 +12,7 @@ namespace System.Web.Html
     /// Definition for ElementCollection
     /// </summary>
     [Extended]
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("HTMLCollection")]
     public sealed class NodeCollection
     {
         private NodeCollection() { }

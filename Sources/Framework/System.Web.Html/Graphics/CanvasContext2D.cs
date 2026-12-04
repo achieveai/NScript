@@ -11,7 +11,7 @@ namespace System.Web.Html.Graphics
     /// <summary>
     /// Definition for CanvasContext2D
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("CanvasRenderingContext2D")]
     public sealed class CanvasContext2D : CanvasContext
     {
         private extern CanvasContext2D();
