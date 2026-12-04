@@ -18,6 +18,30 @@ namespace NScript.Converter.ExpressionsConverter
     public static class TypeCheckConverter
     {
         /// <summary>
+        /// `x is T` when every x is already a T: true unless x is null, as `is` is false for null (N24).
+        /// </summary>
+        private static JST.Expression IsNotNull(
+            IMethodScopeConverter converter,
+            TypeCheckExpression expression,
+            JST.Expression nestedExpression)
+        {
+            var type = expression.Expression.ResultType;
+            if (type != null
+                && type.IsValueType
+                && !type.Resolve().IsSameDefinition(converter.ClrKnownReferences.NullableType))
+            {
+                return new JST.BooleanLiteralExpression(converter.Scope, true);
+            }
+
+            return new JST.BinaryExpression(
+                nestedExpression.Location,
+                converter.Scope,
+                JST.BinaryOperator.NotEquals,
+                nestedExpression,
+                new JST.NullLiteralExpression(converter.Scope));
+        }
+
+        /// <summary>
         /// Converts the specified converter.
         /// </summary>
         /// <param name="converter">The converter.</param>
@@ -89,7 +113,7 @@ namespace NScript.Converter.ExpressionsConverter
                     case TypeCheckType.CastType:
                         return nestedExpression;
                     case TypeCheckType.IsType:
-                        return new JST.BooleanLiteralExpression(converter.Scope, true);
+                        return TypeCheckConverter.IsNotNull(converter, expression, nestedExpression);
                 }
             }
 
@@ -104,7 +128,7 @@ namespace NScript.Converter.ExpressionsConverter
                     switch (expression.CheckType)
                     {
                         case TypeCheckType.IsType:
-                            return new JST.BooleanLiteralExpression(converter.Scope, true);
+                            return TypeCheckConverter.IsNotNull(converter, expression, nestedExpression);
                         case TypeCheckType.CastType:
                         case TypeCheckType.AsType:
                             return nestedExpression;
@@ -138,9 +162,7 @@ namespace NScript.Converter.ExpressionsConverter
                             expression.ResultType,
                             innerUnderlyingType))
                     {
-                        return new JST.BooleanLiteralExpression(
-                            converter.Scope,
-                            true);
+                        return TypeCheckConverter.IsNotNull(converter, expression, nestedExpression);
                     }
                     else
                     {

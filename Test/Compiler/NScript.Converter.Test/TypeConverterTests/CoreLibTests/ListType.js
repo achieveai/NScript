@@ -259,7 +259,7 @@ function List(T, _callStatiConstructor) {
   ptyp_.__ctorc = function List$1____ctorc(array) {
     var arrayNativeArray, i; {
       arrayNativeArray = NativeArray$1__GetNativeArray(array);
-      if (true)
+      if (arrayNativeArray != null)
         this.nativeArray = NativeArray$1__GetNativeArray(array).slice(0, arrayNativeArray.length);
       else {
         this.nativeArray = new Array(arrayNativeArray.length);
