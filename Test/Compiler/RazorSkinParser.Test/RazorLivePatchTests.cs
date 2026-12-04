@@ -205,23 +205,34 @@ namespace RazorSkinParser.Test
         public void ColdBundle_PlusOfAModelSharingItsShortName_KeepsToString()
         {
             // `@model Real` is the global Real (Value: object), as the emitter reads it, not Other.Real (Value: string).
-            int VirtualMethods(string binding)
-            {
-                var clrContext = UiTestAssemblies.Load();
-                // Other.Real is looked at first, as when it comes from an assembly loaded before the app.
-                var types = clrContext.Modules.Single(module => module.GetType("Other.Real") != null).Types;
-                var other = types.Single(type => type.FullName == "Other.Real");
-                types.Remove(other);
-                types.Insert(types.IndexOf(types.Single(type => type.FullName == "Real")), other);
-                Edit(clrContext, Simple, _ => "@model Real\n\n<div data-test=\"1\"><span>" + binding + "</span></div>\n");
-                var manager = new RuntimeScopeManager(new ConverterContext(clrContext, null, null) { DevMode = true });
-                var plugin = new RazorTemplatingPlugin();
-                UiTestAssemblies.Build(plugin, clrContext, manager);
-                plugin.GetMethodsToEmitPassN();
-                return manager.VirtualMethodsUsedCount;
-            }
+            VirtualMethodsOfRealSkin("@(\"x\" + Model.Value)").Should().Be(VirtualMethodsOfRealSkin("x") + 1, "an object Value asks for ToString");
+        }
 
-            VirtualMethods("@(\"x\" + Model.Value)").Should().Be(VirtualMethods("x") + 1, "an object Value asks for ToString");
+        [TestMethod]
+        public void ColdBundle_PlusOfALoopItemOfAModelSharingItsShortName_KeepsToString()
+        {
+            // The items of the global Real are objects; those of Other.Real are strings.
+            VirtualMethodsOfRealSkin("@foreach (var i in Model.Items) { <i>@(\"x\" + i)</i> }")
+                .Should().Be(VirtualMethodsOfRealSkin("x") + 1, "an object item asks for ToString");
+        }
+
+        /// <summary>
+        /// Counts the virtual methods a cold build of a <c>@model Real</c> skin asks for, with Other.Real
+        /// looked at first, as when it comes from an assembly loaded before the app.
+        /// </summary>
+        private static int VirtualMethodsOfRealSkin(string binding)
+        {
+            var clrContext = UiTestAssemblies.Load();
+            var types = clrContext.Modules.Single(module => module.GetType("Other.Real") != null).Types;
+            var other = types.Single(type => type.FullName == "Other.Real");
+            types.Remove(other);
+            types.Insert(types.IndexOf(types.Single(type => type.FullName == "Real")), other);
+            Edit(clrContext, Simple, _ => "@model Real\n\n<div data-test=\"1\"><span>" + binding + "</span></div>\n");
+            var manager = new RuntimeScopeManager(new ConverterContext(clrContext, null, null) { DevMode = true });
+            var plugin = new RazorTemplatingPlugin();
+            UiTestAssemblies.Build(plugin, clrContext, manager);
+            plugin.GetMethodsToEmitPassN();
+            return manager.VirtualMethodsUsedCount;
         }
 
         [TestMethod]

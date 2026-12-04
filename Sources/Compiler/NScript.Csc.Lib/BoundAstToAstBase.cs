@@ -1095,9 +1095,16 @@
         public override AstBase VisitConstantPattern(BoundConstantPattern node, SerializationContext arg)
             => new ConstantPattern
             {
-                ConstantExpression = GetConstantValue(node.ConstantValue.Value) as ExpressionSer,
+                ConstantExpression = KeepEnumType(node, GetConstantValue(node.ConstantValue.Value) as ExpressionSer, arg),
                 Location = node.Syntax.GetSerLoc()
             };
+
+        // An enum constant is written as its number; the cast keeps its type, so Stage 2 can tell
+        // it from a boxed number of the same value (ADR 0026).
+        private static ExpressionSer KeepEnumType(BoundConstantPattern pattern, ExpressionSer constant, SerializationContext arg)
+            => pattern.Value.Type.IsEnumType()
+                ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(pattern.Value.Type) }
+                : constant;
 
         public override AstBase VisitConstructorMethodBody(BoundConstructorMethodBody node, SerializationContext arg) => throw new NotImplementedException();
 
@@ -2986,7 +2993,7 @@
                     BoundConstantPattern constPattern =>
                         new ConstantPattern
                         {
-                            ConstantExpression = GetConstLiteral(constPattern.ConstantValue) as ExpressionSer
+                            ConstantExpression = KeepEnumType(constPattern, GetConstLiteral(constPattern.ConstantValue) as ExpressionSer, arg)
                         },
 
                     BoundDeclarationPattern declarationPattern =>

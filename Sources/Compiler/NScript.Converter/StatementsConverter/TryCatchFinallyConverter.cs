@@ -191,7 +191,8 @@ namespace NScript.Converter.StatementsConverter
         /// Creates the statement that throws the caught value again when it is not of the catch type.
         /// An exception class, or the class a type parameter stands for, is tested with instanceof alone, which
         /// reads only prototypes: any value can be thrown, and reading its constructor could throw, or name the
-        /// class without being one.
+        /// class without being one. A type parameter that stands for Exception takes everything, as
+        /// <c>catch (Exception)</c> does.
         /// </summary>
         /// <param name="converter">The converter.</param>
         /// <param name="handler">The handler.</param>
@@ -212,6 +213,23 @@ namespace NScript.Converter.StatementsConverter
                 JST.BinaryOperator.InstanceOf,
                 catchVariable,
                 catchType);
+            if (handler.CatchType is GenericParameter)
+            {
+                isInstance = new JST.BinaryExpression(
+                    handler.Location,
+                    converter.Scope,
+                    JST.BinaryOperator.LogicalOr,
+                    new JST.BinaryExpression(
+                        handler.Location,
+                        converter.Scope,
+                        JST.BinaryOperator.StrictEquals,
+                        JST.IdentifierExpression.Create(handler.Location, converter.Scope, converter.Resolve(handler.CatchType)),
+                        JST.IdentifierExpression.Create(
+                            handler.Location,
+                            converter.Scope,
+                            converter.Resolve(converter.ClrKnownReferences.Exception))),
+                    isInstance);
+            }
 
             return new JST.IfBlockStatement(
                 handler.Location,

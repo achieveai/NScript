@@ -257,61 +257,65 @@ namespace Sunlight.Framework.Test
             assert.Equal(lists[0].Count, 0, "a list of such an element type to its own type");
         }
 
-        // PR #172: an array of arrays copies as .NET casts arrays: covariant for references, one size for numbers.
+        // PR #172: an array of arrays takes only its own type, as Array.Copy cannot check an array type; it goes into object[] as it is.
         [Test]
         public static void CopiesArraysOfArrays(Assert assert)
         {
-            var objects = new object[2][];
-            assert.Equal(Thrown(() => Array.Copy(new string[1][], objects, 0)), "nothing", "string[][] to object[][], length 0");
-            Array.Copy(new string[][] { new string[] { "a" }, null }, objects, 2);
-            assert.Equal((string)objects[0][0], "a", "string[][] to object[][]");
-            var words = new string[1][];
-            Array.Copy(objects, words, 1);
-            assert.Equal(words[0][0], "a", "an object[][] that holds a string[], to string[][]");
-            assert.Equal(Thrown(() => Array.Copy(new object[][] { new object[1] }, words, 1)).Substring(0, 5), "cast ", "one that holds an object[]");
-            var shapes = new Shape[1][][];
-            Array.Copy(new Circle[][][] { new Circle[][] { new Circle[] { new Circle() } } }, shapes, 1);
-            assert.IsTrue(shapes[0][0][0] is Circle, "three levels");
-            Array.Copy(new IShape[][] { new IShape[1] }, objects, 1);
-            assert.Equal(objects[0].Length, 1, "an array of an interface to object[][]");
+            Mismatch(assert, "string[][] to object[][] (.NET copies it)", new string[][] { new string[] { "a" } }, new object[1][]);
+            Mismatch(assert, "object[][] to string[][]", new object[][] { new string[] { "a" } }, new string[1][]);
+            Mismatch(assert, "Circle[][] to Shape[][]", new Circle[][] { new Circle[1] }, new Shape[1][]);
             var unsigned = new uint[1][];
             Mismatch(assert, "int[][] to uint[][] (the inner int[] would be read as signed)", new int[][] { new int[] { -1 } }, unsigned);
             assert.IsTrue(unsigned[0] == null, "int[][] to uint[][] writes nothing");
             Mismatch(assert, "int[][] to long[][]", new int[][] { new int[1] }, new long[1][]);
             Mismatch(assert, "int[][] to object[][]", new int[][] { new int[1] }, new object[1][]);
-            Mismatch(assert, "string[][] to Shape[][]", new string[][] { new string[1] }, new Shape[1][]);
+            var words = new string[2][];
+            Array.Copy(new object[] { new string[] { "a" } }, words, 1);
+            assert.Equal(words[0][0], "a", "an object[] that holds a string[], to string[][]");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { new object[1] }, 0, words, 1, 1)).Substring(0, 5), "cast ", "one that holds an object[]");
+            assert.IsTrue(words[1] == null, "the object[] is not written");
         }
 
-        // PR #172: an element is written only when it is proven to fit; an interface is checked unless it is variant.
+        // PR #172: an element type Array.Copy cannot check (a generic or array type, an imported type, a delegate)
+        // takes only itself, or an element whose prototype is its own; it goes as it is into object[]. Nothing unproven is written.
         [Test]
-        public static void ChecksWhatItCannotProve(Assert assert)
+        public static void RefusesWhatItCannotProve(Assert assert)
         {
-            var lists = new IList<string>[2];
-            assert.Equal(Thrown(() => Array.Copy(new object[] { new List<string>(), new object() }, lists, 2)).Substring(0, 5), "cast ", "object[] to IList<string>[]");
-            assert.IsTrue(lists[0] != null && lists[1] == null, "the list is copied, the object is not");
+            var tables = new IList<TableElement>[1];
+            Mismatch(assert, "List<TextAreaElement>[] to IList<TableElement>[]", new List<TextAreaElement>[] { new List<TextAreaElement>() }, tables);
+            assert.IsTrue(tables[0] == null, "the list of another element type is not written");
             var objectLists = new IList<object>[1];
-            assert.Equal(Thrown(() => Array.Copy(new IList<string>[] { new List<string>() }, objectLists, 1)).Substring(0, 5), "cast ", "IList<string>[] to IList<object>[]");
-            assert.IsTrue(objectLists[0] == null, "IList<T> is not variant: nothing is written");
-            var sequences = new IEnumerable<object>[1];
-            Array.Copy(new IList<string>[] { new List<string>() }, sequences, 1);
-            assert.IsTrue(sequences[0] != null, "IEnumerable<out T> is variant");
-            var boxes = new IBox<object>[1];
-            Array.Copy(new IBox<string>[] { new Box<string>() }, boxes, 1);
-            assert.IsTrue(boxes[0] != null, "an interface of our own declared out T is variant too");
-            Array.Copy(new object[] { new string[] { "a" } }, objectLists, 1);
-            assert.IsTrue(objectLists[0] != null, "a string[] is an IList<object>, as in .NET");
-            var types = new Type[2][];
-            assert.Equal(Thrown(() => Array.Copy(new object[] { new Type[1], new int[1] }, types, 2)).Substring(0, 5), "cast ", "object[] to Type[][]");
-            assert.IsTrue(types[0] != null && types[1] == null, "the Type[] is copied, the int[] is not");
+            Mismatch(assert, "string[][] to IList<object>[]", new string[][] { new string[] { "a" } }, objectLists);
+            Mismatch(assert, "IEnumerable<string>[] to IList<object>[]", new IEnumerable<string>[] { new List<string>() }, objectLists);
+            assert.IsTrue(objectLists[0] == null, "nothing is written into IList<object>[]");
+            Mismatch(assert, "List<string>[] to IEnumerable<string>[] (.NET copies it)", new List<string>[] { new List<string>() }, new IEnumerable<string>[1]);
+            var sequences = new IEnumerable<string>[1];
+            assert.Equal(Thrown(() => Array.Copy(new object[] { new object() }, sequences, 1)).Substring(0, 5), "cast ", "object[] to IEnumerable<string>[]");
+            assert.IsTrue(sequences[0] == null, "the plain object is not written");
+            var shorts = new ushort[1][];
+            Mismatch(assert, "char[][] to ushort[][]", new char[][] { new char[] { 'a' } }, shorts);
+            assert.IsTrue(shorts[0] == null, "the char[] is not written");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { NullPrototype() }, new IShape[1], 1)).Substring(0, 5), "cast ", "an object with no prototype to an interface");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { NullPrototype() }, new Shape[1], 1)).Substring(0, 5), "cast ", "an object with no prototype to a class");
+
+            var list = new List<string>();
+            var lists = new IList<string>[1];
+            Array.Copy(new IList<string>[] { list }, lists, 1);
+            assert.IsTrue(lists[0] == list, "IList<string>[] to its own type");
+            Array.Copy(new object[] { list }, new List<string>[1], 1);
+            assert.IsTrue(true, "an object[] that holds a List<string>, to List<string>[]");
+            var words = new string[1][];
+            Array.Copy(new string[][] { new string[] { "a" } }, words, 1);
+            assert.Equal(words[0][0], "a", "string[][] to its own type");
+            var objects = new object[2];
+            Array.Copy(new string[][] { new string[] { "a" }, null }, objects, 2);
+            assert.IsTrue(objects[0] is string[], "string[][] to object[]");
+            Array.Copy(new IShape[] { new Circle() }, objects, 1);
+            assert.IsTrue(objects[0] is Circle, "IShape[] to object[]");
         }
 
-        private interface IBox<out T>
-        {
-        }
-
-        private class Box<T> : IBox<T>
-        {
-        }
+        [Script("return @:Object.create(null);")]
+        private static extern object NullPrototype();
 
         [Script("return 16777217;")]
         private static extern float Unrounded();
@@ -507,6 +511,9 @@ namespace Sunlight.Framework.Test
             Array.Copy(objects, circles, 2);
             assert.IsTrue(circles[0] == circle && circles[1] == null, "back to the derived type");
             var shapes = new IShape[1];
+            Array.Copy(new Circle[] { circle }, shapes, 1);
+            assert.IsTrue((object)shapes[0] == (object)circle, "Circle[] to IShape[]");
+            shapes = new IShape[1];
             Array.Copy(new Shape[] { circle }, shapes, 1);
             assert.IsTrue((object)shapes[0] == (object)circle, "to an interface that this element has");
             Array.Copy(new int[][] { new int[] { 1 } }, objects, 1);
@@ -563,43 +570,38 @@ namespace Sunlight.Framework.Test
             assert.Equal(Thrown(() => Array.Copy(new object[] { "a" }, levels, 1)).Substring(0, 5), "cast ", "string to enum");
         }
 
-        // These have no run-time type of their own, so they are not checked.
+        // These have no run-time type Array.Copy can check: each takes only itself, or an element whose prototype is its own.
         [Test]
         public static void CopiesTypesItCannotCheck(Assert assert)
         {
             Action action = () => { };
             var actions = new Action[1];
-            Array.Copy(new object[] { action }, actions, 1);
-            assert.IsTrue(actions[0] == action, "a delegate");
-            var arrays = new Array[1];
-            Array.Copy(new int[][] { new int[] { 1 } }, arrays, 1);
-            assert.Equal(arrays[0].Length, 1, "an array");
+            Array.Copy(new Action[] { action }, actions, 1);
+            assert.IsTrue(actions[0] == action, "a delegate to its own type");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { action }, new Action[1], 1)).Substring(0, 5), "cast ", "a delegate held as an object (.NET copies it)");
+            Mismatch(assert, "an array to Array[] (.NET copies it)", new int[][] { new int[] { 1 } }, new Array[1]);
             var bytes = new Uint8Array[1];
             Array.Copy(new object[] { new Uint8Array(3) }, bytes, 1);
-            assert.Equal(bytes[0].Length, 3, "an imported type");
-            assert.Equal(Thrown(() => Array.Copy(new int[1], bytes, 1)), "nothing", "even a number");
-            Array.Copy(new Uint8Array[1], new string[1], 1);
-            Array.Copy(new string[1], bytes, 1);
-            assert.Equal(Thrown(() => Array.Copy(bytes, new int[1], 1)), "nothing", "nor from an imported type");
-            Array.Copy(new NativeTypeError[] { new NativeTypeError() }, new string[1], 1);
-            assert.IsTrue(true, "an imported type that extends the JS constructor of a known type");
+            assert.Equal(bytes[0].Length, 3, "an imported type held as an object, to its own type");
+            assert.Equal(Thrown(() => Array.Copy(new int[1], bytes, 1)).Substring(0, 5), "cast ", "a number to an imported type");
+            Mismatch(assert, "from an imported type", bytes, new int[1]);
+            Mismatch(assert, "an imported type that extends the JS constructor of a known type", new NativeTypeError[] { new NativeTypeError() }, new string[1]);
             var types = new Type[1];
             Array.Copy(new object[] { typeof(Shape) }, types, 1);
-            assert.IsTrue(types[0] == typeof(Shape), "a type");
-            Array.Copy(WithoutElementType(new int[] { 1 }), new string[1], 1);
-            assert.IsTrue(true, "an array that does not know its element type");
-
+            assert.IsTrue(types[0] == typeof(Shape), "a type held as an object");
+            assert.Equal(Thrown(() => Array.Copy(WithoutElementType(new int[] { 1 }), new string[1], 1)), "mismatch an array of another bundle to System.String", "an array that does not know its element type");
+            var held = new object[1];
+            Array.Copy(WithoutElementType(new string[] { "a" }), held, 1);
+            assert.IsTrue((string)held[0] == "a", "such an array to object[], as it is");
             var numbers = new Number[1];
             Array.Copy(new int[] { 5 }, numbers, 1);
             assert.IsTrue(numbers[0] == 5, "a number");
 
             var element = Window.Instance.Document.CreateElement("div");
-            var nodes = new Node[1];
-            Array.Copy(new Element[] { element }, nodes, 1);
-            assert.IsTrue(nodes[0] == element, "an element as a node");
-            var elements = new Element[1];
-            Array.Copy(nodes, elements, 1);
-            assert.IsTrue(elements[0] == element, "and back");
+            Mismatch(assert, "an element to Node[] (.NET copies it)", new Element[] { element }, new Node[1]);
+            var objects = new object[1];
+            Array.Copy(new Element[] { element }, objects, 1);
+            assert.IsTrue(objects[0] == element, "an element as an object");
         }
 
         [Test]

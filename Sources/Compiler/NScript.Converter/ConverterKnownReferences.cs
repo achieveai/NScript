@@ -589,11 +589,6 @@ namespace NScript.Converter
         private FieldReference genericClosureField;
 
         /// <summary>
-        /// Backing field for IsVariantField.
-        /// </summary>
-        private FieldReference isVariantField;
-
-        /// <summary>
         /// Backing field for GenericParametersField.
         /// </summary>
         private FieldReference genericParametersField;
@@ -3056,15 +3051,6 @@ namespace NScript.Converter
                 return this.genericClosureField;
             }
         }
-
-        /// <summary>
-        /// Gets the field that marks a closed generic interface with an in or out type parameter.
-        /// </summary>
-        public FieldReference IsVariantField
-            => this.isVariantField ??= new FieldReference(
-                "isVariant",
-                this.ClrReferences.Boolean,
-                this.ClrReferences.TypeType);
 
         /// <summary>
         /// Gets the generic parameters field.

@@ -25,12 +25,12 @@ function Array__Copy(sourceArray, sourceIndex, destinationArray, destinationInde
     throw ArgumentException_factory("destinationArray");
   from = Array__GetElementType(sourceArray);
   to = Array__GetElementType(destinationArray);
-  conversion = Array__GetConversion(from, to, false);
+  conversion = Array__GetConversion(from, to);
   if (conversion < 0)
-    throw ArrayTypeMismatchException_factory(from.fullName + " to " + to.fullName);
+    throw ArrayTypeMismatchException_factory(Array__NameOf(from) + " to " + Array__NameOf(to));
   if (conversion == 1) {
     if (!Array__ConvertElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length, from, to))
-      throw InvalidCastException_factory(from.fullName + " to " + to.fullName);
+      throw InvalidCastException_factory(Array__NameOf(from) + " to " + Array__NameOf(to));
     return;
   }
   Array__CopyElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length);
@@ -56,17 +56,14 @@ function Array__GetElementType(value) {
   return type.prototype instanceof ArrayImpl ? type.genericParameters[0] : undefined;
 }
 function Array__GetCheckedType(type) {
-  var known, args, i;
   if (type && type.isNullable)
     type = type.genericParameters[0];
-  if (!type || type === Array || type === Number || type === Function || type.prototype instanceof Function)
+  if (!type || type === Array || type === Number || type === Function || type.prototype instanceof Function || type.genericClosure || type.prototype instanceof ArrayImpl)
     return null;
-  known = Type__typeMapping[type.fullName];
-  args = type.genericParameters || [];
-  for (i = 0; type.isVariant && i < args.length; i++)
-    if (!args[i].isStruct && !args[i].isEnum)
-      return null;
-  return type.isInterface || known === type || known && type.genericClosure && known.genericClosure === type.genericClosure ? type : null;
+  return type.isInterface === true || Type__typeMapping[type.fullName] === type ? type : null;
+}
+function Array__NameOf(type) {
+  return Object__IsNullOrUndefined(type) ? "an array of another bundle" : type.fullName;
 }
 function Array__Reinterpret(destinationArray, destinationIndex, length, to) {
   var dst, views, view, i;
@@ -74,24 +71,20 @@ function Array__Reinterpret(destinationArray, destinationIndex, length, to) {
   for (i = destinationIndex; views.indexOf(to) >= 0 && i < destinationIndex + length; i++)
     dst[i] = view.of(dst[i])[0];
 }
-function Array__GetConversion(from, to, elements) {
-  var source, target, isValue, toValue, conversion;
-  source = Array__GetCheckedType(from);
-  target = Array__GetCheckedType(to);
+function Array__GetConversion(from, to) {
+  var source, target, isValue, toValue;
   if (from === to)
     return 0;
-  if (source === null || target === null)
-    return 3;
+  source = Array__GetCheckedType(from);
+  target = Array__GetCheckedType(to);
+  if (target === null)
+    return source !== null && !Object__IsNullOrUndefined(to) ? 1 : -1;
+  if (source === null)
+    return to === Object ? 0 : -1;
   isValue = source.isStruct || source.isEnum;
   toValue = target.isStruct || target.isEnum;
-  if (isValue && toValue) {
-    conversion = source === from && target === to ? Array__GetNumberConversion(source, target) : -1;
-    return !elements ? conversion : conversion == 0 && Array__GetNumberConversion(target, source) == 0 ? 0 : -1;
-  }
-  if (elements && (isValue || toValue))
-    return -1;
-  if (!Object__IsNullOrUndefined(Array__GetElementType(source)) && !Object__IsNullOrUndefined(Array__GetElementType(target)))
-    return Array__GetConversion(Array__GetElementType(source), Array__GetElementType(target), true);
+  if (isValue && toValue)
+    return source === from && target === to ? Array__GetNumberConversion(source, target) : -1;
   if (Array__IsBaseOf(target, source))
     return isValue ? 1 : 0;
   return !isValue && (Array__IsBaseOf(source, target) || !toValue && (source.isInterface || target.isInterface)) ? 1 : -1;
@@ -104,20 +97,11 @@ function Array__GetNumberConversion(from, to) {
   return a === -b && from !== Char && to !== Char ? 2 : -1;
 }
 function Array__IsBaseOf(baseType, type) {
-  var interfaces, name;
   if (baseType === Object)
     return true;
   if (baseType.isInterface) {
     Type__InitializeBaseInterfaces(type);
-    interfaces = type.baseInterfaces;
-    if (interfaces[baseType.fullName])
-      return true;
-    if (!(type.prototype instanceof ArrayImpl) || !baseType.genericClosure)
-      return false;
-    for (name in interfaces)
-      if (interfaces[name].genericClosure === baseType.genericClosure && Array__GetConversion(type.genericParameters[0], baseType.genericParameters[0], true) === 0)
-        return true;
-    return false;
+    return type.baseInterfaces[baseType.fullName] === baseType;
   }
   while (type && type !== baseType)
     type = type.baseType;
@@ -125,23 +109,25 @@ function Array__IsBaseOf(baseType, type) {
 }
 function Array__ConvertElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length, from, to) {
   var src, dst, target, box, unbox, types, i, value, fits, name;
-  src = sourceArray.innerArray, dst = destinationArray.innerArray, target = Array__GetCheckedType(to), box = from.isStruct || from.isEnum, unbox = target.isStruct || target.isEnum, types = Type__typeMapping;
+  src = sourceArray.innerArray, dst = destinationArray.innerArray, target = Array__GetCheckedType(to), box = from.isStruct || from.isEnum, unbox = !!target && (target.isStruct || target.isEnum), types = Type__typeMapping;
   for (i = 0; i < length; i++) {
     value = src[sourceIndex + i];
     if (value === null || typeof value === "undefined")
-      fits = !unbox || target !== to;
+      fits = target ? !unbox || target !== to : !to.isStruct;
+    else if (!target)
+      fits = Object.getPrototypeOf(value) === to.prototype;
     else if (box) {
       fits = true;
       value = Type__BoxTypeInstance(from, value);
     }
     else {
-      fits = typeof value !== "function" && (target.isInstanceOfType(value) || value instanceof ArrayImpl && Array__GetConversion(value.constructor, to, false) === 0);
+      fits = typeof value !== "function" && Object.getPrototypeOf(value) !== null && target.isInstanceOfType(value);
       if (unbox && typeof value === "object")
         value = value.boxedValue;
       fits = fits || target.isEnum && typeof value === "number";
-      if (!fits)
-        for (name in types)
-          fits = fits || types[name].isStruct && value instanceof types[name] && Array__IsBaseOf(target, types[name]);
+      for (name in types)
+        if (!fits)
+          fits = types[name].isStruct && value instanceof types[name] && Array__IsBaseOf(target, types[name]);
     }
     if (!fits)
       return false;

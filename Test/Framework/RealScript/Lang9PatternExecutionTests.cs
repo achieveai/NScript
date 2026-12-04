@@ -36,6 +36,7 @@ namespace RealScript
             TestSwitchConstantArmGuard();
             TestSameTypeDeclarationPattern();
             TestSwitchGuardReassignsScrutinee();
+            TestBoxedConstants();
         }
 
         private static void TestRelationalPattern()
@@ -258,6 +259,27 @@ namespace RealScript
             Console.WriteLine("reassign:" + GuardedCall(2) + " calls:" + calls);
             Console.WriteLine("reassign:" + ClearBoxed(1) + " " + ClearBoxed(2) + " " + ClearBoxed(null));
         }
+
+        // PR #172: a constant pattern matches a box only of the constant's own type.
+        private static void TestBoxedConstants()
+        {
+            ushort us = 7;
+            ulong ul = 7;
+            Shade shade = Shade.Green;
+            object int1 = 1, long1 = 1L, int7 = 7, long7 = 7L, usVar = us, usConst = (ushort)7, ulVar = ul, shadeVar = shade;
+            Console.WriteLine("boxed:" + IsOne(int1) + IsOne(long1)
+                + " " + IsUShort7(int7) + IsUShort7(usVar) + IsUShort7(usConst)
+                + " " + IsULong7(long7) + IsULong7(ulVar)
+                + " " + IsGreen(int1) + IsGreen(shadeVar));
+        }
+
+        private static string IsOne(object o) => o is 1 ? "y" : "n";
+
+        private static string IsUShort7(object o) => o is (ushort)7 ? "y" : "n";
+
+        private static string IsULong7(object o) => o is 7UL ? "y" : "n";
+
+        private static string IsGreen(object o) => o is Shade.Green ? "y" : "n";
 
         private static string ReassignLocal()
         {
