@@ -32,16 +32,32 @@ namespace NScript.Converter.StatementsConverter
             converter.PushScopeBlock(forLoop);
             try
             {
-                return ScopeBlockConverter.DeclareCaptured(
-                    converter,
-                    forLoop,
-                    new JST.ForLoop(
+                // The variables of a run-scoped loop are its condition's: `let` in the head gives each run its own.
+                var runVariables = forLoop.RunScoped
+                    ? ScopeBlockConverter.DeclareCaptured(converter, forLoop.LocalVariables)
+                    : null;
+                var condition = ExpressionConverterBase.Convert(converter, forLoop.Condition);
+                var initializer = StatementConverterBase.Convert(converter, forLoop.InitializeStatement);
+                JST.Statement loop = new JST.ForLoop(
+                    forLoop.Location,
+                    converter.Scope,
+                    condition,
+                    runVariables ?? initializer,
+                    StatementConverterBase.Convert(converter, forLoop.IncrementStatement),
+                    StatementConverterBase.Convert(converter, forLoop.Loop));
+
+                // `init; for (let v; condition; iterator)`: each run has its own v, as in C#.
+                if (runVariables != null && initializer != null)
+                {
+                    loop = new JST.ScopeBlock(
                         forLoop.Location,
                         converter.Scope,
-                        ExpressionConverterBase.Convert(converter, forLoop.Condition),
-                        StatementConverterBase.Convert(converter, forLoop.InitializeStatement),
-                        StatementConverterBase.Convert(converter, forLoop.IncrementStatement),
-                        StatementConverterBase.Convert(converter, forLoop.Loop)));
+                        new System.Collections.Generic.List<JST.Statement> { initializer, loop });
+                }
+
+                return forLoop.RunScoped
+                    ? loop
+                    : ScopeBlockConverter.DeclareCaptured(converter, forLoop, loop);
             }
             finally
             {

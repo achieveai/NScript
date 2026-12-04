@@ -71,18 +71,15 @@ namespace NScript.Converter.StatementsConverter
             JST.Statement statement,
             Func<LocalVariable, bool> filter = null)
         {
-            var declared = scopeBlock.LocalVariables
-                .Where(variable => variable.IsHoisted && (filter == null || filter(variable)))
-                .Select(variable => converter.ResolveLocal(variable.Name))
-                .Distinct()
-                .Select(identifier => (JST.Expression)new JST.IdentifierExpression(identifier, converter.Scope))
-                .ToList();
-            if (declared.Count == 0)
+            var declaration = ScopeBlockConverter.DeclareCaptured(
+                converter,
+                scopeBlock.LocalVariables.Where(variable => filter == null || filter(variable)));
+            if (declaration == null)
             {
                 return statement;
             }
 
-            var statements = new List<JST.Statement> { new JST.VarInitializerStatement(null, converter.Scope, declared, true) };
+            var statements = new List<JST.Statement> { declaration };
             if (statement != null && statement.GetType() == typeof(JST.ScopeBlock))
             {
                 statements.AddRange(((JST.ScopeBlock)statement).Statements);
@@ -93,6 +90,25 @@ namespace NScript.Converter.StatementsConverter
             }
 
             return new JST.ScopeBlock(scopeBlock.Location, converter.Scope, statements);
+        }
+
+        /// <summary>
+        /// `let` for the variables a lambda captures, or null when it captures none. A loop puts it
+        /// in its head for the variables its condition declares: JS gives each run its own (N20).
+        /// </summary>
+        internal static JST.VarInitializerStatement DeclareCaptured(
+            IMethodScopeConverter converter,
+            IEnumerable<LocalVariable> variables)
+        {
+            var declared = variables
+                .Where(variable => variable.IsHoisted)
+                .Select(variable => converter.ResolveLocal(variable.Name))
+                .Distinct()
+                .Select(identifier => (JST.Expression)new JST.IdentifierExpression(identifier, converter.Scope))
+                .ToList();
+            return declared.Count == 0
+                ? null
+                : new JST.VarInitializerStatement(null, converter.Scope, declared, true);
         }
 
         /// <summary>

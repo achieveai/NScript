@@ -158,7 +158,12 @@ namespace JsCsc.Lib.Serialization
     public abstract class StatementSer
         : AstBase
     {
-        public bool NoUse_ { get; set; }
+        /// <summary>
+        /// Set on a <see cref="ForStatement"/> whose block holds the variables its condition declares,
+        /// new for each run of the loop (N20). Renamed from an unused slot, so the layout is unchanged
+        /// and older DLLs read false.
+        /// </summary>
+        public bool RunScoped { get; set; }
     }
 
     [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]

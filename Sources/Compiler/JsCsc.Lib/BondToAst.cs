@@ -466,7 +466,8 @@ namespace JsCsc.Lib
                     ParseStatement(jObject.Iterator),
                     GetScopeBlock(jObject.Loop),
                     variableCollector.GetCapturedVariables(),
-                    variableCollector.GetLocalFunctionVariables());
+                    variableCollector.GetLocalFunctionVariables(),
+                    jObject.RunScoped);
             }
             finally
             { scopeBlockStack.RemoveFirst(); }
@@ -678,7 +679,8 @@ namespace JsCsc.Lib
                             return feLoop;
                         }
 
-                        if (singleStatement is ForLoop forLoop)
+                        // A run-scoped loop keeps the block of its initializer's variables (N20).
+                        if (singleStatement is ForLoop forLoop && !forLoop.RunScoped)
                         {
                             forLoop.MoveVariablesFrom(rv);
                             return forLoop;

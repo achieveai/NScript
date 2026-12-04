@@ -61,6 +61,17 @@ namespace RealScript
             { int s = 1; s++; Console.WriteLine("plain " + s); } { int s = 9; fs.Add(() => s); s = 8; } Check("same name, one captured", "8");
             Action rec = null; int depth = 0; rec = () => { int me = depth++; if (me < 2) rec(); fs.Add(() => me); }; rec(); Check("recursive lambda", "210");
             foreach (var kv in A()) { Action<int> act = v => { foreach (var u in A()) { if (u == v) fs.Add(() => u * 10 + kv); } }; act(kv); } Check("loop in lambda in loop", "112233");
+            int st = 0; while (Step(ref st, out var v)) fs.Add(() => v); Check("while condition out var", "123");
+            for (st = 0; Step(ref st, out var v);) fs.Add(() => v); Check("for condition out var", "123");
+            st = 0; while (Step(ref st, out var v)) { if (v == 2) continue; fs.Add(() => v); } Check("while condition continue", "13");
+            st = 0; while (Step(ref st, out var v)) { if (v == 3) break; fs.Add(() => v); } Check("while condition break", "12");
+            st = 0; while (Box(ref st) is int v) fs.Add(() => v); Check("while condition pattern", "123");
+            st = 0; while (Step(ref st, out var v)) { int w = v * 10; fs.Add(() => v + w); } Check("while condition and body", "112233");
+            for (st = 0; Step(ref st, out var v); st += 0) fs.Add(() => v); Check("for condition with iterator", "123");
+            st = 0; while (Step(ref st, out var v)) { int c = 0; Action inc = () => { c++; v += 100; }; inc(); fs.Add(() => v + c); } Check("while condition written by lambda", "102103104");
+            st = 0; while (Step(ref st, out var v)) while (Step2(v, out var u)) fs.Add(() => v * 10 + u); Check("nested while", "112131");
+            st = 0; while (Step(ref st, out var v)) { } fs.Add(() => st); Check("while condition, nothing captured", "4");
+            st = 0; for (int i = 0; i < 3 && Step(ref st, out var v); i++) fs.Add(() => i * 10 + v); Check("for initializer and condition", "313233");
         }
 
         private static string Run()
@@ -90,6 +101,14 @@ namespace RealScript
         private static int[] Get(out int z) { z = 7; return A(); }
 
         private static int F(out int z) { z = 5; return 5; }
+
+        private static int n2;
+
+        private static bool Step(ref int k, out int v) { v = ++k; return k <= 3; }
+
+        private static bool Step2(int v, out int u) { u = ++n2; if (n2 > 1) { n2 = 0; return false; } return true; }
+
+        private static object Box(ref int k) => ++k <= 3 ? (object)k : null;
 
         private static string Msg(int x) { if (x > 0) throw new Exception("e" + x); return ""; }
 

@@ -39,3 +39,14 @@ plain 2
 same name, one captured 8
 recursive lambda 210
 loop in lambda in loop 112233
+while condition out var 123
+for condition out var 123
+while condition continue 13
+while condition break 12
+while condition pattern 123
+while condition and body 112233
+for condition with iterator 123
+while condition written by lambda 102103104
+nested while 112131
+while condition, nothing captured 4
+for initializer and condition 313233

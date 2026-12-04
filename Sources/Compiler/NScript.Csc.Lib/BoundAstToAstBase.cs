@@ -1497,17 +1497,47 @@
                     });
 
         public override AstBase VisitForStatement(BoundForStatement node, SerializationContext arg)
-            => WrapInBlock(
+        {
+            if (node.InnerLocals.IsEmpty || node.Condition == null)
+            {
+                return WrapInBlock(
+                    node,
+                    (id, _) =>
+                        new ForStatement
+                        {
+                            BlockId = id,
+                            Initializer = VisitToStatement(node.Initializer, arg),
+                            Condition = (ExpressionSer)Visit(node.Condition, arg),
+                            Iterator = VisitToStatement(node.Increment, arg),
+                            Loop = (StatementSer)Visit(node.Body, arg)
+                        });
+            }
+
+            // A variable the condition declares is new for each run (N20). Its scope is the
+            // condition: the loop's block holds it, and a block around the loop holds the
+            // variables of the initializer.
+            return WrapInBlock(
                 node,
-                (id, _) =>
-                    new ForStatement
+                (outerId, _) => new ExplicitBlockSer
+                {
+                    Id = outerId,
+                    LocalFunctions = scopeBlockStack.First.Value.localFunctions,
+                    Statements = new List<StatementSer>
                     {
-                        BlockId = id,
-                        Initializer = VisitToStatement(node.Initializer, arg),
-                        Condition = (ExpressionSer)Visit(node.Condition, arg),
-                        Iterator = VisitToStatement(node.Increment, arg),
-                        Loop = (StatementSer)Visit(node.Body, arg)
-                    });
+                        WrapInBlock(
+                            node.Condition,
+                            (id, __) => new ForStatement
+                            {
+                                BlockId = id,
+                                RunScoped = true,
+                                Initializer = VisitToStatement(node.Initializer, arg),
+                                Condition = (ExpressionSer)Visit(node.Condition, arg),
+                                Iterator = VisitToStatement(node.Increment, arg),
+                                Loop = (StatementSer)Visit(node.Body, arg)
+                            })
+                    }
+                });
+        }
 
         public override AstBase VisitGlobalStatementInitializer(BoundGlobalStatementInitializer node, SerializationContext arg) => throw new NotImplementedException();
 
@@ -3281,11 +3311,23 @@
         public override AstBase VisitUsingStatement(BoundUsingStatement node, SerializationContext arg) => throw new NotImplementedException();
 
         public override AstBase VisitWhileStatement(BoundWhileStatement node, SerializationContext arg)
-            => new WhileStatement
-            {
-                Loop = VisitToStatement(node.Body, arg),
-                Condition = (ExpressionSer)Visit(node.Condition, arg)
-            };
+            => node.Locals.IsEmpty
+                ? new WhileStatement
+                {
+                    Loop = VisitToStatement(node.Body, arg),
+                    Condition = (ExpressionSer)Visit(node.Condition, arg)
+                }
+                // A variable the condition declares is new for each run (N20): written as
+                // `for (; condition;)` whose block is the statement's.
+                : WrapInBlock(
+                    node,
+                    (id, _) => new ForStatement
+                    {
+                        BlockId = id,
+                        RunScoped = true,
+                        Condition = (ExpressionSer)Visit(node.Condition, arg),
+                        Loop = VisitToStatement(node.Body, arg)
+                    });
 
         /*
         public override AstBase VisitWildcardPattern(BoundWildcardPattern node, SerializationContext arg) => throw new NotImplementedException();
