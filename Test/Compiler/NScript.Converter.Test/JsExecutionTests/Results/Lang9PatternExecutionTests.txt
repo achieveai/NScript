@@ -43,3 +43,4 @@ is:y y y
 is:x n n
 reassign:one2 y1 other2
 reassign:two calls:1
+reassign:one object null

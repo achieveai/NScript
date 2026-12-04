@@ -63,7 +63,7 @@ function Array__GetCheckedType(type) {
     return null;
   known = Type__typeMapping[type.fullName];
   args = type.genericParameters || [];
-  for (i = 0; type.isInterface && i < args.length; i++)
+  for (i = 0; type.isVariant && i < args.length; i++)
     if (!args[i].isStruct && !args[i].isEnum)
       return null;
   return type.isInterface || known === type || known && type.genericClosure && known.genericClosure === type.genericClosure ? type : null;
@@ -78,13 +78,15 @@ function Array__GetConversion(from, to, elements) {
   var source, target, isValue, toValue, conversion;
   source = Array__GetCheckedType(from);
   target = Array__GetCheckedType(to);
-  if (from === to || source === null || target === null)
+  if (from === to)
     return 0;
+  if (source === null || target === null)
+    return 3;
   isValue = source.isStruct || source.isEnum;
   toValue = target.isStruct || target.isEnum;
   if (isValue && toValue) {
     conversion = source === from && target === to ? Array__GetNumberConversion(source, target) : -1;
-    return !elements ? conversion : conversion >= 0 && Array__GetNumberConversion(target, source) >= 0 ? 0 : -1;
+    return !elements ? conversion : conversion == 0 && Array__GetNumberConversion(target, source) == 0 ? 0 : -1;
   }
   if (elements && (isValue || toValue))
     return -1;
@@ -102,11 +104,20 @@ function Array__GetNumberConversion(from, to) {
   return a === -b && from !== Char && to !== Char ? 2 : -1;
 }
 function Array__IsBaseOf(baseType, type) {
+  var interfaces, name;
   if (baseType === Object)
     return true;
   if (baseType.isInterface) {
     Type__InitializeBaseInterfaces(type);
-    return !!type.baseInterfaces[baseType.fullName];
+    interfaces = type.baseInterfaces;
+    if (interfaces[baseType.fullName])
+      return true;
+    if (!(type.prototype instanceof ArrayImpl) || !baseType.genericClosure)
+      return false;
+    for (name in interfaces)
+      if (interfaces[name].genericClosure === baseType.genericClosure && Array__GetConversion(type.genericParameters[0], baseType.genericParameters[0], true) === 0)
+        return true;
+    return false;
   }
   while (type && type !== baseType)
     type = type.baseType;

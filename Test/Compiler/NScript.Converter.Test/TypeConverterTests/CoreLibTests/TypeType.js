@@ -106,6 +106,9 @@ function Type__BoxTypeInstance(type, instance) {
   else
     return instance;
 }
+function Type__MatchesConstant(type, instance, value) {
+  return instance === value || instance instanceof type && instance.boxedValue === value;
+}
 function Type__UnBoxTypeInstance(type, instance) {
   if (type.isNullable && instance === null)
     return null;

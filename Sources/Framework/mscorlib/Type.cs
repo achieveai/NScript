@@ -98,6 +98,11 @@
         private readonly object genericClosure;
 
         /// <summary>
+        /// True on a closed generic interface whose definition has an in or out type parameter.
+        /// </summary>
+        private readonly bool isVariant;
+
+        /// <summary>
         /// Generic Parameters for a generic type.
         /// </summary>
         private readonly Type[] genericParameters;
@@ -264,6 +269,10 @@
               return instance;
             }")]
         private extern static object BoxTypeInstance(Type type, object instance);
+
+        // A constant pattern on a value that may hold a box: a raw JS value (JSON) or a box of the type.
+        [Script(@"return instance === value || instance instanceof type && instance.@{[mscorlib]System.ValueType::boxedValue} === value;")]
+        private extern static bool MatchesConstant(Type type, object instance, object value);
 
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsNullable} && instance === null) {

@@ -18,6 +18,8 @@ captured other: outer other
 empty body other: outer other
 T match: caught null
 T other: outer other
+T constructor getter throws: outer original
+T plain object naming the type: outer plain
 T of class match: caught arg
 T of class other: outer other
 generic exception match: caught 6

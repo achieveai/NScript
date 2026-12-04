@@ -257,6 +257,11 @@ namespace NScript.Converter
         private MethodReference boxMethod;
 
         /// <summary>
+        /// Backing field for MatchesConstantMethod.
+        /// </summary>
+        private MethodReference matchesConstantMethod;
+
+        /// <summary>
         /// The nullable box method.
         /// </summary>
         private MethodReference typeNullableBoxMethod;
@@ -582,6 +587,11 @@ namespace NScript.Converter
         /// Backing field for GenericClosureField;
         /// </summary>
         private FieldReference genericClosureField;
+
+        /// <summary>
+        /// Backing field for IsVariantField.
+        /// </summary>
+        private FieldReference isVariantField;
 
         /// <summary>
         /// Backing field for GenericParametersField.
@@ -2317,6 +2327,18 @@ namespace NScript.Converter
         }
 
         /// <summary>
+        /// Gets the method that matches a constant against a raw JS value or a box of the constant's type.
+        /// </summary>
+        public MethodReference MatchesConstantMethod
+            => this.matchesConstantMethod ??= this.GetMethodReference(
+                "MatchesConstant",
+                this.ClrReferences.Boolean,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.Object,
+                this.ClrReferences.Object);
+
+        /// <summary>
         /// Gets the type nullable box method.
         /// </summary>
         /// <value>
@@ -3034,6 +3056,15 @@ namespace NScript.Converter
                 return this.genericClosureField;
             }
         }
+
+        /// <summary>
+        /// Gets the field that marks a closed generic interface with an in or out type parameter.
+        /// </summary>
+        public FieldReference IsVariantField
+            => this.isVariantField ??= new FieldReference(
+                "isVariant",
+                this.ClrReferences.Boolean,
+                this.ClrReferences.TypeType);
 
         /// <summary>
         /// Gets the generic parameters field.

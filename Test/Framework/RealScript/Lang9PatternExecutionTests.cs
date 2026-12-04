@@ -256,6 +256,7 @@ namespace RealScript
             Console.WriteLine("reassign:" + ReassignLocal() + " " + ReassignParameter(1) + " " + ReassignCaptured(1));
             calls = 0;
             Console.WriteLine("reassign:" + GuardedCall(2) + " calls:" + calls);
+            Console.WriteLine("reassign:" + ClearBoxed(1) + " " + ClearBoxed(2) + " " + ClearBoxed(null));
         }
 
         private static string ReassignLocal()
@@ -284,6 +285,15 @@ namespace RealScript
             return x switch { int y when set() => "never", 2 => "two", _ => "other" + x };
         }
 
+        // The guard clears o; the saved box of 1 still matches `1 when g`.
+        private static string ClearBoxed(object o) => o switch
+        {
+            var v when (o = null) != null => "never",
+            null => "null",
+            1 when calls >= 0 => "one",
+            _ => "object"
+        };
+
         private static string GuardedCall(int x) => Counted(x) switch { 1 when x > 1 => "one", var y when y > 2 => "big", 2 => "two", _ => "other" };
 
         private static string Run(Func<string> f)
@@ -301,5 +311,21 @@ namespace RealScript
         private class BaseClass { }
 
         private class Derived : BaseClass { }
+    }
+
+    /// <summary>
+    /// An unnamed <c>object _ when g</c> as an old Stage 1 wrote it: LegacyPatternTests clears
+    /// RejectsNull, which old DLLs read as false, in this AST before converting it.
+    /// </summary>
+    public static class LegacyGuardTests
+    {
+        public static void Main()
+        {
+            Console.WriteLine("legacy:" + ObjectDiscard(null) + " " + ObjectDiscard(3));
+        }
+
+        private static bool Yes() => true;
+
+        private static string ObjectDiscard(object o) => o switch { object _ when Yes() => "guard", _ => "fallback" };
     }
 }

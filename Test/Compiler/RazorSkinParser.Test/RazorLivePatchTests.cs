@@ -174,9 +174,11 @@ namespace RazorSkinParser.Test
         {
             // Strings and numbers become text without a toString of ours: native toString stays.
             var (plugin, clrContext, manager, _) = BuildSkins(liveHook: true);
+            var before = manager.VirtualMethodsUsedCount;
             Edit(clrContext, Simple, text => text.Replace(SimpleOld, SimpleOld + "<i>@(\"x\" + Model.PropStr1 + (1 + 2))</i>"));
             plugin.TryPatchResources(new List<Statement>(), new Dictionary<string, string>()).Should().BeNull();
-            manager.TakeNewDemand(manager.VirtualMethodsUsedCount).Should().BeNull();
+            manager.VirtualMethodsUsedCount.Should().Be(before, "no virtual call is new, even to a known member");
+            manager.TakeNewDemand(before).Should().BeNull();
         }
 
         [TestMethod]
@@ -197,6 +199,29 @@ namespace RazorSkinParser.Test
             var none = VirtualMethods("<i>x</i>");
             VirtualMethods("<i>@(\"x\" + Model.PropStr1)</i>").Should().Be(none, "a string operand");
             VirtualMethods("<i>@(\"x\" + Model)</i>").Should().Be(none + 1, "an object operand asks for ToString");
+        }
+
+        [TestMethod]
+        public void ColdBundle_PlusOfAModelSharingItsShortName_KeepsToString()
+        {
+            // `@model Real` is the global Real (Value: object), as the emitter reads it, not Other.Real (Value: string).
+            int VirtualMethods(string binding)
+            {
+                var clrContext = UiTestAssemblies.Load();
+                // Other.Real is looked at first, as when it comes from an assembly loaded before the app.
+                var types = clrContext.Modules.Single(module => module.GetType("Other.Real") != null).Types;
+                var other = types.Single(type => type.FullName == "Other.Real");
+                types.Remove(other);
+                types.Insert(types.IndexOf(types.Single(type => type.FullName == "Real")), other);
+                Edit(clrContext, Simple, _ => "@model Real\n\n<div data-test=\"1\"><span>" + binding + "</span></div>\n");
+                var manager = new RuntimeScopeManager(new ConverterContext(clrContext, null, null) { DevMode = true });
+                var plugin = new RazorTemplatingPlugin();
+                UiTestAssemblies.Build(plugin, clrContext, manager);
+                plugin.GetMethodsToEmitPassN();
+                return manager.VirtualMethodsUsedCount;
+            }
+
+            VirtualMethods("@(\"x\" + Model.Value)").Should().Be(VirtualMethods("x") + 1, "an object Value asks for ToString");
         }
 
         [TestMethod]
