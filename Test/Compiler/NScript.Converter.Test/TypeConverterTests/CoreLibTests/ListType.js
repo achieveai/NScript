@@ -73,7 +73,7 @@ function Array__Reinterpret(destinationArray, destinationIndex, length, to) {
 }
 function Array__GetConversion(from, to) {
   var source, target, isValue, toValue;
-  if (from === to)
+  if (from === to && !Object__IsNullOrUndefined(from))
     return 0;
   source = Array__GetCheckedType(from);
   target = Array__GetCheckedType(to);

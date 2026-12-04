@@ -1102,8 +1102,8 @@
         // An enum constant is written as its number; the cast keeps its type, so Stage 2 can tell
         // it from a boxed number of the same value (ADR 0026).
         private static ExpressionSer KeepEnumType(BoundConstantPattern pattern, ExpressionSer constant, SerializationContext arg)
-            => pattern.Value.Type.IsEnumType()
-                ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(pattern.Value.Type) }
+            => pattern.Value.Type is { } type && type.IsEnumType()
+                ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(type) }
                 : constant;
 
         public override AstBase VisitConstructorMethodBody(BoundConstructorMethodBody node, SerializationContext arg) => throw new NotImplementedException();

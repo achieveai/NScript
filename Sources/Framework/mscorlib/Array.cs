@@ -129,7 +129,7 @@
         // its values, and an enum.
         private static int GetConversion(Type from, Type to)
         {
-            if (from == to)
+            if (from == to && !object.IsNullOrUndefined(from))
             { return 0; }
 
             Type source = Array.GetCheckedType(from);

@@ -271,9 +271,18 @@ namespace RealScript
                 + " " + IsUShort7(int7) + IsUShort7(usVar) + IsUShort7(usConst)
                 + " " + IsULong7(long7) + IsULong7(ulVar)
                 + " " + IsGreen(int1) + IsGreen(shadeVar));
+
+            // A null pattern on a type parameter has no constant type (review 5): it must not crash Stage 1.
+            Console.WriteLine("generic null:" + IsNullOf<string>(null) + IsNullOf("a") + IsNullOf(3) + IsNullOf<int?>(null));
+            // An object scrutinee: a boxed int 1 must not take an enum arm of value 1 (review 5).
+            Console.WriteLine("enum switch:" + GreenArm(int1) + GreenArm(shadeVar));
         }
 
         private static string IsOne(object o) => o is 1 ? "y" : "n";
+
+        private static string IsNullOf<T>(T value) => value is null ? "y" : "n";
+
+        private static string GreenArm(object o) => o switch { Shade.Green => "g", _ => "-" };
 
         private static string IsUShort7(object o) => o is (ushort)7 ? "y" : "n";
 

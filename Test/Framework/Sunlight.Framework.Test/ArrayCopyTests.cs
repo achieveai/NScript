@@ -302,8 +302,9 @@ namespace Sunlight.Framework.Test
             var lists = new IList<string>[1];
             Array.Copy(new IList<string>[] { list }, lists, 1);
             assert.IsTrue(lists[0] == list, "IList<string>[] to its own type");
-            Array.Copy(new object[] { list }, new List<string>[1], 1);
-            assert.IsTrue(true, "an object[] that holds a List<string>, to List<string>[]");
+            var heldLists = new List<string>[1];
+            Array.Copy(new object[] { list }, heldLists, 1);
+            assert.IsTrue(heldLists[0] == list, "an object[] that holds a List<string>, to List<string>[]");
             var words = new string[1][];
             Array.Copy(new string[][] { new string[] { "a" } }, words, 1);
             assert.Equal(words[0][0], "a", "string[][] to its own type");
@@ -590,6 +591,9 @@ namespace Sunlight.Framework.Test
             Array.Copy(new object[] { typeof(Shape) }, types, 1);
             assert.IsTrue(types[0] == typeof(Shape), "a type held as an object");
             assert.Equal(Thrown(() => Array.Copy(WithoutElementType(new int[] { 1 }), new string[1], 1)), "mismatch an array of another bundle to System.String", "an array that does not know its element type");
+            var unknown = new int[] { 7 };
+            assert.Equal(Thrown(() => Array.Copy(WithoutElementType(new int[] { 1 }), WithoutElementType(unknown), 1)).Substring(0, 9), "mismatch ", "two arrays that do not know their element types");
+            assert.Equal(unknown[0], 7, "two unknown element types: nothing is written");
             var held = new object[1];
             Array.Copy(WithoutElementType(new string[] { "a" }), held, 1);
             assert.IsTrue((string)held[0] == "a", "such an array to object[], as it is");
