@@ -25,7 +25,7 @@ function Array__Copy(sourceArray, sourceIndex, destinationArray, destinationInde
     throw ArgumentException_factory("destinationArray");
   from = Array__GetElementType(sourceArray);
   to = Array__GetElementType(destinationArray);
-  conversion = from === to ? 0 : Array__GetConversion(from, to);
+  conversion = Array__GetConversion(from, to, false);
   if (conversion < 0)
     throw ArrayTypeMismatchException_factory(from.fullName + " to " + to.fullName);
   if (conversion == 1) {
@@ -50,61 +50,60 @@ function Array__CopyElements(sourceArray, sourceIndex, destinationArray, destina
     for (i = 0; i < length; i++)
       dst[destinationIndex + i] = src[sourceIndex + i];
 }
-function Array__GetElementType(array) {
-  return (array.constructor.genericParameters || [])[0];
+function Array__GetElementType(value) {
+  var type;
+  type = typeof value === "function" ? value : value.constructor;
+  return type.prototype instanceof ArrayImpl ? type.genericParameters[0] : undefined;
 }
 function Array__GetCheckedType(type) {
+  var known, args, i;
   if (type && type.isNullable)
     type = type.genericParameters[0];
-  return type && (type.isInterface || Type__typeMapping[type.fullName] === type) && type !== Array && type !== Number && type !== Function && !(type.prototype instanceof Function) ? type : null;
+  if (!type || type === Array || type === Number || type === Function || type.prototype instanceof Function)
+    return null;
+  known = Type__typeMapping[type.fullName];
+  args = type.genericParameters || [];
+  for (i = 0; type.isInterface && i < args.length; i++)
+    if (!args[i].isStruct && !args[i].isEnum)
+      return null;
+  return type.isInterface || known === type || known && type.genericClosure && known.genericClosure === type.genericClosure ? type : null;
 }
 function Array__Reinterpret(destinationArray, destinationIndex, length, to) {
-  var dst, view, i;
-  dst = destinationArray.innerArray, view = {
-    "SByte": Int8Array,
-    "Byte": Uint8Array,
-    "Int16": Int16Array,
-    "UInt16": Uint16Array,
-    "Int32": Int32Array,
-    "UInt32": Uint32Array
-  }[to.fullName.replace("System.", "")];
-  for (i = destinationIndex; view && i < destinationIndex + length; i++)
+  var dst, views, view, i;
+  dst = destinationArray.innerArray, views = [SByte, Int8Array, Byte, Uint8Array, Int16, Int16Array, UInt16, Uint16Array, Int32, Int32Array, UInt32, Uint32Array, Single, Float32Array], view = views[views.indexOf(to) + 1];
+  for (i = destinationIndex; views.indexOf(to) >= 0 && i < destinationIndex + length; i++)
     dst[i] = view.of(dst[i])[0];
 }
-function Array__GetConversion(from, to) {
-  var source, target, isValue, toValue;
+function Array__GetConversion(from, to, elements) {
+  var source, target, isValue, toValue, conversion;
   source = Array__GetCheckedType(from);
   target = Array__GetCheckedType(to);
-  if (source === null || target === null)
+  if (from === to || source === null || target === null)
     return 0;
   isValue = source.isStruct || source.isEnum;
   toValue = target.isStruct || target.isEnum;
-  if (isValue && toValue)
-    return source === from && target === to ? Array__GetNumberConversion(source, target) : -1;
+  if (isValue && toValue) {
+    conversion = source === from && target === to ? Array__GetNumberConversion(source, target) : -1;
+    return !elements ? conversion : conversion >= 0 && Array__GetNumberConversion(target, source) >= 0 ? 0 : -1;
+  }
+  if (elements && (isValue || toValue))
+    return -1;
+  if (!Object__IsNullOrUndefined(Array__GetElementType(source)) && !Object__IsNullOrUndefined(Array__GetElementType(target)))
+    return Array__GetConversion(Array__GetElementType(source), Array__GetElementType(target), true);
   if (Array__IsBaseOf(target, source))
     return isValue ? 1 : 0;
   return !isValue && (Array__IsBaseOf(source, target) || !toValue && (source.isInterface || target.isInterface)) ? 1 : -1;
 }
 function Array__GetNumberConversion(from, to) {
-  var sizes, a, b;
-  sizes = {
-    "SByte": -8,
-    "Int16": -16,
-    "Int32": -32,
-    "Int64": -64,
-    "Byte": 8,
-    "Char": 16,
-    "UInt16": 16,
-    "UInt32": 32,
-    "UInt64": 64,
-    "Single": 65,
-    "Double": 66
-  }, a = from.isEnum ? 0 : sizes[from.fullName.replace("System.", "")], b = to.isEnum ? 0 : sizes[to.fullName.replace("System.", "")];
+  var types, sizes, a, b;
+  types = [SByte, Int16, Int32, Int64, Byte, Char, UInt16, UInt32, UInt64, Single, Double], sizes = [ -8, -16, -32, -64, 8, 16, 16, 32, 64, 65, 66], a = from.isEnum ? 0 : sizes[types.indexOf(from)], b = to.isEnum ? 0 : sizes[types.indexOf(to)];
   if (b > 64 ? a <= b : a === 0 || b === 0 ? a <= 64 && b <= 64 : a < 0 ? b <= a : b < 0 ? -b > a : b >= a)
-    return 0;
+    return b === 65 && a !== 65 ? 2 : 0;
   return a === -b && from !== Char && to !== Char ? 2 : -1;
 }
 function Array__IsBaseOf(baseType, type) {
+  if (baseType === Object)
+    return true;
   if (baseType.isInterface) {
     Type__InitializeBaseInterfaces(type);
     return !!type.baseInterfaces[baseType.fullName];
@@ -125,7 +124,7 @@ function Array__ConvertElements(sourceArray, sourceIndex, destinationArray, dest
       value = Type__BoxTypeInstance(from, value);
     }
     else {
-      fits = typeof value !== "function" && target.isInstanceOfType(value);
+      fits = typeof value !== "function" && (target.isInstanceOfType(value) || value instanceof ArrayImpl && Array__GetConversion(value.constructor, to, false) === 0);
       if (unbox && typeof value === "object")
         value = value.boxedValue;
       fits = fits || target.isEnum && typeof value === "number";

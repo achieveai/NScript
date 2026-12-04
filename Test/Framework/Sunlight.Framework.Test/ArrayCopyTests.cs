@@ -4,6 +4,12 @@
 // </copyright>
 //-----------------------------------------------------------------------
 
+// PR #172: a struct of the user that is named Int32 (its FullName is "Int32") is not System.Int32.
+public struct Int32
+{
+    public int X;
+}
+
 namespace Sunlight.Framework.Test
 {
     using System;
@@ -243,6 +249,54 @@ namespace Sunlight.Framework.Test
             Mismatch(assert, "int to bool", new int[1], new bool[1]);
             object[] strings = new string[1];
             Mismatch(assert, "a string[] held as object[]", new int[1], strings);
+            Mismatch(assert, "lists of two element types that have no name", new List<TextAreaElement>[] { new List<TextAreaElement>() }, new List<TableElement>[1]);
+            Mismatch(assert, "a struct named Int32 to int", new global::Int32[] { new global::Int32() }, new int[1]);
+            Mismatch(assert, "int to a struct named Int32", new int[1], new global::Int32[1]);
+            var lists = new List<TextAreaElement>[1];
+            Array.Copy(new List<TextAreaElement>[] { new List<TextAreaElement>() }, lists, 1);
+            assert.Equal(lists[0].Count, 0, "a list of such an element type to its own type");
+        }
+
+        // PR #172: an array of arrays copies as .NET casts arrays: covariant for references, one size for numbers.
+        [Test]
+        public static void CopiesArraysOfArrays(Assert assert)
+        {
+            var objects = new object[2][];
+            assert.Equal(Thrown(() => Array.Copy(new string[1][], objects, 0)), "nothing", "string[][] to object[][], length 0");
+            Array.Copy(new string[][] { new string[] { "a" }, null }, objects, 2);
+            assert.Equal((string)objects[0][0], "a", "string[][] to object[][]");
+            var words = new string[1][];
+            Array.Copy(objects, words, 1);
+            assert.Equal(words[0][0], "a", "an object[][] that holds a string[], to string[][]");
+            assert.Equal(Thrown(() => Array.Copy(new object[][] { new object[1] }, words, 1)).Substring(0, 5), "cast ", "one that holds an object[]");
+            var shapes = new Shape[1][][];
+            Array.Copy(new Circle[][][] { new Circle[][] { new Circle[] { new Circle() } } }, shapes, 1);
+            assert.IsTrue(shapes[0][0][0] is Circle, "three levels");
+            Array.Copy(new IShape[][] { new IShape[1] }, objects, 1);
+            assert.Equal(objects[0].Length, 1, "an array of an interface to object[][]");
+            var unsigned = new uint[1][];
+            Array.Copy(new int[][] { new int[] { 1 } }, unsigned, 1);
+            assert.Equal(unsigned[0].Length, 1, "int[][] to uint[][]");
+            Mismatch(assert, "int[][] to long[][]", new int[][] { new int[1] }, new long[1][]);
+            Mismatch(assert, "int[][] to object[][]", new int[][] { new int[1] }, new object[1][]);
+            Mismatch(assert, "string[][] to Shape[][]", new string[][] { new string[1] }, new Shape[1][]);
+        }
+
+        // PR #172: a float[] holds single precision values: 16777217 becomes 16777216, as in .NET.
+        [Test]
+        public static void RoundsToFloat(Assert assert)
+        {
+            var floats = new float[] { 0, 0, 0.1f };
+            Array.Copy(new int[] { 16777217, 16777219 }, 0, floats, 1, 1);
+            assert.StrictEqual<double>(floats[1], 16777216, "int to float");
+            assert.StrictEqual<double>(floats[2], 0.1f, "only the copied slice");
+            Array.Copy(new long[] { 16777217 }, floats, 1);
+            assert.StrictEqual<double>(floats[0], 16777216, "long to float");
+            Array.Copy(new uint[] { 4294967295 }, floats, 1);
+            assert.StrictEqual<double>(floats[0], 4294967296, "uint to float");
+            var copy = new float[1];
+            Array.Copy(floats, 2, copy, 0, 1);
+            assert.StrictEqual<double>(copy[0], floats[2], "float to float is copied as it is");
         }
 
         private static void Mismatch(Assert assert, string name, Array source, Array destination)

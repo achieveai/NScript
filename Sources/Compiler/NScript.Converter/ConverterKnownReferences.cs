@@ -3441,8 +3441,20 @@ namespace NScript.Converter
                 typeNamespace,
                 typeName,
                 this.MSCorlibModule,
-                this.MSCorlibModule.TypeSystem.CoreLibrary).Resolve();
+                this.MSCorlibModule.TypeSystem.CoreLibrary).Resolve()
+                ?? throw this.MissingMember(typeNamespace + "." + typeName);
         }
+
+        /// <summary>
+        /// Gets the error for a type or member that the compiler needs and mscorlib does not have:
+        /// a framework package of another version than this compiler.
+        /// </summary>
+        /// <param name="name">The full name of the type or member.</param>
+        /// <returns>The exception to throw.</returns>
+        private InvalidOperationException MissingMember(string name)
+            => new InvalidOperationException(
+                $"{this.MSCorlibModule.FileName} has no {name}, which this compiler needs."
+                + " Install matching Cs2Jsc and framework packages (the same version).");
 
         /// <summary>
         /// Gets the method reference.
@@ -3471,7 +3483,8 @@ namespace NScript.Converter
                     new ParameterDefinition(argument));
             }
 
-            methodReference.HasThis = methodReference.Resolve().HasThis;
+            methodReference.HasThis = (methodReference.Resolve()
+                ?? throw this.MissingMember(declaringType.FullName + "::" + methodName)).HasThis;
 
             return methodReference;
         }

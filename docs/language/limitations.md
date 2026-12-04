@@ -52,7 +52,7 @@ NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code
 | An enum declared `[Extended]` (such as `XmlNodeType`), as text | ⚠️ The number | A `$"…"` hole prints the number. `ToString()`, `string +` and a cast to it from a number all name its type, which JavaScript does not have, so the bundle stops at load with a `ReferenceError`. An array of it does too. For text, use a hole or cast it first: `(int)value`. |
 | Alignment and format in a hole (`{n,5}`, `{n:X2}`) | ❌ Not supported | Build error `NSC0169` with file and line. A call that the build omits, such as `Debug.Assert(ok, $"{x:0.0}")` in Release, is not checked. |
 | `string` + non-string | ✅ Supported | JS calls `toString` on the operand. Not .NET: an enum prints its number; null prints `null`, including a null `int?`; two null strings added together are not a string. A bundle with such a conversion replaces `Function.prototype.toString`: a type prints its name. |
-| An object turned into text by JavaScript itself | ⚠️ Not seen | The compiler keeps the `ToString` overrides for a string `+`, `string.Format`, `string.Concat`, `NativeArray.Join`, a `+` in a skin and a call of `ToString` in C#. It does not see a conversion inside your own `[Script]` body, `ToLocaleString()`, or an object given to a DOM property. If the bundle has no other conversion, that prints `[object Object]`. Name the method in the script: `value.@{[mscorlib]System.Object::ToString()}()`. |
+| An object turned into text by JavaScript itself | ⚠️ Not seen | The compiler keeps the `ToString` overrides where it sees a conversion ([ADR 0022](../adr/0022-demand-driven-conversion-and-dead-code-elimination.md)): a string `+`, `string.Format`, `string.Concat`, `NativeArray.Join`, a `+` in a skin with an operand that may be an object (not a literal, nor a string, number, `bool`, `char` or enum property), and a call of `ToString` in C#. It does not see a conversion inside your own `[Script]` body, `ToLocaleString()`, or an object given to a DOM property. If the bundle has no other conversion, that prints `[object Object]`. Name the method in the script: `value.@{[mscorlib]System.Object::ToString()}()`. |
 | Numeric `decimal` | ⚠️ Maps to `number` | No 128-bit decimal in JS; loss of precision past 2^53. |
 | Numeric `long` / `ulong` | ⚠️ Maps to `number` | Loss of precision past 2^53. Use `BigInt` via `[Script]` for large integers. |
 | `DateTime`, `TimeSpan` | ⚠️ Limited | Maps to JS `Date`; only the subset shipped in `mscorlib` is available. See [framework/core.md](../framework/core.md). |
@@ -112,11 +112,14 @@ public IEnumerable<int> Counter()
 // ❌ dynamic
 public void Print(dynamic x) => Console.WriteLine(x.Value);
 
-// ❌ throw expression (open bug)
+// ✅ throw expression
 var name = input ?? throw new ArgumentNullException(nameof(input));
+
+// ❌ throw expression whose thrown value uses `this` or `await` (open bug)
+var label = input ?? throw new ArgumentException(this.Name);
 ```
 
-For iterators, return a materialised `List<T>` or expose an `ObservableCollection<T>`. For `dynamic`, cast to `object` and route through `[Script]` if you genuinely need member access on an untyped JS value. For `throw` expressions, expand to a statement form until [csharp8-todos.md](../../csharp8-todos.md) closes the bug.
+For iterators, return a materialised `List<T>` or expose an `ObservableCollection<T>`. For `dynamic`, cast to `object` and route through `[Script]` if you genuinely need member access on an untyped JS value. For a `throw` expression whose thrown value uses `this` or `await`, use a `throw` statement until [csharp8-todos.md](../../csharp8-todos.md) closes the bug.
 
 ## Known gotchas
 

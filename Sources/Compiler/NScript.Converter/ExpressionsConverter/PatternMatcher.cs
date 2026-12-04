@@ -65,6 +65,19 @@ namespace NScript.Converter.ExpressionsConverter
                         JST.UnaryOperator.LogicalNot,
                         LowerToCondition(converter, negPattern.Inner, scrutinee, scrutineeStaticType));
 
+                case BinaryPattern { Disjunction: false, Left: ConstantPattern, Right: DeclarationPattern guard } binPattern
+                    when guard.VariableOpt == null
+                        && !guard.RejectsNull
+                        && guard.WhenExpressionOpt != null
+                        && converter.ClrKnownReferences.Object.IsSameDefinition(guard.TypeReference):
+                    // `C when g`: Stage 1 writes it as `C and var _ when g`, so only the guard is added.
+                    return new JST.BinaryExpression(
+                        binPattern.Location,
+                        converter.Scope,
+                        JST.BinaryOperator.LogicalAnd,
+                        LowerToCondition(converter, binPattern.Left, scrutinee, scrutineeStaticType),
+                        ExpressionConverterBase.Convert(converter, guard.WhenExpressionOpt));
+
                 case BinaryPattern binPattern:
                     return new JST.BinaryExpression(
                         binPattern.Location,
@@ -107,15 +120,6 @@ namespace NScript.Converter.ExpressionsConverter
                 : null;
 
             JST.Expression typeCheck;
-            if (declarationPattern.VariableOpt == null
-                && !declarationPattern.RejectsNull
-                && whenExpression != null
-                && converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference))
-            {
-                // `var _ when g`: Stage 1 writes the guard of a constant arm this way.
-                return ExpressionConverterBase.Convert(converter, whenExpression);
-            }
-
             if (declarationPattern.VariableOpt != null
                 && scrutineeStaticType != null
                 && declarationPattern.VariableOpt.ResultType.IsSame(scrutineeStaticType))

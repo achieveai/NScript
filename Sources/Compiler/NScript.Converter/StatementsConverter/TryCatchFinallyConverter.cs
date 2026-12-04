@@ -189,6 +189,8 @@ namespace NScript.Converter.StatementsConverter
 
         /// <summary>
         /// Creates the statement that throws the caught value again when it is not of the catch type.
+        /// An exception class is tested with instanceof alone, which reads only prototypes: any value can be
+        /// thrown, and reading its constructor could throw, or name the class without being one.
         /// </summary>
         /// <param name="converter">The converter.</param>
         /// <param name="handler">The handler.</param>
@@ -199,17 +201,22 @@ namespace NScript.Converter.StatementsConverter
             HandlerBlock handler,
             JST.IdentifierExpression catchVariable)
         {
-            JST.Expression isInstance = MethodCallExpressionConverter.CreateMethodCallExpression(
-                new MethodCallContext(
-                    JST.IdentifierExpression.Create(
-                        handler.Location,
-                        converter.Scope,
-                        converter.Resolve(handler.CatchType)),
-                    converter.KnownReferences.IsInstanceOfMethod,
-                    false),
-                new JST.Expression[] { catchVariable },
-                converter,
-                converter.RuntimeManager);
+            JST.Expression catchType = JST.IdentifierExpression.Create(
+                handler.Location,
+                converter.Scope,
+                converter.Resolve(handler.CatchType));
+            JST.Expression isInstance = handler.CatchType is GenericParameter
+                ? MethodCallExpressionConverter.CreateMethodCallExpression(
+                    new MethodCallContext(catchType, converter.KnownReferences.IsInstanceOfMethod, false),
+                    new JST.Expression[] { catchVariable },
+                    converter,
+                    converter.RuntimeManager)
+                : new JST.BinaryExpression(
+                    handler.Location,
+                    converter.Scope,
+                    JST.BinaryOperator.InstanceOf,
+                    catchVariable,
+                    catchType);
 
             return new JST.IfBlockStatement(
                 handler.Location,

@@ -1582,8 +1582,9 @@ namespace Sunlight.Framework.Observables
         {
             if (string.IsNullOrEmpty(expression) || _clrContext == null) return;
 
-            // JS calls toString on the operand of a string + itself, so no C# call records the use.
-            if (BindingExpressionConverter.HasPlus(expression))
+            // JS calls toString on an object operand of a string + itself, so no C# call records the use.
+            if (BindingExpressionConverter.HasObjectPlus(expression, path => IsPrimitivePath(
+                    path, modelTypeName, controlTypeName, itemTypeName, itemVariableName)))
                 _runtimeScopeManager.ResolveVirtualMethod(
                     _runtimeScopeManager.Context.KnownReferences.ToStringMethod, _runtimeScopeManager.Scope, null);
 
@@ -1663,6 +1664,28 @@ namespace Sunlight.Framework.Observables
                 currentType = SafeResolve(property.PropertyType);
             }
         }
+
+        /// <summary>
+        /// True when a name path (<c>Model.Name</c>, a loop variable) is a string, a number, a bool, a char
+        /// or an enum: a value JS turns into text without a toString of ours. False when it does not resolve.
+        /// </summary>
+        private bool IsPrimitivePath(IReadOnlyList<string> path, string modelTypeName, string controlTypeName,
+            string itemTypeName, string itemVariableName)
+        {
+            TypeReference type = FindSubControlTypeInAssemblies(ResolveBindingRootTypeName(
+                path[0], modelTypeName, controlTypeName, itemTypeName, itemVariableName));
+            for (int i = 1; i < path.Count && type != null; i++)
+                type = FindPropertyOnHierarchy(SafeResolve(type), path[i])?.PropertyType;
+
+            var definition = SafeResolve(type);
+            return definition != null && (definition.IsEnum || PrimitiveTypeNames.Contains(definition.FullName));
+        }
+
+        private static readonly HashSet<string> PrimitiveTypeNames = new HashSet<string>
+        {
+            "System.String", "System.Boolean", "System.Char", "System.SByte", "System.Byte", "System.Int16",
+            "System.UInt16", "System.Int32", "System.UInt32", "System.Int64", "System.UInt64", "System.Single", "System.Double",
+        };
 
         /// <summary>
         /// Declared type name of a binding root: <c>Model</c>, <c>Control</c>, or the enclosing

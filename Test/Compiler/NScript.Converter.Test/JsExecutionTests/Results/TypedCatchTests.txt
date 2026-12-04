@@ -8,6 +8,8 @@ number: outer number finally
 null: outer null finally
 undefined: outer undefined finally
 bare object: outer object finally
+constructor getter throws: outer original finally
+plain object naming the type: outer plain finally
 none: nothing finally
 no variable match: caught
 no variable other: outer other
