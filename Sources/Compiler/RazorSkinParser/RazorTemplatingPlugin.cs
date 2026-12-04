@@ -1668,16 +1668,16 @@ namespace Sunlight.Framework.Observables
         /// <summary>
         /// True when a name path (<c>Model.Name</c>, a loop variable) is a string, a number, a bool, a char
         /// or an enum: a value JS turns into text without a toString of ours. False when it does not resolve.
+        /// Types are found by full name, as the emitter finds them: a short name could pick another type.
         /// </summary>
         private bool IsPrimitivePath(IReadOnlyList<string> path, string modelTypeName, string controlTypeName,
             string itemTypeName, string itemVariableName)
         {
-            TypeReference type = FindSubControlTypeInAssemblies(ResolveBindingRootTypeName(
+            var root = _typeHelper.FindTypeDefinition(ResolveBindingRootTypeName(
                 path[0], modelTypeName, controlTypeName, itemTypeName, itemVariableName));
-            for (int i = 1; i < path.Count && type != null; i++)
-                type = FindPropertyOnHierarchy(SafeResolve(type), path[i])?.PropertyType;
-
-            var definition = SafeResolve(type);
+            var definition = path.Count == 1 || root == null
+                ? root
+                : SafeResolve(_typeHelper.FindPropertyPath(root, path.Skip(1))?.PropertyType);
             return definition != null && (definition.IsEnum || PrimitiveTypeNames.Contains(definition.FullName));
         }
 

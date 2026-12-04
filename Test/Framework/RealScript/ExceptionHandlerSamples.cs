@@ -244,6 +244,8 @@ namespace RealScript
 
             Run("T match", Generic<ArgumentException>, () => throw new ArgumentNullException("null"));
             Run("T other", Generic<ArgumentException>, () => throw new NotSupportedException("other"));
+            Run("T constructor getter throws", Generic<ArgumentException>, () => ThrowWithConstructorGetter());
+            Run("T plain object naming the type", Generic<ArgumentException>, () => ThrowNaming(typeof(ArgumentException)));
             Run("T of class match", new Catcher<ArgumentException>().Run, () => throw new ArgumentException("arg"));
             Run("T of class other", new Catcher<ArgumentException>().Run, () => throw new NotSupportedException("other"));
             Run("generic exception match", GenericException, () => throw new CodeException<int>(5));

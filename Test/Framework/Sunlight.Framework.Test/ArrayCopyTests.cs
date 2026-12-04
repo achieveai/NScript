@@ -275,28 +275,63 @@ namespace Sunlight.Framework.Test
             Array.Copy(new IShape[][] { new IShape[1] }, objects, 1);
             assert.Equal(objects[0].Length, 1, "an array of an interface to object[][]");
             var unsigned = new uint[1][];
-            Array.Copy(new int[][] { new int[] { 1 } }, unsigned, 1);
-            assert.Equal(unsigned[0].Length, 1, "int[][] to uint[][]");
+            Mismatch(assert, "int[][] to uint[][] (the inner int[] would be read as signed)", new int[][] { new int[] { -1 } }, unsigned);
+            assert.IsTrue(unsigned[0] == null, "int[][] to uint[][] writes nothing");
             Mismatch(assert, "int[][] to long[][]", new int[][] { new int[1] }, new long[1][]);
             Mismatch(assert, "int[][] to object[][]", new int[][] { new int[1] }, new object[1][]);
             Mismatch(assert, "string[][] to Shape[][]", new string[][] { new string[1] }, new Shape[1][]);
         }
 
+        // PR #172: an element is written only when it is proven to fit; an interface is checked unless it is variant.
+        [Test]
+        public static void ChecksWhatItCannotProve(Assert assert)
+        {
+            var lists = new IList<string>[2];
+            assert.Equal(Thrown(() => Array.Copy(new object[] { new List<string>(), new object() }, lists, 2)).Substring(0, 5), "cast ", "object[] to IList<string>[]");
+            assert.IsTrue(lists[0] != null && lists[1] == null, "the list is copied, the object is not");
+            var objectLists = new IList<object>[1];
+            assert.Equal(Thrown(() => Array.Copy(new IList<string>[] { new List<string>() }, objectLists, 1)).Substring(0, 5), "cast ", "IList<string>[] to IList<object>[]");
+            assert.IsTrue(objectLists[0] == null, "IList<T> is not variant: nothing is written");
+            var sequences = new IEnumerable<object>[1];
+            Array.Copy(new IList<string>[] { new List<string>() }, sequences, 1);
+            assert.IsTrue(sequences[0] != null, "IEnumerable<out T> is variant");
+            var boxes = new IBox<object>[1];
+            Array.Copy(new IBox<string>[] { new Box<string>() }, boxes, 1);
+            assert.IsTrue(boxes[0] != null, "an interface of our own declared out T is variant too");
+            Array.Copy(new object[] { new string[] { "a" } }, objectLists, 1);
+            assert.IsTrue(objectLists[0] != null, "a string[] is an IList<object>, as in .NET");
+            var types = new Type[2][];
+            assert.Equal(Thrown(() => Array.Copy(new object[] { new Type[1], new int[1] }, types, 2)).Substring(0, 5), "cast ", "object[] to Type[][]");
+            assert.IsTrue(types[0] != null && types[1] == null, "the Type[] is copied, the int[] is not");
+        }
+
+        private interface IBox<out T>
+        {
+        }
+
+        private class Box<T> : IBox<T>
+        {
+        }
+
+        [Script("return 16777217;")]
+        private static extern float Unrounded();
+
         // PR #172: a float[] holds single precision values: 16777217 becomes 16777216, as in .NET.
         [Test]
         public static void RoundsToFloat(Assert assert)
         {
-            var floats = new float[] { 0, 0, 0.1f };
+            var floats = new float[] { Unrounded(), 0, Unrounded(), 0.1f };
             Array.Copy(new int[] { 16777217, 16777219 }, 0, floats, 1, 1);
             assert.StrictEqual<double>(floats[1], 16777216, "int to float");
-            assert.StrictEqual<double>(floats[2], 0.1f, "only the copied slice");
+            assert.StrictEqual<double>(floats[0], 16777217d, "only the copied slice, before it");
+            assert.StrictEqual<double>(floats[2], 16777217d, "only the copied slice, after it");
             Array.Copy(new long[] { 16777217 }, floats, 1);
             assert.StrictEqual<double>(floats[0], 16777216, "long to float");
             Array.Copy(new uint[] { 4294967295 }, floats, 1);
             assert.StrictEqual<double>(floats[0], 4294967296, "uint to float");
             var copy = new float[1];
-            Array.Copy(floats, 2, copy, 0, 1);
-            assert.StrictEqual<double>(copy[0], floats[2], "float to float is copied as it is");
+            Array.Copy(floats, 3, copy, 0, 1);
+            assert.StrictEqual<double>(copy[0], floats[3], "float to float is copied as it is");
         }
 
         private static void Mismatch(Assert assert, string name, Array source, Array destination)

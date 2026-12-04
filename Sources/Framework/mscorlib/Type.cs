@@ -98,6 +98,11 @@
         private readonly object genericClosure;
 
         /// <summary>
+        /// True on a closed generic interface whose definition has an in or out type parameter.
+        /// </summary>
+        private readonly bool isVariant;
+
+        /// <summary>
         /// Generic Parameters for a generic type.
         /// </summary>
         private readonly Type[] genericParameters;

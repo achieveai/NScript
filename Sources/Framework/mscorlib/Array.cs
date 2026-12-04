@@ -92,7 +92,7 @@
         private extern static Type GetElementType(object value);
 
         // T for a T?. Null for a type that cannot be checked: a type this bundle did not register (an imported type may
-        // inherit the FullName of the type its JS constructor extends), a generic interface of a reference type (variance),
+        // inherit the FullName of the type its JS constructor extends), a variant generic interface of a reference type,
         // a delegate, and the types that share a JS constructor with others (Array, Type, Delegate, Number, decimal).
         // Closed types of one generic type can share a FullName (an imported type argument has none); the name map keeps one of them.
         [Script(@"
@@ -103,7 +103,7 @@
                 return null;
             known = @{[mscorlib]System.Type::typeMapping}[type.@{[mscorlib]System.Type::FullName}];
             args = type.@{[mscorlib]System.Type::genericParameters} || [];
-            for (i = 0; type.@{[mscorlib]System.Type::IsInterface} && i < args.length; i++)
+            for (i = 0; type.@{[mscorlib]System.Type::isVariant} && i < args.length; i++)
                 if (!args[i].@{[mscorlib]System.Type::IsStruct} && !args[i].@{[mscorlib]System.Type::IsEnum})
                     return null;
             return type.@{[mscorlib]System.Type::IsInterface} || known === type
@@ -126,21 +126,25 @@
         private extern static void Reinterpret(Array destinationArray, int destinationIndex, int length, Type to);
 
         // 0: the elements are copied as they are, 1: each one is boxed, unboxed or cast, 2: each one is rewritten (Reinterpret),
-        // -1: mismatch. Element types of two array types compare as .NET casts arrays: a reference type is covariant,
-        // a value type takes another one only of its size (int[] is a uint[]).
+        // 3: a type cannot be checked, so the elements are copied as they are, -1: mismatch. Element types of two array types
+        // compare as .NET casts arrays: a reference type is covariant, a number type takes only itself and an enum (an int[]
+        // would be read as a uint[] with its signed values).
         private static int GetConversion(Type from, Type to, bool elements)
         {
             Type source = Array.GetCheckedType(from);
             Type target = Array.GetCheckedType(to);
-            if (from == to || source == null || target == null)
+            if (from == to)
             { return 0; }
+
+            if (source == null || target == null)
+            { return 3; }
 
             bool isValue = source.IsStruct || source.IsEnum;
             bool toValue = target.IsStruct || target.IsEnum;
             if (isValue && toValue)
             {
                 int conversion = source == from && target == to ? Array.GetNumberConversion(source, target) : -1;
-                return !elements ? conversion : conversion >= 0 && Array.GetNumberConversion(target, source) >= 0 ? 0 : -1;
+                return !elements ? conversion : conversion == 0 && Array.GetNumberConversion(target, source) == 0 ? 0 : -1;
             }
 
             if (elements && (isValue || toValue))
@@ -170,13 +174,25 @@
             ")]
         private extern static int GetNumberConversion(Type from, Type to);
 
-        // Object is the base of an interface too.
+        // Object is the base of an interface too. As in .NET, a T[] is also an IList<U> (ICollection<U>, ...) of each U that
+        // a T[] casts to as an array.
         [Script(@"
+            var name, interfaces;
             if (baseType === @{[mscorlib]System.Object})
                 return true;
             if (baseType.@{[mscorlib]System.Type::IsInterface}) {
                 @{[mscorlib]System.Type::InitializeBaseInterfaces([mscorlib]System.Type)}(type);
-                return !!type.@{[mscorlib]System.Type::baseInterfaces}[baseType.@{[mscorlib]System.Type::FullName}];
+                interfaces = type.@{[mscorlib]System.Type::baseInterfaces};
+                if (interfaces[baseType.@{[mscorlib]System.Type::FullName}])
+                    return true;
+                if (!(type.prototype instanceof @{[mscorlib]System.ArrayImpl}) || !baseType.@{[mscorlib]System.Type::genericClosure})
+                    return false;
+                for (name in interfaces)
+                    if (interfaces[name].@{[mscorlib]System.Type::genericClosure} === baseType.@{[mscorlib]System.Type::genericClosure}
+                        && @{[mscorlib]System.Array::GetConversion([mscorlib]System.Type, [mscorlib]System.Type, [mscorlib]System.Boolean)}(
+                            type.@{[mscorlib]System.Type::genericParameters}[0], baseType.@{[mscorlib]System.Type::genericParameters}[0], true) === 0)
+                        return true;
+                return false;
             }
             while (type && type !== baseType)
                 type = type.@{[mscorlib]System.Type::BaseType};

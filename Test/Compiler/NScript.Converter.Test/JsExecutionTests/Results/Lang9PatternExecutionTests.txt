@@ -43,6 +43,7 @@ is:y y y
 is:x n n
 reassign:one2 y1 other2
 reassign:two calls:1
+reassign:one object null
 arm:big off low off off other off
 arm:text other null
 arm:x other other other
