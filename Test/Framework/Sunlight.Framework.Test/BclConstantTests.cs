@@ -11,8 +11,8 @@ namespace Sunlight.Framework.Test
     using SunlightUnit;
 
     /// <summary>
-    /// #166: the numeric constants have .NET's values. Expected values are computed or read in
-    /// JavaScript, never taken from the constants.
+    /// #166: the numeric constants have .NET's values, but for long.MaxValue, which a JavaScript number
+    /// rounds to 2^63. Expected values are computed or read in JavaScript, never taken from the constants.
     /// </summary>
     [TestFixture]
     public class BclConstantTests

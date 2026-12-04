@@ -342,6 +342,7 @@ namespace Sunlight.Framework.Test
             CheckConstructor(assert, "select", "SelectElement", () => typeof(SelectElement));
             CheckConstructor(assert, "source", "SourceElement", () => typeof(SourceElement));
             CheckConstructor(assert, "td", "TableCellElement", () => typeof(TableCellElement));
+            CheckConstructor(assert, "th", "TableCellElement", () => typeof(TableCellElement));
             CheckConstructor(assert, "table", "TableElement", () => typeof(TableElement));
             CheckConstructor(assert, "tr", "TableRowElement", () => typeof(TableRowElement));
             CheckConstructor(assert, "tbody", "TableSectionElement", () => typeof(TableSectionElement));

@@ -65,6 +65,9 @@ namespace RealScript
 
             Console.WriteLine(
                 GetMin.Calculate(array).ToString());
+
+            Console.WriteLine(
+                GetMin.Calculate(new int[] { 12, 7, 29991 }).ToString());
         }
 
         public static int Calculate(int[] array)

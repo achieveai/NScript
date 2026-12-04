@@ -734,19 +734,37 @@ namespace NScript.Converter.ExpressionsConverter
             IMethodScopeConverter converter,
             Expression operand)
         {
-            if (operand is NullLiteral)
+            switch (operand)
             {
-                return false;
+                // A throw (text ?? throw e) has no type.
+                case NullLiteral _:
+                case ThrowExpression _:
+                    return false;
+
+                // The AST drops reference conversions, so these may report the type of one value
+                // and hold the other. The hole of a string is text ?? "", typed as object.
+                case NullConditional coalesce:
+                    return CallsToString(converter, coalesce.FirstChoice) || CallsToString(converter, coalesce.Alternate);
+                case ConditionalOperatorExpression choice:
+                    return CallsToString(converter, choice.TrueCase) || CallsToString(converter, choice.FalseCase);
+                case NullCoalsecingAssignmentExpression assignment:
+                    return CallsToString(converter, assignment.Left);
+                case BinaryExpression { Operator: BinaryOperator.Assignment } assignment:
+                    return CallsToString(converter, assignment.Right);
+
+                // The same for the element of an array and the result of a delegate chosen that way.
+                case ArrayElementExpression { Array: ConditionalOperatorExpression or NullCoalsecingAssignmentExpression or BinaryExpression }:
+                case MethodCallExpression { MethodReference: ConditionalOperatorExpression or NullCoalsecingAssignmentExpression or BinaryExpression }:
+                    return true;
+
+                // These have no type: an awaitable of one's own, and a[1..][0].
+                case AwaitExpression { Expression: { ResultType: not GenericInstanceType } }:
+                case ArrayElementExpression { Array: { ResultType: not ArrayType } }:
+                    return true;
             }
 
-            if (operand is NullConditional coalesce)
-            {
-                // The hole of a string is text ?? "", typed as object.
-                return CallsToString(converter, coalesce.FirstChoice)
-                    || CallsToString(converter, coalesce.Alternate);
-            }
-
-            return CallsToString(converter, operand.ResultType);
+            // Not every expression has a type. An unused toString costs less than a missing one.
+            return operand.ResultType is not TypeReference type || CallsToString(converter, type);
         }
 
         /// <summary>

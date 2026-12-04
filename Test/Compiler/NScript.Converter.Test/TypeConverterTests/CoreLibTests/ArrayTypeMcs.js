@@ -8,6 +8,7 @@ function Array__Copya(sourceArray, destinationArray, length) {
   Array__Copy(sourceArray, 0, destinationArray, 0, length);
 }
 function Array__Copy(sourceArray, sourceIndex, destinationArray, destinationIndex, length) {
+  var from, to, conversion;
   if (Object__IsNullOrUndefined(sourceArray))
     throw ArgumentNullException_factory("sourceArray");
   if (Object__IsNullOrUndefined(destinationArray))
@@ -22,18 +23,121 @@ function Array__Copy(sourceArray, sourceIndex, destinationArray, destinationInde
     throw ArgumentException_factory("sourceArray");
   if (destinationIndex + length > destinationArray.gl())
     throw ArgumentException_factory("destinationArray");
+  from = Array__GetElementType(sourceArray);
+  to = Array__GetElementType(destinationArray);
+  conversion = from === to ? 0 : Array__GetConversion(from, to);
+  if (conversion < 0)
+    throw ArrayTypeMismatchException_factory(from.fullName + " to " + to.fullName);
+  if (conversion == 1) {
+    if (!Array__ConvertElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length, from, to))
+      throw InvalidCastException_factory(from.fullName + " to " + to.fullName);
+    return;
+  }
   Array__CopyElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length);
+  if (conversion == 2)
+    Array__Reinterpret(destinationArray, destinationIndex, length, to);
 }
 function Array__CopyElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length) {
   var src, dst, i;
   src = sourceArray.innerArray, dst = destinationArray.innerArray;
-  if (sourceIndex < destinationIndex) {
+  if (src.buffer && dst.buffer)
+    dst.set(src.subarray(sourceIndex, sourceIndex + length), destinationIndex);
+  else if (sourceIndex < destinationIndex) {
     for (i = length - 1; i >= 0; i--)
       dst[destinationIndex + i] = src[sourceIndex + i];
   }
   else
     for (i = 0; i < length; i++)
       dst[destinationIndex + i] = src[sourceIndex + i];
+}
+function Array__GetElementType(array) {
+  return (array.constructor.genericParameters || [])[0];
+}
+function Array__GetCheckedType(type) {
+  if (type && type.isNullable)
+    type = type.genericParameters[0];
+  return type && (type.isInterface || Type__typeMapping[type.fullName] === type) && type !== Array && type !== Number && type !== Function && !(type.prototype instanceof Function) ? type : null;
+}
+function Array__Reinterpret(destinationArray, destinationIndex, length, to) {
+  var dst, view, i;
+  dst = destinationArray.innerArray, view = {
+    "SByte": Int8Array,
+    "Byte": Uint8Array,
+    "Int16": Int16Array,
+    "UInt16": Uint16Array,
+    "Int32": Int32Array,
+    "UInt32": Uint32Array
+  }[to.fullName.replace("System.", "")];
+  for (i = destinationIndex; view && i < destinationIndex + length; i++)
+    dst[i] = view.of(dst[i])[0];
+}
+function Array__GetConversion(from, to) {
+  var source, target, isValue, toValue;
+  source = Array__GetCheckedType(from);
+  target = Array__GetCheckedType(to);
+  if (source === null || target === null)
+    return 0;
+  isValue = source.isStruct || source.isEnum;
+  toValue = target.isStruct || target.isEnum;
+  if (isValue && toValue)
+    return source === from && target === to ? Array__GetNumberConversion(source, target) : -1;
+  if (Array__IsBaseOf(target, source))
+    return isValue ? 1 : 0;
+  return !isValue && (Array__IsBaseOf(source, target) || !toValue && (source.isInterface || target.isInterface)) ? 1 : -1;
+}
+function Array__GetNumberConversion(from, to) {
+  var sizes, a, b;
+  sizes = {
+    "SByte": -8,
+    "Int16": -16,
+    "Int32": -32,
+    "Int64": -64,
+    "Byte": 8,
+    "Char": 16,
+    "UInt16": 16,
+    "UInt32": 32,
+    "UInt64": 64,
+    "Single": 65,
+    "Double": 66
+  }, a = from.isEnum ? 0 : sizes[from.fullName.replace("System.", "")], b = to.isEnum ? 0 : sizes[to.fullName.replace("System.", "")];
+  if (b > 64 ? a <= b : a === 0 || b === 0 ? a <= 64 && b <= 64 : a < 0 ? b <= a : b < 0 ? -b > a : b >= a)
+    return 0;
+  return a === -b && from !== Char && to !== Char ? 2 : -1;
+}
+function Array__IsBaseOf(baseType, type) {
+  if (baseType.isInterface) {
+    Type__InitializeBaseInterfaces(type);
+    return !!type.baseInterfaces[baseType.fullName];
+  }
+  while (type && type !== baseType)
+    type = type.baseType;
+  return !!type;
+}
+function Array__ConvertElements(sourceArray, sourceIndex, destinationArray, destinationIndex, length, from, to) {
+  var src, dst, target, box, unbox, types, i, value, fits, name;
+  src = sourceArray.innerArray, dst = destinationArray.innerArray, target = Array__GetCheckedType(to), box = from.isStruct || from.isEnum, unbox = target.isStruct || target.isEnum, types = Type__typeMapping;
+  for (i = 0; i < length; i++) {
+    value = src[sourceIndex + i];
+    if (value === null || typeof value === "undefined")
+      fits = !unbox || target !== to;
+    else if (box) {
+      fits = true;
+      value = Type__BoxTypeInstance(from, value);
+    }
+    else {
+      fits = typeof value !== "function" && target.isInstanceOfType(value);
+      if (unbox && typeof value === "object")
+        value = value.boxedValue;
+      fits = fits || target.isEnum && typeof value === "number";
+      if (!fits)
+        for (name in types)
+          fits = fits || types[name].isStruct && value instanceof types[name] && Array__IsBaseOf(target, types[name]);
+    }
+    if (!fits)
+      return false;
+    dst[destinationIndex + i] = value;
+  }
+  return true;
 }
 Type__RegisterReferenceType(Array, "System.Array", Object, [IList, ICollection, IEnumerable]);
 function ArrayImpl() { }

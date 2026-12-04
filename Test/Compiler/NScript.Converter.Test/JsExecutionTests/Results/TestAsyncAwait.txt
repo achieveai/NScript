@@ -3,3 +3,6 @@
 12
 asdf
 136
+assign text
+choice text
+coalesce text

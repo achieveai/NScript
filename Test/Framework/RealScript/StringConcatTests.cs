@@ -27,6 +27,22 @@ namespace RealScript
             Generic("T class ", new Named());
             Order();
             Unchanged(StringConcatColor.Green, null);
+            Throws("kept");
+            Throws(null);
+        }
+
+        // PR #172: a throw expression has no type.
+        private static void Throws(string text)
+        {
+            try
+            {
+                Console.WriteLine("throw " + (text ?? throw new ArgumentNullException("text")));
+                Console.WriteLine($"hole {text ?? throw new ArgumentNullException("text")}");
+            }
+            catch (ArgumentNullException e)
+            {
+                Console.WriteLine("thrown " + e.Message);
+            }
         }
 
         private static void Primitives(int n, long l, double d, float f, bool b, char c)
@@ -207,6 +223,76 @@ namespace RealScript
             Console.WriteLine("x" + (none ?? named));
         }
 
+        public static void PlusConditional() { Console.WriteLine("x" + (boxed == null ? (object)"s" : named)); }
+
+        public static void PlusConditionalNull() { Console.WriteLine("x" + (boxed == null ? null : named)); }
+
+        public static void PlusConditionalNested() { Console.WriteLine("x" + (boxed == null ? "s" : named == null ? (object)"t" : named)); }
+
+        public static void PlusCoalesceAssign()
+        {
+            object some = named;
+            Console.WriteLine("x" + (some ??= "s"));
+        }
+
+        public static void PlusCoalesceAssignElement()
+        {
+            object[] some = new object[] { named };
+            Console.WriteLine("x" + (some[0] ??= "s"));
+        }
+
+        public static void PlusAssign()
+        {
+            object some = null;
+            Console.WriteLine("x" + (some = boxed == null ? (object)"s" : named));
+            Console.WriteLine(some == null ? "n" : "");
+        }
+
+        public static void PlusSwitch() { Console.WriteLine("x" + (Text() switch { "a" => (object)"s", _ => named })); }
+
+        public static void PlusAccess()
+        {
+            Holder holder = new Holder { Value = named };
+            Console.WriteLine("x" + holder?.Value);
+        }
+
+        public static void PlusArrays()
+        {
+            string[] texts = new string[] { "s" };
+            object[] objects = new object[] { named };
+            Console.WriteLine("x" + (boxed == null ? (object[])texts : objects)[0]);
+        }
+
+        public static void PlusDelegate()
+        {
+            Func<string> text = () => "s";
+            Func<object> value = () => named;
+            Console.WriteLine("x" + (boxed == null ? (Func<object>)text : value)());
+        }
+
+        public static void AssignConditional()
+        {
+            string text = "x";
+            text += boxed == null ? (object)"s" : named;
+            Console.WriteLine(text);
+        }
+
+        public static void AssignCoalesceAssign()
+        {
+            object some = named;
+            string[] texts = new string[] { "x" };
+            texts[0] += some ??= "s";
+            Console.WriteLine(texts[0]);
+        }
+
+        public static void HoleConditional() { Console.WriteLine($"x{(boxed == null ? (object)"s" : named)}"); }
+
+        public static void HoleCoalesceAssign()
+        {
+            object some = named;
+            Console.WriteLine($"x{some ??= "s"}");
+        }
+
         public static void AssignLocal()
         {
             string text = "x";
@@ -274,8 +360,15 @@ namespace RealScript
 
         private static string Generic<T>(T value) { return "x" + value; }
 
+        private static string Text() { return "b"; }
+
         [Script("return @:Promise.toString().indexOf('native code') > 0 && (function (a) { return a; }).toString().indexOf('return') > 0 ? ' native' : ' replaced';")]
         private static extern string Native();
+
+        private class Holder
+        {
+            public object Value;
+        }
 
         private class Named
         {

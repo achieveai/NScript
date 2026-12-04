@@ -64,6 +64,9 @@ namespace Sunlight.Framework.Test
             assert.Equal(OrdinalSign(null, ""), -1, "null before the empty string");
             assert.Equal(OrdinalSign("", null), 1, "the empty string after null");
             assert.Equal(OrdinalSign(null, null), 0, "null equals null");
+            assert.Equal(OrdinalSign("z", "é"), -1, "z before e acute, by code and not by language");
+            assert.Equal(OrdinalSign("é", "é"), -1, "two spellings of e acute are not equal");
+            assert.Equal(OrdinalSign("😀", "�"), -1, "UTF-16 code units, not code points");
         }
     }
 }

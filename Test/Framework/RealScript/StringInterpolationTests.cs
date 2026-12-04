@@ -7,6 +7,8 @@
 namespace RealScript
 {
     using System;
+    using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
 
     /// <summary>
     /// Interpolated strings (issue #169). As in StringConcatTests, nothing here may name ToString().
@@ -42,7 +44,23 @@ namespace RealScript
             Falsy(0, false, "", 0.0);
             Others(new RegularExpression("a+"), new int[] { 1, 2 }, () => 1);
             NoRuntimeType(StringInterpolationExtended.Two, StringInterpolationExtended.Two, null, StringInterpolationImported.Two);
+            NoOverride((1, "b"), (1, 2), null, new Size { Width = 1 }, new Size(), new KeyValuePair<int, string>(1, "a"));
+            Generic("T tuple", (1, 2));
+            Generic("T struct", new Size());
+            NotClasses(new StringInterpolationJson(), new { A = 1 }, Async("a", null), (1, 2), new Size());
             Console.WriteLine(await Async("a", null));
+        }
+
+        // PR #172: a struct that does not override ToString has none to call.
+        private static void NoOverride((int, string) tuple, (int, int)? some, (int, int)? none, Size size, Size? someSize, KeyValuePair<int, string> pair)
+        {
+            Console.WriteLine($"tuples {tuple} {(1, 2)} {(none == null ? (1, 2) : (3, 4))} {some} [{none}]");
+            Console.WriteLine($"structs {size} {new Size()} {someSize} {pair}");
+        }
+
+        private static void NotClasses(StringInterpolationJson json, object anonymous, Promise<string> promise, object tuple, object size)
+        {
+            Console.WriteLine($"not classes {json} {anonymous} {promise} {tuple} {size}");
         }
 
         private static void Values(int n, long l, double d, float f, bool b, char c)
@@ -186,6 +204,11 @@ namespace RealScript
             public override string ToString() { return "named"; }
         }
 
+        private struct Size
+        {
+            public int Width;
+        }
+
         private struct Point
         {
             public int X;
@@ -241,5 +264,11 @@ namespace RealScript
     {
         A = 1,
         B = 2
+    }
+
+    [JsonType]
+    public class StringInterpolationJson
+    {
+        public extern int A { get; set; }
     }
 }

@@ -2435,6 +2435,14 @@
                 return value;
             }
 
+            // A struct that does not override ToString (a tuple, say) has none to call: + converts its box.
+            if (type is NamedTypeSymbol
+                && type.IsNonNullableValueType()
+                && !type.GetMembers(WellKnownMemberNames.ObjectToString).Any(member => member.IsOverride))
+            {
+                return value;
+            }
+
             // Any other ToString may return null, which + would print as "null".
             return OrEmpty(CallToString(objectType, value, arg));
         }
