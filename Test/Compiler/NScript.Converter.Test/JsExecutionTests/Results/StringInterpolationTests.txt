@@ -44,4 +44,9 @@ falsy [0] [false] [] [0]
 /a+/ /a+/. [object Object] function
 imported 2 1
 extended 2 1 2 []
+tuples [object Object] [object Object] [object Object] [object Object] []
+structs [object Object] [object Object] [object Object] [object Object]
+T tuple [[object Object]]
+T struct [[object Object]]
+not classes [object Object] [object Object] [object Promise] [object Object] [object Object]
 async a wa .

@@ -21,3 +21,6 @@ T class named
 order 1-2-3|1|2|3
 enum 1
 null null
+throw kept
+hole kept
+thrown text

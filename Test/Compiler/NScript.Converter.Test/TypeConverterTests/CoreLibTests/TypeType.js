@@ -1,5 +1,7 @@
 Function.typeId = "b";
 Type__typeMapping = null;
+Type__importedKeys = null;
+Type__importedKeyCount = 0;
 function Type__GetType(typeName) {
   return Type__CastType(Function, Type__typeMapping[typeName]);
 }
@@ -11,6 +13,18 @@ function Type__op_Inequality(left, right) {
 }
 function Type__GetInterfaces(this_) {
   return this_.interfaces;
+}
+function Type__KeyOf(type) {
+  var keys, key;
+  keys = Type__importedKeys;
+  if (!keys)
+    Type__importedKeys = keys = new WeakMap();
+  key = keys.get(type);
+  if (!key) {
+    key = "@" + ++Type__importedKeyCount;
+    keys.set(type, key);
+  }
+  return key;
 }
 function Type__AsType(this_, instance) {
   return this_.isInstanceOfType(instance) ? instance : null;

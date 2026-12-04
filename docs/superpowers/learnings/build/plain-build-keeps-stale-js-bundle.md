@@ -21,8 +21,14 @@ reverse: after a deliberate break is restored, the bundle on disk is still the b
 
 - Building the project again: the bundle is not an output of the compiler project, so nothing runs.
 - Trusting a green suite or a new file time without looking for the changed code in the bundle.
+- `--no-incremental` on a project that a watch daemon has: the build asks the daemon first, and on its yes
+  it skips the referenced projects and keeps the daemon's JS (`_NScriptWatchSync` in Sdk.targets).
 
 ## Solution
+
+Check `nscript service --status` first. With a watch running, stop it (`nscript service --stop`) or add
+`-p:NScriptWatchSync=false` to every build below. Solution builds and minified, uglified or optimized
+builds never ask the daemon.
 
 Build `Sources/Compiler/NScript` and `Sources/Compiler/JsCsc` in Debug, then every bundle project with
 `--no-incremental`. Search the bundle for the changed code before running the suites. Do the same after

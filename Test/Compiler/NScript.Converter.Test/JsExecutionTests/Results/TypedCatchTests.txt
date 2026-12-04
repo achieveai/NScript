@@ -1,0 +1,32 @@
+exact: caught arg finally
+derived: caught null finally
+unrelated: outer other finally
+base: outer plain finally
+native: outer native finally
+string: outer string finally
+number: outer number finally
+null: outer null finally
+undefined: outer undefined finally
+bare object: outer object finally
+none: nothing finally
+no variable match: caught
+no variable other: outer other
+captured match: caught arg
+captured other: outer other
+empty body other: outer other
+T match: caught null
+T other: outer other
+T of class match: caught arg
+T of class other: outer other
+generic exception match: caught 6
+generic exception other: outer code
+Exception native: caught native
+Exception string: caught string
+no type string: caught
+no type null: caught
+extended: caught other
+ignored T: caught
+ignored T argument: caught
+same object true stack true
+async match caught arg
+async other outer other finally

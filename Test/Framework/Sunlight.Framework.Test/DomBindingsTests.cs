@@ -342,6 +342,7 @@ namespace Sunlight.Framework.Test
             CheckConstructor(assert, "select", "SelectElement", () => typeof(SelectElement));
             CheckConstructor(assert, "source", "SourceElement", () => typeof(SourceElement));
             CheckConstructor(assert, "td", "TableCellElement", () => typeof(TableCellElement));
+            CheckConstructor(assert, "th", "TableCellElement", () => typeof(TableCellElement));
             CheckConstructor(assert, "table", "TableElement", () => typeof(TableElement));
             CheckConstructor(assert, "tr", "TableRowElement", () => typeof(TableRowElement));
             CheckConstructor(assert, "tbody", "TableSectionElement", () => typeof(TableSectionElement));
@@ -358,6 +359,19 @@ namespace Sunlight.Framework.Test
             CheckList(assert, "input", "InputElement", () => ListHolding<InputElement>("input"));
             CheckList(assert, "textarea", "TextAreaElement", () => ListHolding<TextAreaElement>("textarea"));
             CheckList(assert, "table", "TableElement", () => ListHolding<TableElement>("table"));
+        }
+
+        // An element type has no type id of its own, and lists of two of them are two types (PR #172).
+        [Test]
+        public static void ListsOfElementTypesAreTheirOwnTypes(Assert assert)
+        {
+            object list = new List<TextAreaElement>();
+            assert.IsTrue(list is List<TextAreaElement>, "List<TextAreaElement> is itself");
+            assert.IsTrue(!(list is List<TableElement>), "List<TextAreaElement> is not List<TableElement>");
+            assert.IsTrue(!(list is List<Element>), "List<TextAreaElement> is not List<Element>");
+            assert.IsTrue(IsListOf<TextAreaElement>(list), "a generic method sees the same type");
+            assert.IsTrue(!IsListOf<TableElement>(list), "a generic method sees the other type");
+            assert.IsTrue(!IsListOf<InputElement>(new List<Element>()), "List<Element> is not List<InputElement>");
         }
 
         [Test]
@@ -534,6 +548,11 @@ namespace Sunlight.Framework.Test
             {
                 assert.IsTrue(false, message + ": " + ex.Message);
             }
+        }
+
+        private static bool IsListOf<T>(object list)
+        {
+            return list is List<T>;
         }
 
         private static Element ListHolding<T>(string tag) where T : Element

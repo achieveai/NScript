@@ -126,7 +126,8 @@
         [Script(@"return s1.@{[mscorlib]System.Object::ToString()}() + s2.@{[mscorlib]System.Object::ToString()}() + s3.@{[mscorlib]System.Object::ToString()}() + s4.@{[mscorlib]System.Object::ToString()}();")]
         public extern static string Concat(object s1, object s2, object s3, object s4);
 
-        [Script(@"return strings.@{[mscorlib]System.ArrayG`1::innerArray}.join('');")]
+        // join calls toString itself. Naming it here keeps the overrides in the bundle.
+        [Script(@"return strings.@{[mscorlib]System.Object::ToString()} && strings.@{[mscorlib]System.ArrayG`1::innerArray}.join('');")]
         public extern static string Concat(params object[] strings);
 
         [MakeStaticUsage]
@@ -161,7 +162,7 @@
                           return '';
                       }
 
-                      return value.toString();
+                      return value.@{[mscorlib]System.Object::ToString()}();
                   });
             ")]
         public extern static string Format(string format, params object[] values);

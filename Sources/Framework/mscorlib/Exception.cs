@@ -52,7 +52,7 @@
         [Script(@"
             if (message != null) this.message = message;
             if (@:Error.captureStackTrace) @:Error.captureStackTrace(this);
-            else this.stack = new @:Error(this.message).stack;
+            else @:Object.defineProperty(this, 'stack', { value: new @:Error(this.message).stack, writable: true, configurable: true });
             ")]
         internal extern void InitializeSubclass(string message);
     }
@@ -205,6 +205,19 @@
         }
 
         public InvalidCastException(string message)
+            : base(message)
+        {
+        }
+    }
+
+    public class ArrayTypeMismatchException : Exception
+    {
+        public ArrayTypeMismatchException()
+            : base(null)
+        {
+        }
+
+        public ArrayTypeMismatchException(string message)
             : base(message)
         {
         }

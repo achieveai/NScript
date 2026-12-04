@@ -75,7 +75,7 @@ function String__Concatg(s1, s2, s3, s4) {
   return s1.toString() + s2.toString() + s3.toString() + s4.toString();
 }
 function String__Concath(strings) {
-  return strings.innerArray.join("");
+  return strings.toString && strings.innerArray.join("");
 }
 function String__EndsWith(this_, ch) {
   if (!this_.length)

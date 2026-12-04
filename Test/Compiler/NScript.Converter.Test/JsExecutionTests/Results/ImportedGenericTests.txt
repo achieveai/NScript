@@ -1,0 +1,33 @@
+list same true
+list other false
+list own id false
+list class false
+list JsonType true
+nested same true
+nested other false
+first same true
+first other false
+second same true
+second other false
+both same true
+both swapped false
+method same true
+method other false
+named then method true
+method then named true
+one type object true
+nested method same true
+nested method other false
+only in methods true
+only in methods other false
+static same 3
+static other 0
+static class 5 0
+static methods 5 0
+class method same true
+class method other false
+delegate same true
+delegate other false
+foreach 2
+yield 2
+nothing written true

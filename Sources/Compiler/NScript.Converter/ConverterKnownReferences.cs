@@ -287,6 +287,11 @@ namespace NScript.Converter
         private MethodReference registerInterfaceMethod;
 
         /// <summary>
+        /// Backing field for KeyOfMethod.
+        /// </summary>
+        private MethodReference keyOfMethod;
+
+        /// <summary>
         /// Backing field for GetDefaultMethod.
         /// </summary>
         private MethodReference getDefaultValueMethod;
@@ -2357,6 +2362,16 @@ namespace NScript.Converter
                 return this.unboxMethod;
             }
         }
+
+        /// <summary>
+        /// Gets the method that gives an imported type its key as a type argument.
+        /// </summary>
+        public MethodReference KeyOfMethod
+            => this.keyOfMethod ??= this.GetMethodReference(
+                "KeyOf",
+                this.ClrReferences.String,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.TypeType);
 
         /// <summary>
         /// Gets the get default method.

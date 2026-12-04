@@ -182,6 +182,12 @@ namespace NScript.Converter.TypeSystemConverter
             this.basePrototypeExpression = this.GetBasePrototypeExpression();
             this.TouchRegisterReqs();
 
+            if (this.IsGenericLike)
+            {
+                // The type's slot, which is emitted after the dependency walk, calls it.
+                this.Resolve(this.context.KnownReferences.KeyOfMethod);
+            }
+
             foreach (var fieldDef in this.typeDefinition.Fields)
             {
                 if (fieldDef.FieldType is TypeSpecification)
@@ -1350,16 +1356,13 @@ namespace NScript.Converter.TypeSystemConverter
                     this.Scope,
                     BinaryOperator.Plus,
                     idExpression,
-                    new IndexExpression(
-                        null,
+                    this.RuntimeManager.GetTypeKey(
+                        this.typeDefinition.GenericParameters[genericParamIndex],
                         this.Scope,
                         IdentifierExpression.Create(
                             null,
                             this.Scope,
-                            this.Resolve(this.typeDefinition.GenericParameters[genericParamIndex])),
-                        new IdentifierExpression(
-                            this.RuntimeManager.JSBaseObjectScopeManager.TypeId,
-                            this.Scope)));
+                            this.Resolve(this.typeDefinition.GenericParameters[genericParamIndex]))));
             }
 
             if (this.IsGenericLike)
@@ -1924,14 +1927,11 @@ namespace NScript.Converter.TypeSystemConverter
                         this.runtimeScopeManager.ResolveType(this.typeDefinition));
                 }
 
-                JST.Expression indexPart = new IndexExpression(
-                    null,
+                JST.Expression indexPart = this.RuntimeManager.GetTypeKey(
+                    this.typeDefinition.GenericParameters[argumentIndex],
                     this.Scope,
                     new IdentifierExpression(
                         this.Scope.ParameterIdentifiers[argumentIndex],
-                        this.Scope),
-                    new IdentifierExpression(
-                        this.RuntimeManager.JSBaseObjectScopeManager.TypeId,
                         this.Scope));
 
                 if (argumentIndex== 0)
