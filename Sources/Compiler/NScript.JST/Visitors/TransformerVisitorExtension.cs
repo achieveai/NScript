@@ -408,7 +408,8 @@
                 varInitializerStatement.Initializers
                     .Select(self.DispatchExpression)
                     .Where(i => i != null)
-                    .ToList());
+                    .ToList(),
+                varInitializerStatement.IsBlockScoped);
 
         public static Statement VisitWhileLoopExt(this ITransformerVisitor self, WhileLoop whileLoop)
             => new WhileLoop(

@@ -18,10 +18,14 @@ namespace NScript.JST
         public VarInitializerStatement(
             Location location,
             IdentifierScope scope,
-            IList<Expression> initializerExpressions)
+            IList<Expression> initializerExpressions,
+            bool isBlockScoped = false)
             : base(location, scope, initializerExpressions)
         {
+            this.IsBlockScoped = isBlockScoped;
         }
+
+        public bool IsBlockScoped { get; }
 
         /// <summary>
         /// Serializes the specified serializer.
@@ -42,7 +46,7 @@ namespace NScript.JST
             writer.WriteNewLine()
                 .EnterLocation(this.Location);
 
-            writer.Write(Keyword.Var);
+            writer.Write(this.IsBlockScoped ? Keyword.Let : Keyword.Var);
             this.WriteContent(writer);
 
             writer.Write(Symbols.SemiColon)

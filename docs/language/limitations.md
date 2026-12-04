@@ -19,7 +19,7 @@ NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code
 | Interfaces with explicit metadata | ✅ Supported | Metadata maps emitted via `baseInterfaces` ([ADR 0008](../adr/0008-define-how-class-and-interface-hierarchies-map-to-javascript.md)). |
 | `[PseudoInterfaceType]` | ✅ Supported | Structural interfaces with no runtime metadata. |
 | LINQ-to-Objects | ✅ Supported | Compiled lambdas; `IEnumerable<T>` operators are framework code. |
-| Lambdas, closures | ✅ Supported | JS function expressions; closure capture matches C# semantics. |
+| Lambdas, closures | ✅ Supported | JS function expressions. A local that a lambda captures is declared with `let` at the start of its block, so each run of a loop body, and each `catch`, has a variable of its own. Not yet for a variable declared in a `while` or `for` condition (`while (Next(out var v)) list.Add(() => v);`): all its lambdas share one. |
 | `async` / `await` | ✅ Supported | State machine compilation; awaitables back onto JS Promises (`Task` ↔ `Promise`). |
 | `Task<T>`, `Promise<T>` | ✅ Supported | `Task` is `[ImportedType]` aliased to JS `Promise`. |
 | `IObservable<T>` (Rx) | ⚠️ Partial | `Sunlight.Framework.Observables` provides the reactive contract used by templates; it's *not* a port of System.Reactive. |

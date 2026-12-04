@@ -1,0 +1,41 @@
+foreach array 123
+foreach List 123
+foreach custom 123
+foreach body local 246
+for copied local 012
+for variable is shared 333
+while local 012
+do local 012
+nested foreach 111221223132
+nested for 011011
+run inside 000
+continue 13
+break 12
+return value 2
+return inside 12
+try/catch 12203
+switch section -12-3
+fresh counter 222
+local function 123
+nested lambda 111213
+sibling blocks, no loop 12
+pattern variable 123
+loop in lambda 61218
+parameter 12
+late init 512
+captured catch variable e1e2e3
+out variable in collection 8910
+out variable in for 55
+out variable in body 678
+tuple local 246
+deconstruction 369
+nested local functions 123
+recursive local function 61218
+switch expression 1046
+chain 6
+if block 4
+outer local is shared 666
+plain 2
+same name, one captured 8
+recursive lambda 210
+loop in lambda in loop 112233

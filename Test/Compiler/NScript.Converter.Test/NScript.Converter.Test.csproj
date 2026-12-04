@@ -12,6 +12,7 @@
     <None Remove="MethodConverterTests\YieldReturn\**" />
   </ItemGroup>
   <ItemGroup>
+    <None Remove="JsExecutionTests\Results\ClosureCaptureTests.txt" />
     <None Remove="JsExecutionTests\Results\ExceptionSubclassTests.txt" />
     <None Remove="JsExecutionTests\Results\ForEachLoopTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang8FeatureExecutionTests.txt" />
@@ -183,6 +184,7 @@
     </CodeAnalysisDependentAssemblyPaths>
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="JsExecutionTests\Results\ClosureCaptureTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\ExceptionSubclassTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\ForEachLoopTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang8FeatureExecutionTests.txt" />

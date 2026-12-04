@@ -62,13 +62,16 @@ namespace NScript.Converter.StatementsConverter
                             keyValuePair.block)));
             }
 
+            var result = ScopeBlockConverter.DeclareCaptured(
+                converter,
+                statement,
+                new JST.SwitchBlockStatement(
+                    statement.Location,
+                    converter.Scope,
+                    jsSwitchValue,
+                    caseBlocks));
             converter.PopScopeBlock();
-
-            return new JST.SwitchBlockStatement(
-                statement.Location,
-                converter.Scope,
-                jsSwitchValue,
-                caseBlocks);
+            return result;
         }
 
         private static JST.Expression Convert(

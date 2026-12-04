@@ -123,11 +123,13 @@ namespace NScript.Converter.StatementsConverter
                             converter.Scope);
                 }
 
+                // The catch clause declares its variable afresh each time, so the block does not.
                 JST.ScopeBlock catchBlock = TryCatchFinallyConverter.ToScopeBlock(
                     converter,
-                    StatementConverterBase.Convert(
+                    ScopeBlockConverter.Convert(
                         converter,
-                        handler.Block));
+                        handler.Block,
+                        handler.CatchVariable?.Variable as LocalVariable));
 
                 if (TryCatchFinallyConverter.HasTypeTest(converter, handler.CatchType))
                 {
