@@ -76,6 +76,23 @@ namespace NScript.Converter.ExpressionsConverter
                         JST.UnaryOperator.LogicalNot,
                         LowerToCondition(converter, negPattern.Inner, scrutinee, scrutineeStaticType, looseEquals));
 
+                case BinaryPattern { Disjunction: false, Right: DeclarationPattern guard } guarded
+                    when guard.VariableOpt == null
+                        && !guard.RejectsNull
+                        && guard.WhenExpressionOpt != null
+                        && converter.ClrKnownReferences.Object.IsSameDefinition(guard.TypeReference):
+                    // `P when g`: Stage 1 writes it as `P and var _ when g`, so only the guard is added.
+                    // A whole arm `object _ when g` is not such a right side, so it still rejects null.
+                    var guardCondition = ExpressionConverterBase.Convert(converter, guard.WhenExpressionOpt);
+                    return guarded.Left is DiscardPattern
+                        ? guardCondition
+                        : new JST.BinaryExpression(
+                            guarded.Location,
+                            converter.Scope,
+                            JST.BinaryOperator.LogicalAnd,
+                            LowerToCondition(converter, guarded.Left, scrutinee, scrutineeStaticType, looseEquals),
+                            guardCondition);
+
                 case BinaryPattern { Disjunction: false, Left: DiscardPattern } andPattern:
                     // `_ and var x` is how Stage 1 writes `var x`: bind, whatever the scrutinee type.
                     return LowerToCondition(
@@ -198,15 +215,6 @@ namespace NScript.Converter.ExpressionsConverter
                 : null;
 
             JST.Expression typeCheck;
-            if (declarationPattern.VariableOpt == null
-                && !declarationPattern.RejectsNull
-                && whenExpression != null
-                && converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference))
-            {
-                // `var _ when g`: Stage 1 writes the guard of an arm without a declaration this way.
-                return ExpressionConverterBase.Convert(converter, whenExpression);
-            }
-
             if (declarationPattern.VariableOpt == null
                 && (converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference)
                     || IsSameType(declarationPattern.TypeReference, scrutineeStaticType)))

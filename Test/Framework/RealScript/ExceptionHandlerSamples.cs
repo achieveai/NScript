@@ -232,6 +232,8 @@ namespace RealScript
             Run("null", typed, () => ThrowAny(null));
             Run("undefined", typed, () => ThrowUndefined());
             Run("bare object", typed, () => ThrowBareObject());
+            Run("constructor getter throws", typed, () => ThrowWithConstructorGetter());
+            Run("plain object naming the type", typed, () => ThrowNaming(typeof(ArgumentException)));
             Run("none", typed, () => { });
 
             Run("no variable match", NoVariable, () => throw new ArgumentException("arg"));
@@ -510,6 +512,14 @@ namespace RealScript
 
         [Script("throw @:Object.create(null);")]
         private static extern void ThrowBareObject();
+
+        // The catch test must not read constructor: its getter would replace the error.
+        [Script("var e = { message: 'original' }; @:Object.defineProperty(e, 'constructor', { get: function () { throw { message: 'getter' }; } }); throw e;")]
+        private static extern void ThrowWithConstructorGetter();
+
+        // Not an instance, though its constructor property names the catch type.
+        [Script("throw { message: 'plain', constructor: type };")]
+        private static extern void ThrowNaming(Type type);
 
         private class Catcher<T> where T : Exception
         {

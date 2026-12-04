@@ -50,7 +50,7 @@
 
             Type from = Array.GetElementType(sourceArray);
             Type to = Array.GetElementType(destinationArray);
-            int conversion = from == to ? 0 : Array.GetConversion(from, to);
+            int conversion = Array.GetConversion(from, to, false);
             if (conversion < 0)
             { throw new ArrayTypeMismatchException(from.FullName + " to " + to.FullName); }
 
@@ -84,43 +84,70 @@
             ")]
         private extern static void CopyElements(Array sourceArray, int sourceIndex, Array destinationArray, int destinationIndex, int length);
 
-        // Undefined for an array that is not an ArrayG of this bundle.
-        [Script(@"return (array.constructor.@{[mscorlib]System.Type::genericParameters} || [])[0];")]
-        private extern static Type GetElementType(Array array);
-
-        // T for a T?. Null for a type that cannot be checked: an imported type (it may inherit the FullName of the
-        // type its JS constructor extends), a delegate, and the types that share a JS constructor with others
-        // (Array, Type, Delegate, Number, decimal).
+        // The element type of an array, or of an array type; undefined for anything else, also for an array of another bundle.
         [Script(@"
+            var type = typeof value === 'function' ? value : value.constructor;
+            return type.prototype instanceof @{[mscorlib]System.ArrayImpl} ? type.@{[mscorlib]System.Type::genericParameters}[0] : undefined;
+            ")]
+        private extern static Type GetElementType(object value);
+
+        // T for a T?. Null for a type that cannot be checked: a type this bundle did not register (an imported type may
+        // inherit the FullName of the type its JS constructor extends), a generic interface of a reference type (variance),
+        // a delegate, and the types that share a JS constructor with others (Array, Type, Delegate, Number, decimal).
+        // Closed types of one generic type can share a FullName (an imported type argument has none); the name map keeps one of them.
+        [Script(@"
+            var known, args, i;
             if (type && type.@{[mscorlib]System.Type::IsNullable})
                 type = type.@{[mscorlib]System.Type::genericParameters}[0];
-            return type && (type.@{[mscorlib]System.Type::IsInterface} || @{[mscorlib]System.Type::typeMapping}[type.@{[mscorlib]System.Type::FullName}] === type)
-                && type !== @:Array && type !== @:Number && type !== @:Function && !(type.prototype instanceof @:Function) ? type : null;
+            if (!type || type === @:Array || type === @:Number || type === @:Function || type.prototype instanceof @:Function)
+                return null;
+            known = @{[mscorlib]System.Type::typeMapping}[type.@{[mscorlib]System.Type::FullName}];
+            args = type.@{[mscorlib]System.Type::genericParameters} || [];
+            for (i = 0; type.@{[mscorlib]System.Type::IsInterface} && i < args.length; i++)
+                if (!args[i].@{[mscorlib]System.Type::IsStruct} && !args[i].@{[mscorlib]System.Type::IsEnum})
+                    return null;
+            return type.@{[mscorlib]System.Type::IsInterface} || known === type
+                || known && type.@{[mscorlib]System.Type::genericClosure} && known.@{[mscorlib]System.Type::genericClosure} === type.@{[mscorlib]System.Type::genericClosure} ? type : null;
             ")]
         private extern static Type GetCheckedType(Type type);
 
-        // The bits of an integer of the same size and the other sign. Typed arrays did this while copying; 64 bits are kept as they are.
+        // Gives each copied element the value it has in the element type: the bits of an integer of the same size
+        // and the other sign, or a float. Typed arrays did this while copying; 64 bits are kept as they are.
         [Script(@"
             var dst = destinationArray.@{[mscorlib]System.ArrayG`1::innerArray},
-                view = { SByte: @:Int8Array, Byte: @:Uint8Array, Int16: @:Int16Array, UInt16: @:Uint16Array, Int32: @:Int32Array, UInt32: @:Uint32Array }[to.@{[mscorlib]System.Type::FullName}.replace('System.', '')],
+                views = [@{[mscorlib]System.SByte}, @:Int8Array, @{[mscorlib]System.Byte}, @:Uint8Array, @{[mscorlib]System.Int16}, @:Int16Array,
+                    @{[mscorlib]System.UInt16}, @:Uint16Array, @{[mscorlib]System.Int32}, @:Int32Array, @{[mscorlib]System.UInt32}, @:Uint32Array,
+                    @{[mscorlib]System.Single}, @:Float32Array],
+                view = views[views.indexOf(to) + 1],
                 i;
-            for (i = destinationIndex; view && i < destinationIndex + length; i++)
+            for (i = destinationIndex; views.indexOf(to) >= 0 && i < destinationIndex + length; i++)
                 dst[i] = view.of(dst[i])[0];
             ")]
         private extern static void Reinterpret(Array destinationArray, int destinationIndex, int length, Type to);
 
-        // 0: the elements are copied as they are, 1: each one is boxed, unboxed or cast, 2: the sign changes, -1: mismatch.
-        private static int GetConversion(Type from, Type to)
+        // 0: the elements are copied as they are, 1: each one is boxed, unboxed or cast, 2: each one is rewritten (Reinterpret),
+        // -1: mismatch. Element types of two array types compare as .NET casts arrays: a reference type is covariant,
+        // a value type takes another one only of its size (int[] is a uint[]).
+        private static int GetConversion(Type from, Type to, bool elements)
         {
             Type source = Array.GetCheckedType(from);
             Type target = Array.GetCheckedType(to);
-            if (source == null || target == null)
+            if (from == to || source == null || target == null)
             { return 0; }
 
             bool isValue = source.IsStruct || source.IsEnum;
             bool toValue = target.IsStruct || target.IsEnum;
             if (isValue && toValue)
-            { return source == from && target == to ? Array.GetNumberConversion(source, target) : -1; }
+            {
+                int conversion = source == from && target == to ? Array.GetNumberConversion(source, target) : -1;
+                return !elements ? conversion : conversion >= 0 && Array.GetNumberConversion(target, source) >= 0 ? 0 : -1;
+            }
+
+            if (elements && (isValue || toValue))
+            { return -1; }
+
+            if (!object.IsNullOrUndefined(Array.GetElementType(source)) && !object.IsNullOrUndefined(Array.GetElementType(target)))
+            { return Array.GetConversion(Array.GetElementType(source), Array.GetElementType(target), true); }
 
             if (Array.IsBaseOf(target, source))
             { return isValue ? 1 : 0; }
@@ -129,17 +156,24 @@
         }
 
         // A signed size is negative. An enum does not know its underlying type at run time: 0 goes with any integer.
+        // 2: the sign changes, or the value becomes a float.
         [Script(@"
-            var sizes = { SByte: -8, Int16: -16, Int32: -32, Int64: -64, Byte: 8, Char: 16, UInt16: 16, UInt32: 32, UInt64: 64, Single: 65, Double: 66 },
-                a = from.@{[mscorlib]System.Type::IsEnum} ? 0 : sizes[from.@{[mscorlib]System.Type::FullName}.replace('System.', '')],
-                b = to.@{[mscorlib]System.Type::IsEnum} ? 0 : sizes[to.@{[mscorlib]System.Type::FullName}.replace('System.', '')];
+            var types = [@{[mscorlib]System.SByte}, @{[mscorlib]System.Int16}, @{[mscorlib]System.Int32}, @{[mscorlib]System.Int64},
+                    @{[mscorlib]System.Byte}, @{[mscorlib]System.Char}, @{[mscorlib]System.UInt16}, @{[mscorlib]System.UInt32},
+                    @{[mscorlib]System.UInt64}, @{[mscorlib]System.Single}, @{[mscorlib]System.Double}],
+                sizes = [-8, -16, -32, -64, 8, 16, 16, 32, 64, 65, 66],
+                a = from.@{[mscorlib]System.Type::IsEnum} ? 0 : sizes[types.indexOf(from)],
+                b = to.@{[mscorlib]System.Type::IsEnum} ? 0 : sizes[types.indexOf(to)];
             if (b > 64 ? a <= b : a === 0 || b === 0 ? a <= 64 && b <= 64 : a < 0 ? b <= a : b < 0 ? -b > a : b >= a)
-                return 0;
+                return b === 65 && a !== 65 ? 2 : 0;
             return a === -b && from !== @{[mscorlib]System.Char} && to !== @{[mscorlib]System.Char} ? 2 : -1;
             ")]
         private extern static int GetNumberConversion(Type from, Type to);
 
+        // Object is the base of an interface too.
         [Script(@"
+            if (baseType === @{[mscorlib]System.Object})
+                return true;
             if (baseType.@{[mscorlib]System.Type::IsInterface}) {
                 @{[mscorlib]System.Type::InitializeBaseInterfaces([mscorlib]System.Type)}(type);
                 return !!type.@{[mscorlib]System.Type::baseInterfaces}[baseType.@{[mscorlib]System.Type::FullName}];
@@ -153,6 +187,7 @@
         // False at the first element that does not fit; as in .NET, the ones before it are copied.
         // An enum boxed in an object is a bare number, or an int box when it is a constant.
         // A box does not know its struct type, so its interfaces are found by the struct types it is an instance of.
+        // An array fits the element type of its covariant array types.
         [Script(@"
             var src = sourceArray.@{[mscorlib]System.ArrayG`1::innerArray},
                 dst = destinationArray.@{[mscorlib]System.ArrayG`1::innerArray},
@@ -169,7 +204,8 @@
                     fits = true;
                     value = @{[mscorlib]System.Type::BoxTypeInstance([mscorlib]System.Type, [mscorlib]System.Object)}(from, value);
                 } else {
-                    fits = typeof value !== 'function' && target.@{[mscorlib]System.Type::IsInstanceOfType([mscorlib]System.Object)}(value);
+                    fits = typeof value !== 'function' && (target.@{[mscorlib]System.Type::IsInstanceOfType([mscorlib]System.Object)}(value)
+                        || value instanceof @{[mscorlib]System.ArrayImpl} && @{[mscorlib]System.Array::GetConversion([mscorlib]System.Type, [mscorlib]System.Type, [mscorlib]System.Boolean)}(value.constructor, to, false) === 0);
                     if (unbox && typeof value === 'object')
                         value = value.@{[mscorlib]System.ValueType::boxedValue};
                     fits = fits || target.@{[mscorlib]System.Type::IsEnum} && typeof value === 'number';

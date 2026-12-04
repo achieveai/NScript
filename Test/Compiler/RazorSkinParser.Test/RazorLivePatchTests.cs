@@ -160,13 +160,43 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
-        public void SkinWithPlus_KeepsToString()
+        public void SkinWithPlus_OfAnObject_KeepsToString()
         {
-            // JS calls toString on the operand itself, so the binding has to ask for it.
+            // JS calls toString on an object operand itself, so the binding has to ask for it.
             var (plugin, clrContext, manager, _) = BuildSkins(liveHook: true);
-            Edit(clrContext, Simple, text => text.Replace(SimpleOld, SimpleOld + "<i>@(\"x\" + Model.PropStr1)</i>"));
+            Edit(clrContext, Simple, text => text.Replace(SimpleOld, SimpleOld + "<i>@(\"x\" + Model)</i>"));
             plugin.TryPatchResources(new List<Statement>(), new Dictionary<string, string>()).Should().BeNull();
             manager.TakeNewDemand(manager.VirtualMethodsUsedCount).Should().Contain("System.Object::ToString()");
+        }
+
+        [TestMethod]
+        public void SkinWithPlus_OfStrings_AsksForNothing()
+        {
+            // Strings and numbers become text without a toString of ours: native toString stays.
+            var (plugin, clrContext, manager, _) = BuildSkins(liveHook: true);
+            Edit(clrContext, Simple, text => text.Replace(SimpleOld, SimpleOld + "<i>@(\"x\" + Model.PropStr1 + (1 + 2))</i>"));
+            plugin.TryPatchResources(new List<Statement>(), new Dictionary<string, string>()).Should().BeNull();
+            manager.TakeNewDemand(manager.VirtualMethodsUsedCount).Should().BeNull();
+        }
+
+        [TestMethod]
+        public void ColdBundle_PlusOfStrings_AsksForNoToString()
+        {
+            // A cold build of every test skin, with this one added; only an object operand adds the demand.
+            int VirtualMethods(string added)
+            {
+                var clrContext = UiTestAssemblies.Load();
+                Edit(clrContext, Simple, text => text.Replace(SimpleOld, SimpleOld + added));
+                var manager = new RuntimeScopeManager(new ConverterContext(clrContext, null, null) { DevMode = true });
+                var plugin = new RazorTemplatingPlugin();
+                UiTestAssemblies.Build(plugin, clrContext, manager);
+                plugin.GetMethodsToEmitPassN();
+                return manager.VirtualMethodsUsedCount;
+            }
+
+            var none = VirtualMethods("<i>x</i>");
+            VirtualMethods("<i>@(\"x\" + Model.PropStr1)</i>").Should().Be(none, "a string operand");
+            VirtualMethods("<i>@(\"x\" + Model)</i>").Should().Be(none + 1, "an object operand asks for ToString");
         }
 
         [TestMethod]

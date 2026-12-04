@@ -78,12 +78,31 @@ namespace NScript.RazorSkin.CodeGen
         }
 
         /// <summary>
-        /// True when <paramref name="csharpExpression"/> has a <c>+</c>, whose operands may be objects.
+        /// True when a <c>+</c> in <paramref name="csharpExpression"/> may have an object operand, which
+        /// JS turns into text with its toString. An operand is proven primitive when it is a literal, an
+        /// interpolated string, a <c>+</c> of such operands, or a name path that
+        /// <paramref name="isPrimitivePath"/> accepts; anything else may be an object.
         /// </summary>
-        internal static bool HasPlus(string csharpExpression)
-            => csharpExpression.IndexOf('+') >= 0
+        internal static bool HasObjectPlus(string csharpExpression, Func<IReadOnlyList<string>, bool> isPrimitivePath)
+        {
+            bool IsPrimitive(ExpressionSyntax operand)
+            {
+                var segments = new List<string>();
+                return operand switch
+                {
+                    ParenthesizedExpressionSyntax parenthesized => IsPrimitive(parenthesized.Expression),
+                    LiteralExpressionSyntax or InterpolatedStringExpressionSyntax => true,
+                    BinaryExpressionSyntax add when add.Kind() == SyntaxKind.AddExpression
+                        => IsPrimitive(add.Left) && IsPrimitive(add.Right),
+                    _ => Converter.TryFlatten(operand, segments) && isPrimitivePath(segments),
+                };
+            }
+
+            return csharpExpression.IndexOf('+') >= 0
                 && SyntaxFactory.ParseExpression(csharpExpression).DescendantNodesAndSelf()
-                    .Any(node => node.Kind() == SyntaxKind.AddExpression);
+                    .OfType<BinaryExpressionSyntax>()
+                    .Any(add => add.Kind() == SyntaxKind.AddExpression && !IsPrimitive(add));
+        }
 
         /// <summary>
         /// An instance method call found in a binding expression: the receiver's dotted segments,
