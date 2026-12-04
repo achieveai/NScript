@@ -2,6 +2,7 @@ using NScript.CLR;
 using NScript.CLR.AST;
 using NScript.Converter.TypeSystemConverter;
 using System;
+using System.Linq;
 
 namespace NScript.Converter.ExpressionsConverter
 {
@@ -40,17 +41,7 @@ namespace NScript.Converter.ExpressionsConverter
             switch (pattern)
             {
                 case ConstantPattern constantPattern:
-                    // ADR 0026 Decision Driver #1: `is` and `switch` lowering must be observably identical.
-                    // Both use StrictEquals (`===`) — JS `==` would coerce types in ways C# pattern matching
-                    // does not.
-                    return new JST.BinaryExpression(
-                        scrutinee.Location,
-                        converter.Scope,
-                        looseEquals
-                            ? JST.BinaryOperator.Equals
-                            : JST.BinaryOperator.StrictEquals,
-                        scrutinee,
-                        ExpressionConverterBase.Convert(converter, constantPattern.ConstantExpression));
+                    return LowerConstant(converter, constantPattern, scrutinee, scrutineeStaticType, looseEquals);
 
                 case DiscardPattern _:
                     return new JST.BooleanLiteralExpression(converter.Scope, true);
@@ -118,6 +109,75 @@ namespace NScript.Converter.ExpressionsConverter
                         + "See docs/language/csharp9-13-status.md for the supported subset.");
             }
         }
+
+        /// <summary>
+        /// A constant pattern, for <c>is</c>, a switch arm and a <c>case</c> label alike (ADR 0026).
+        /// A boxed number, bool or char is an object, which `==` compares through its text: in a
+        /// value that can hold a box, such a constant matches a raw JS value (as JSON gives) or a
+        /// box of the constant's own type. A string matches only a string. A null keeps `==` with
+        /// <paramref name="looseEquals"/>, so it matches undefined.
+        /// </summary>
+        public static JST.Expression LowerConstant(
+            IMethodScopeConverter converter,
+            ConstantPattern constantPattern,
+            JST.Expression scrutinee,
+            Mono.Cecil.TypeReference scrutineeStaticType,
+            bool looseEquals)
+        {
+            var constantType = constantPattern.ConstantExpression.ResultType;
+            var constant = ExpressionConverterBase.Convert(converter, constantPattern.ConstantExpression);
+            var boxType = BoxTypeOf(constantType);
+            if (boxType != null && CanHoldBox(scrutineeStaticType))
+            {
+                return MethodCallExpressionConverter.CreateMethodCallExpression(
+                    new MethodCallContext(
+                        converter.KnownReferences.MatchesConstantMethod,
+                        scrutinee.Location,
+                        converter.Scope),
+                    new JST.Expression[]
+                    {
+                        JST.IdentifierExpression.Create(scrutinee.Location, converter.Scope, converter.Resolve(boxType)),
+                        scrutinee,
+                        constant,
+                    },
+                    converter,
+                    converter.RuntimeManager);
+            }
+
+            return new JST.BinaryExpression(
+                scrutinee.Location,
+                converter.Scope,
+                looseEquals && (constantType == null || !constantType.IsString())
+                    ? JST.BinaryOperator.Equals
+                    : JST.BinaryOperator.StrictEquals,
+                scrutinee,
+                constant);
+        }
+
+        /// <summary>
+        /// True when a <c>case</c> label with this constant must be tested by <see cref="LowerConstant"/>,
+        /// not by a JS switch, which compares with `===`.
+        /// </summary>
+        public static bool NeedsBoxTest(ConstantPattern constantPattern, Mono.Cecil.TypeReference switchValueType)
+            => BoxTypeOf(constantPattern.ConstantExpression.ResultType) != null && CanHoldBox(switchValueType);
+
+        // The type a constant has in a box: an enum is boxed as its number.
+        private static Mono.Cecil.TypeReference BoxTypeOf(Mono.Cecil.TypeReference constantType)
+        {
+            if (constantType == null || !constantType.IsValueType)
+            {
+                return null;
+            }
+
+            var definition = constantType.Resolve();
+            return definition != null && definition.IsEnum
+                ? definition.Fields.First(field => !field.IsStatic).FieldType
+                : constantType;
+        }
+
+        // A null type is a reference type the caller did not name.
+        private static bool CanHoldBox(Mono.Cecil.TypeReference type)
+            => type == null || !type.IsValueType || type.FullName == "System.Enum";
 
         /// <summary>
         /// Shared declaration-pattern lowering used by both <c>is</c> and <c>switch</c>.

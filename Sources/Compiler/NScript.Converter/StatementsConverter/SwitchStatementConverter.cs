@@ -80,16 +80,11 @@ namespace NScript.Converter.StatementsConverter
         {
             switch (label)
             {
+                case ConstantPattern ccl when conversionVariant == ConversionVariant.RegularSwitchValue:
+                    return ExpressionConverterBase.Convert(converter, ccl.ConstantExpression);
+
                 case ConstantPattern ccl:
-                    var constantExpression = ExpressionConverterBase.Convert(converter, ccl.ConstantExpression);
-                    return conversionVariant == ConversionVariant.RegularSwitchValue
-                        ? constantExpression
-                        : new JST.BinaryExpression(
-                            null,
-                            converter.Scope.ParentScope,
-                            JST.BinaryOperator.Equals,
-                            reusableSwitchValue,
-                            constantExpression);
+                    return PatternMatcher.LowerConstant(converter, ccl, reusableSwitchValue, switchValue.ResultType, looseEquals: true);
 
                 default:
                     // A `?:` or `??` value reports the type of one side, so a reference type is tested at run time.
@@ -190,9 +185,12 @@ namespace NScript.Converter.StatementsConverter
 
         private static ConversionVariant GetSwitchConversionVariant(SwitchStatement statement)
         {
+            // A JS switch compares with ===, which never matches a box.
             return statement.CaseBlocks
                 .SelectMany(cb => cb.cases)
-                .Any(cs => cs != null && cs is not ConstantPattern)
+                .Any(cs => cs != null
+                    && (cs is not ConstantPattern constant
+                        || PatternMatcher.NeedsBoxTest(constant, statement.SwitchValue.ResultType)))
                     ? ConversionVariant.BooleanSwitchValue
                     : ConversionVariant.RegularSwitchValue;
         }

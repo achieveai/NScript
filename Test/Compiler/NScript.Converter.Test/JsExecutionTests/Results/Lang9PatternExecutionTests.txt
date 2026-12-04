@@ -82,3 +82,18 @@ stmt:guarded true false
 stmt:both other both
 discard:y1y2
 discard:more other
+box label+pattern int5 text5
+box label only int5 other other
+box label 0 string string zero other
+box label true other string true
+box label char char other
+box arm and is int5 int5
+box all 5/5/5/5/5
+box all s5/s5/s5/s5/s5
+box all t/t/t/t/-
+box all -/-/-/L/-
+box all G/G/G/G/-
+box all a/-/-//-
+box all -/-/-//-
+box all d/-/-//-
+box generic 5s5-

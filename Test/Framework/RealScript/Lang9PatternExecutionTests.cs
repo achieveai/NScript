@@ -43,6 +43,7 @@ namespace RealScript
             TestSwitchStatementNull();
             TestSwitchStatementValueType();
             TestNestedDiscard();
+            TestConstantAgainstBox();
         }
 
         private static void TestRelationalPattern()
@@ -816,6 +817,51 @@ namespace RealScript
         }
 
         private static string DiscardArm(int x) => x switch { > 0 and _ => "more", _ => "other" };
+
+        // A boxed number, bool or char is an object: a constant matches a box of its own type only.
+        private static void TestConstantAgainstBox()
+        {
+            Console.WriteLine("box label+pattern " + BoxS(5) + " " + BoxS("5"));
+            Console.WriteLine("box label only " + BoxS5(5) + " " + BoxS5("5") + " " + BoxS2(5));
+            Console.WriteLine("box label 0 " + BoxS3("") + " " + BoxS3("0") + " " + BoxS3(0) + " " + BoxS3(false));
+            Console.WriteLine("box label true " + BoxS4(1) + " " + BoxS4("1") + " " + BoxS4(true));
+            Console.WriteLine("box label char " + BoxS6('a') + " " + BoxS6(97));
+            Console.WriteLine("box arm and is " + BoxX(5) + " " + BoxI(5));
+            // Not 1, nor `is 1`: an enum is boxed as its number, so a boxed 1 and Shade.Green match each other (limitations.md).
+            object[] values = { 5, "5", true, 5L, Shade.Green, 'a', 97, 1.5 };
+            foreach (var value in values)
+            {
+                Console.WriteLine("box all " + BoxLabel(value) + "/" + BoxMix(value) + "/" + BoxArm(value) + "/" + BoxIs(value) + "/" + BoxGeneric(value));
+            }
+
+            Console.WriteLine("box generic " + BoxGeneric(5) + BoxGeneric("5") + BoxGeneric(6));
+        }
+
+        private static string BoxS(object o) { switch (o) { case "5": return "text5"; case 5: return "int5"; case string s: return "string"; default: return "other"; } }
+
+        private static string BoxS2(object o) { switch (o) { case "5": return "text5"; default: return "other"; } }
+
+        private static string BoxS3(object o) { switch (o) { case 0: return "zero"; case string s: return "string"; default: return "other"; } }
+
+        private static string BoxS4(object o) { switch (o) { case true: return "true"; case string s: return "string"; default: return "other"; } }
+
+        private static string BoxS5(object o) { switch (o) { case 5: return "int5"; default: return "other"; } }
+
+        private static string BoxS6(object o) { switch (o) { case 'a': return "char"; case string s: return "string"; default: return "other"; } }
+
+        private static string BoxX(object o) => o switch { "5" => "text5", 5 => "int5", _ => "other" };
+
+        private static string BoxI(object o) => o is "5" ? "text5" : o is 5 ? "int5" : "no";
+
+        private static string BoxLabel(object o) { switch (o) { case 5: return "5"; case "5": return "s5"; case true: return "t"; case 'a': return "a"; case 1.5: return "d"; case Shade.Green: return "G"; default: return "-"; } }
+
+        private static string BoxMix(object o) { switch (o) { case 5: return "5"; case "5": return "s5"; case true: return "t"; case Shade.Green: return "G"; case string s: return "str"; default: return "-"; } }
+
+        private static string BoxArm(object o) => o switch { 5 => "5", "5" => "s5", true => "t", Shade.Green => "G", _ => "-" };
+
+        private static string BoxIs(object o) => (o is 5 ? "5" : "") + (o is "5" ? "s5" : "") + (o is true ? "t" : "") + (o is Shade.Green ? "G" : "") + (o is 5L ? "L" : "");
+
+        private static string BoxGeneric<T>(T value) { switch (value) { case 5: return "5"; case "5": return "s5"; default: return "-"; } }
 
         [System.Runtime.CompilerServices.Script("var u; return u;")]
         private static extern string Undefined();

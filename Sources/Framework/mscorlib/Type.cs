@@ -265,6 +265,10 @@
             }")]
         private extern static object BoxTypeInstance(Type type, object instance);
 
+        // A constant pattern on a value that may hold a box: a raw JS value (JSON) or a box of the type.
+        [Script(@"return instance === value || instance instanceof type && instance.@{[mscorlib]System.ValueType::boxedValue} === value;")]
+        private extern static bool MatchesConstant(Type type, object instance, object value);
+
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsNullable} && instance === null) {
               return null;
