@@ -1241,7 +1241,8 @@ namespace NScript.Converter
             }
 
             // Delegate is one of the few types which have extern method that is native to CLR.
-            if (typeDefinition.IsDelegate())
+            // JavaScript has no enum: one marked as imported, extended or JSON is still made here.
+            if (typeDefinition.IsDelegate() || typeDefinition.IsEnum)
             {
                 rv = TypeKind.Normal;
             }

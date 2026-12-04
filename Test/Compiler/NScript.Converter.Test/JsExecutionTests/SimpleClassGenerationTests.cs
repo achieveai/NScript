@@ -7,6 +7,9 @@
 namespace NScript.Converter.Test.JsExecutionTests
 {
     using System;
+    using System.Collections.Generic;
+    using Mono.Cecil;
+    using NScript.Converter.TypeSystemConverter;
     // using NScript.CLR.Test;
     using NScript.Csc.Lib.Test;
     using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -164,6 +167,23 @@ namespace NScript.Converter.Test.JsExecutionTests
                     true,
                     instanceAsStatic);
             }
+        }
+
+        /// <summary>A bundle with no word of a marked enum does not have it, so a patch that first names it is a full emit.</summary>
+        [TestMethod]
+        public void PatchThatFirstNamesAMarkedEnum_IsAMiss()
+        {
+            var manager = new RuntimeScopeManager(new ConverterContext(TestAssemblyLoader.Context) { DevMode = true }, false);
+            var main = TestAssemblyLoader.GetMethodDefinition("StringInterpolationPatch", "Main", true);
+            manager.Convert(new List<MethodDefinition> { main });
+            manager.AcceptDemand();
+            int virtualMethods = manager.VirtualMethodsUsedCount;
+
+            var after = TestAssemblyLoader.GetMethodDefinition(main.DeclaringType, "After");
+            var converter = manager.TypeConverters[main.DeclaringType];
+            converter.AddMethodToImplementation(after);
+            Assert.IsNotNull(converter.ImplementedMethod(after));
+            StringAssert.StartsWith(manager.TakeNewMethods(virtualMethods, new List<MethodDefinition>()), "type RealScript.StringInterpolation");
         }
     }
 }

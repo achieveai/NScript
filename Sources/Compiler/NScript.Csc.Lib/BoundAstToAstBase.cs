@@ -2479,7 +2479,7 @@
                 Arguments = new List<MethodCallArg>()
             };
 
-        // Stage 2 emits no JS object for these enums, so nothing may name the type.
+        // A hole prints the number of these enums: a PR #172 ruling, kept when they got a JS type.
         private static bool HasNoRuntimeType(TypeSymbol type)
             => type.IsEnumType()
                 && type.GetAttributes().Any(attribute => attribute.AttributeClass.ToDisplayString()

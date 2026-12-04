@@ -45,6 +45,34 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual((int)array[0], 65535, "Uint16Array");
         }
 
+        [Test]
+        public static void MarkedEnumsAreEnums(Assert assert)
+        {
+            assert.StrictEqual(Same(ExtendedOnly.B).ToString() + $"{Same(ExtendedOnly.B)}" + (object)ExtendedOnly.B, "B11", "Extended");
+            assert.StrictEqual(Same(ImportedOnly.B).ToString() + $"{Same(ImportedOnly.B)}" + (object)ImportedOnly.B, "B11", "ImportedType");
+            assert.StrictEqual(Same(JsonOnly.B).ToString() + $"{Same(JsonOnly.B)}" + (object)JsonOnly.B, "B11", "JsonType");
+            object box = Same(JsonOnly.B);
+            object text = "1";
+            assert.StrictEqual(text is JsonOnly, false, "JsonType is");
+            assert.StrictEqual(text is JsonOnly[], false, "JsonType array is");
+            assert.StrictEqual((int)(JsonOnly)box, 1, "JsonType unboxed");
+            assert.StrictEqual(Same(Named.B).ToString(), "B", "a plain enum keeps its names");
+            assert.StrictEqual(((Named)7).ToString(), "7", "a plain enum's unnamed value");
+        }
+
+        private static T Same<T>(T value) => value;
+
+        [Extended]
+        private enum ExtendedOnly { A, B }
+
+        [ImportedType]
+        private enum ImportedOnly { A, B }
+
+        [JsonType]
+        private enum JsonOnly { A, B }
+
+        private enum Named { A, B }
+
         [Script("return value.constructor;")]
         private static extern Type ConstructorOf(object value);
     }
