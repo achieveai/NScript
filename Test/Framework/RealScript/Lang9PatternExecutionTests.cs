@@ -359,4 +359,20 @@ namespace RealScript
 
         private static string ObjectDiscard(object o) => o switch { object _ when Yes() => "guard", _ => "fallback" };
     }
+
+    // Read by LegacyPatternTests with the constant casts removed, as in a library compiled before PR #172.
+    public static class LegacyConstantTests
+    {
+        private enum Level
+        {
+            Low,
+            High,
+        }
+
+        public static void Main()
+        {
+            object one = 1;
+            Console.WriteLine("legacyconst:" + (one is 1 ? "y" : "n") + (one is Level.High ? "y" : "n") + (one switch { Level.High => "y", _ => "n" }));
+        }
+    }
 }

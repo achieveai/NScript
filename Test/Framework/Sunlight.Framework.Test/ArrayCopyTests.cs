@@ -287,6 +287,7 @@ namespace Sunlight.Framework.Test
             var objectLists = new IList<object>[1];
             Mismatch(assert, "string[][] to IList<object>[]", new string[][] { new string[] { "a" } }, objectLists);
             Mismatch(assert, "IEnumerable<string>[] to IList<object>[]", new IEnumerable<string>[] { new List<string>() }, objectLists);
+            assert.Equal(Thrown(() => Array.Copy(new object[] { new string[] { "a" } }, objectLists, 1)).Substring(0, 5), "cast ", "object[] holding a string[] to IList<object>[]");
             assert.IsTrue(objectLists[0] == null, "nothing is written into IList<object>[]");
             Mismatch(assert, "List<string>[] to IEnumerable<string>[] (.NET copies it)", new List<string>[] { new List<string>() }, new IEnumerable<string>[1]);
             var sequences = new IEnumerable<string>[1];

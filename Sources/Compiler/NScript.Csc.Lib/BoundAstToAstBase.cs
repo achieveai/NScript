@@ -1096,6 +1096,7 @@
             => new ConstantPattern
             {
                 ConstantExpression = KeepEnumType(node, GetConstantValue(node.ConstantValue.Value) as ExpressionSer, arg),
+                RejectsNull = true,
                 Location = node.Syntax.GetSerLoc()
             };
 
@@ -2993,7 +2994,8 @@
                     BoundConstantPattern constPattern =>
                         new ConstantPattern
                         {
-                            ConstantExpression = KeepEnumType(constPattern, GetConstLiteral(constPattern.ConstantValue) as ExpressionSer, arg)
+                            ConstantExpression = KeepEnumType(constPattern, GetConstLiteral(constPattern.ConstantValue) as ExpressionSer, arg),
+                            RejectsNull = true
                         },
 
                     BoundDeclarationPattern declarationPattern =>

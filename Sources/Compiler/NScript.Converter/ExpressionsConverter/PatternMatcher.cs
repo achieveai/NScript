@@ -107,7 +107,7 @@ namespace NScript.Converter.ExpressionsConverter
             Mono.Cecil.TypeReference scrutineeStaticType)
         {
             var constantExpression = constantPattern.ConstantExpression;
-            var boxType = BoxTypeOf(constantExpression.ResultType);
+            var boxType = constantPattern.Typed ? BoxTypeOf(constantExpression.ResultType) : null;
 
             // Stage 1 casts an enum constant to its enum only to name its type: compare the number itself.
             if (constantExpression is TypeCheckExpression { CheckType: TypeCheckType.CastType } cast

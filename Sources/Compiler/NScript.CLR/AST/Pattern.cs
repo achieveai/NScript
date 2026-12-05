@@ -42,13 +42,19 @@ namespace NScript.CLR.AST
 
     public class ConstantPattern : Pattern
     {
-        public ConstantPattern(ClrContext ctx, Location location, Expression constantExpression)
+        public ConstantPattern(ClrContext ctx, Location location, Expression constantExpression, bool typed = false)
             : base(ctx, location)
         {
             ConstantExpression = constantExpression;
+            Typed = typed;
         }
 
         public Expression ConstantExpression { get;  }
+
+        /// <summary>
+        /// False for a library compiled before PR #172: its constants never match a box.
+        /// </summary>
+        public bool Typed { get; }
     }
 
     public class DiscardPattern : Pattern

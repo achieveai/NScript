@@ -529,7 +529,8 @@ namespace JsCsc.Lib
                     new ConstantPattern(
                         _clrContext,
                         LocFromJObject(constLabel),
-                        ParseExpression(constLabel.ConstantExpression)),
+                        ParseExpression(constLabel.ConstantExpression),
+                        constLabel.RejectsNull),
 
                 Serialization.DeclarationPattern declarationLabel =>
                     new DeclarationPattern(
