@@ -3207,8 +3207,9 @@
             => new ThrowStatement
             {
                 Location = node.Syntax.Location.GetSerLoc(),
+                // Null for `throw;`, which throws again what the catch around it caught (O3).
                 Expression = node.ExpressionOpt == null
-                    ? throw new NotImplementedException("implicit rethrow is not supported")
+                    ? null
                     : (ExpressionSer)Visit(node.ExpressionOpt, arg)
             };
 

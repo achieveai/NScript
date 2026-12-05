@@ -19,6 +19,12 @@ namespace NScript.Converter.StatementsConverter
     public static class TryCatchFinallyConverter
     {
         /// <summary>
+        /// The catch blocks being converted, innermost first: `throw;` throws what the innermost caught.
+        /// </summary>
+        [System.ThreadStatic]
+        private static Stack<CatchFrame> catchFrames;
+
+        /// <summary>
         /// Converts the specified converter.
         /// </summary>
         /// <param name="converter">The converter.</param>
@@ -123,13 +129,48 @@ namespace NScript.Converter.StatementsConverter
                             converter.Scope);
                 }
 
-                // The catch clause declares its variable afresh each time, so the block does not.
-                JST.ScopeBlock catchBlock = TryCatchFinallyConverter.ToScopeBlock(
-                    converter,
-                    ScopeBlockConverter.Convert(
+                // A catch with no variable rethrows its own parameter; one with a variable keeps a copy,
+                // as the block may assign the variable.
+                var frame = new CatchFrame
+                {
+                    Caught = handler.CatchVariable == null ? catchVariable.Identifier : null
+                };
+
+                (TryCatchFinallyConverter.catchFrames ??= new Stack<CatchFrame>()).Push(frame);
+                JST.ScopeBlock catchBlock;
+                try
+                {
+                    // The catch clause declares its variable afresh each time, so the block does not.
+                    catchBlock = TryCatchFinallyConverter.ToScopeBlock(
                         converter,
-                        handler.Block,
-                        handler.CatchVariable?.Variable as LocalVariable));
+                        ScopeBlockConverter.Convert(
+                            converter,
+                            handler.Block,
+                            handler.CatchVariable?.Variable as LocalVariable));
+                }
+                finally
+                {
+                    TryCatchFinallyConverter.catchFrames.Pop();
+                }
+
+                if (frame.Caught != null && handler.CatchVariable != null)
+                {
+                    var statements = new List<JST.Statement>
+                    {
+                        new JST.ExpressionStatement(
+                            handler.Location,
+                            converter.Scope,
+                            new JST.BinaryExpression(
+                                handler.Location,
+                                converter.Scope,
+                                JST.BinaryOperator.Assignment,
+                                new JST.IdentifierExpression(frame.Caught, converter.Scope),
+                                catchVariable))
+                    };
+
+                    statements.AddRange(catchBlock.Statements);
+                    catchBlock = new JST.ScopeBlock(catchBlock.Location, catchBlock.Scope, statements);
+                }
 
                 if (TryCatchFinallyConverter.HasTypeTest(converter, handler.CatchType))
                 {
@@ -152,6 +193,32 @@ namespace NScript.Converter.StatementsConverter
             {
                 converter.PopScopeBlock();
             }
+        }
+
+        /// <summary>
+        /// Creates `throw;`: it throws again the value the innermost catch caught, even when the block
+        /// has assigned the catch variable since.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="location">The location of the statement.</param>
+        /// <returns>The throw statement.</returns>
+        internal static JST.Statement CreateRethrow(
+            IMethodScopeConverter converter,
+            NScript.Utils.Location location)
+        {
+            if (TryCatchFinallyConverter.catchFrames == null || TryCatchFinallyConverter.catchFrames.Count == 0)
+            {
+                throw new System.InvalidOperationException("`throw;` outside a catch block");
+            }
+
+            // Never released: a catch around this one may still hold its own copy.
+            var frame = TryCatchFinallyConverter.catchFrames.Peek();
+            frame.Caught ??= converter.GetTempVariable();
+            return new JST.ThrowStatement(
+                location,
+                converter.Scope,
+                new JST.IdentifierExpression(frame.Caught, converter.Scope),
+                writeOnNewLine: true);
         }
 
         /// <summary>
@@ -249,6 +316,17 @@ namespace NScript.Converter.StatementsConverter
                         new JST.ThrowStatement(handler.Location, converter.Scope, catchVariable, true)
                     }),
                 null);
+        }
+
+        /// <summary>
+        /// A catch block being converted.
+        /// </summary>
+        private sealed class CatchFrame
+        {
+            /// <summary>
+            /// Gets or sets the variable that holds the caught value, or null until a `throw;` needs one.
+            /// </summary>
+            public JST.IIdentifier Caught { get; set; }
         }
     }
 }

@@ -1,0 +1,6 @@
+rethrow same a
+assigned same
+finally f same
+inner FE same
+after inner CE other
+captured CE same null
