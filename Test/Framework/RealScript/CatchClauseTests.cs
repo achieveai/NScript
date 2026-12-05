@@ -23,6 +23,14 @@ namespace RealScript
             Console.WriteLine(RethrowInner());
             Console.WriteLine(RethrowAfterInner());
             Console.WriteLine(RethrowCaptured());
+
+            Console.WriteLine("chain " + Chain(new FormatException("f")) + " " + Chain(new ArgumentNullException("n")) + " " + Chain(new CatchError("c")));
+            Console.WriteLine("chain miss " + ChainMiss(new FormatException("f")) + " " + ChainMiss(new CatchError("c")) + " " + ChainMiss(new ArgumentException("a")));
+            Console.WriteLine("chain finally " + ChainFinally(new FormatException("f")) + " " + ChainFinally(new CatchError("c")) + " " + ChainFinally(new ArgumentException("a")));
+            Console.WriteLine("chain any " + ChainAny(new CatchError("c")) + " " + ChainAny(new FormatException("f")));
+            Console.WriteLine("chain rethrow " + ChainRethrow(new CatchError("c")) + " " + ChainRethrow(new FormatException("f")));
+            Console.WriteLine("chain captured " + ChainCaptured(new CatchError("c")) + " " + ChainCaptured(new FormatException("f")));
+            Console.WriteLine("chain T " + ChainGeneric<ArgumentException>(new ArgumentNullException("n")) + " " + ChainGeneric<ArgumentException>(new FormatException("f")));
         }
 
         // Records what it throws, so a catch can tell the same object from another.
@@ -193,6 +201,155 @@ namespace RealScript
             }
 
             return "-";
+        }
+
+        private static string Chain(Exception x)
+        {
+            try
+            {
+                throw x;
+            }
+            catch (FormatException)
+            {
+                return "FE";
+            }
+            catch (ArgumentException a)
+            {
+                return "AE:" + Kind(a);
+            }
+            catch (Exception)
+            {
+                return "Ex";
+            }
+        }
+
+        private static string ChainMiss(Exception x)
+        {
+            try
+            {
+                try
+                {
+                    throw x;
+                }
+                catch (FormatException)
+                {
+                    return "FE";
+                }
+                catch (ArgumentException)
+                {
+                    return "AE";
+                }
+            }
+            catch (Exception e)
+            {
+                return "out:" + Kind(e);
+            }
+        }
+
+        private static string ChainFinally(Exception x)
+        {
+            var s = "";
+            try
+            {
+                try
+                {
+                    throw x;
+                }
+                catch (FormatException f)
+                {
+                    s += "FE" + f.Message;
+                }
+                catch (CatchError c)
+                {
+                    s += "CE" + c.Message;
+                }
+                finally
+                {
+                    s += "!";
+                }
+            }
+            catch (Exception)
+            {
+                s += "out";
+            }
+
+            return s;
+        }
+
+        private static string ChainAny(Exception x)
+        {
+            try
+            {
+                throw x;
+            }
+            catch (CatchError e)
+            {
+                return "CE" + e.Message;
+            }
+            catch
+            {
+                return "any";
+            }
+        }
+
+        private static string ChainRethrow(Exception x)
+        {
+            try
+            {
+                try
+                {
+                    throw x;
+                }
+                catch (CatchError e)
+                {
+                    e = null;
+                    throw;
+                }
+                catch (Exception)
+                {
+                    return "Ex";
+                }
+            }
+            catch (Exception e)
+            {
+                return "re:" + Kind(e);
+            }
+        }
+
+        private static string ChainCaptured(Exception x)
+        {
+            Func<string> read;
+            try
+            {
+                throw x;
+            }
+            catch (CatchError e)
+            {
+                read = () => "CE" + e.Message;
+            }
+            catch (Exception e)
+            {
+                read = () => "Ex" + e.Message;
+            }
+
+            return read();
+        }
+
+        private static string ChainGeneric<T>(Exception x)
+            where T : Exception
+        {
+            try
+            {
+                throw x;
+            }
+            catch (T e)
+            {
+                return "T:" + Kind(e);
+            }
+            catch (Exception e)
+            {
+                return "Ex:" + Kind(e);
+            }
         }
 
         private class CatchError : Exception

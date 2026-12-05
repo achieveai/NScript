@@ -4,3 +4,10 @@ finally f same
 inner FE same
 after inner CE other
 captured CE same null
+chain FE AE:ANE Ex
+chain miss FE out:CE AE
+chain finally FEf! CEc! !out
+chain any CEc any
+chain rethrow re:CE Ex
+chain captured CEc Exf
+chain T T:ANE Ex:FE
