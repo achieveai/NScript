@@ -18,6 +18,13 @@ namespace RealScript
         private static string B(bool b) => b ? "y" : "n";
         private static object Get(object o) => o;
 
+        private static bool Yes() => true;
+
+        // `object _ when g` matches any non-null value, a string too (N23).
+        private static string M(object o) => o switch { object _ when Yes() => "guard", _ => "fallback" };
+
+        private static string N(object o) => o switch { object x when Yes() => "guard", _ => "fallback" };
+
         public static void Main()
         {
             object n = null, s = "x", i = 5;
@@ -30,6 +37,9 @@ namespace RealScript
             W("not object " + B(n is not object) + B(s is not object));
             W("switch " + (n switch { object => "obj", _ => "null" }) + " " + (s switch { object => "obj", _ => "null" }));
             W("is object o " + (n is object o1 ? "y" : "n") + (s is object o2 ? "y" + o2 : "n"));
+            Func<int> one = () => 1;
+            W("discard guard " + M(null) + " " + M(3) + " " + M("s") + " " + M(true) + " " + M('c') + " " + M(one));
+            W("named guard " + N(null) + " " + N(3) + " " + N("s") + " " + N(true));
         }
     }
 }
