@@ -1924,7 +1924,7 @@ namespace Sunlight.Framework.Observables
             var segments = loop.CollectionExpression.Split('.');
             var rootTypeName = ResolveBindingRootTypeName(
                 segments[0], modelTypeName, controlTypeName, itemTypeName, itemVariableName);
-            var rootType = FindSubControlTypeInAssemblies(rootTypeName);
+            var rootType = _typeHelper.FindTypeDefinition(rootTypeName);
             return CecilTypeHelper.CollectionItemTypeName(
                 _typeHelper.FindPropertyPath(rootType, segments.Skip(1)));
         }

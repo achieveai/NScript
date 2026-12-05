@@ -304,6 +304,8 @@ namespace Other
     public class Real : Sunlight.Framework.Observables.ObservableObject
     {
         public string Value { get; set; }
+
+        public Sunlight.Framework.Observables.ObservableCollection<string> Items { get; set; }
     }
 }
 
@@ -311,4 +313,6 @@ namespace Other
 public class Real : Sunlight.Framework.Observables.ObservableObject
 {
     public object Value { get; set; }
+
+    public Sunlight.Framework.Observables.ObservableCollection<object> Items { get; set; }
 }

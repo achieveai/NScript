@@ -20,6 +20,10 @@ T match: caught null
 T other: outer other
 T constructor getter throws: outer original
 T plain object naming the type: outer plain
+T Exception string: caught string
+T Exception plain object: caught object
+T Exception null: caught null
+T string: outer string
 T of class match: caught arg
 T of class other: outer other
 generic exception match: caught 6

@@ -2,7 +2,6 @@ using NScript.CLR;
 using NScript.CLR.AST;
 using NScript.Converter.TypeSystemConverter;
 using System;
-using System.Linq;
 
 namespace NScript.Converter.ExpressionsConverter
 {
@@ -132,7 +131,8 @@ namespace NScript.Converter.ExpressionsConverter
         /// A boxed number, bool or char is an object, which `==` compares through its text: in a
         /// value that can hold a box, such a constant matches a raw JS value (as JSON gives) or a
         /// box of the constant's own type. A string matches only a string. A null keeps `==` with
-        /// <paramref name="looseEquals"/>, so it matches undefined.
+        /// <paramref name="looseEquals"/>, so it matches undefined. An enum constant compares its
+        /// number: a boxed enum is its bare number, never a box.
         /// </summary>
         public static JST.Expression LowerConstant(
             IMethodScopeConverter converter,
@@ -141,9 +141,18 @@ namespace NScript.Converter.ExpressionsConverter
             Mono.Cecil.TypeReference scrutineeStaticType,
             bool looseEquals)
         {
-            var constantType = constantPattern.ConstantExpression.ResultType;
-            var constant = ExpressionConverterBase.Convert(converter, constantPattern.ConstantExpression);
-            var boxType = BoxTypeOf(constantType);
+            var constantExpression = constantPattern.ConstantExpression;
+            var boxType = constantPattern.Typed ? BoxTypeOf(constantExpression.ResultType) : null;
+
+            // Stage 1 casts an enum constant to its enum only to name its type: compare the number itself.
+            if (constantExpression is TypeCheckExpression { CheckType: TypeCheckType.CastType } cast
+                && cast.Type.Resolve()?.IsEnum == true)
+            {
+                constantExpression = cast.Expression;
+            }
+
+            var constantType = constantExpression.ResultType;
+            var constant = ExpressionConverterBase.Convert(converter, constantExpression);
             if (boxType != null && CanHoldBox(scrutineeStaticType))
             {
                 return MethodCallExpressionConverter.CreateMethodCallExpression(
@@ -176,21 +185,15 @@ namespace NScript.Converter.ExpressionsConverter
         /// not by a JS switch, which compares with `===`.
         /// </summary>
         public static bool NeedsBoxTest(ConstantPattern constantPattern, Mono.Cecil.TypeReference switchValueType)
-            => BoxTypeOf(constantPattern.ConstantExpression.ResultType) != null && CanHoldBox(switchValueType);
+            => constantPattern.Typed
+                && BoxTypeOf(constantPattern.ConstantExpression.ResultType) != null
+                && CanHoldBox(switchValueType);
 
-        // The type a constant has in a box: an enum is boxed as its number.
+        // The type a constant has in a box. A boxed enum is a bare number, so an enum constant has none.
         private static Mono.Cecil.TypeReference BoxTypeOf(Mono.Cecil.TypeReference constantType)
-        {
-            if (constantType == null || !constantType.IsValueType)
-            {
-                return null;
-            }
-
-            var definition = constantType.Resolve();
-            return definition != null && definition.IsEnum
-                ? definition.Fields.First(field => !field.IsStatic).FieldType
+            => constantType == null || !constantType.IsValueType || constantType.Resolve()?.IsEnum == true
+                ? null
                 : constantType;
-        }
 
         // A null type is a reference type the caller did not name.
         private static bool CanHoldBox(Mono.Cecil.TypeReference type)

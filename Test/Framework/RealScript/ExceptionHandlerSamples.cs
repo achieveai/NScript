@@ -246,6 +246,10 @@ namespace RealScript
             Run("T other", Generic<ArgumentException>, () => throw new NotSupportedException("other"));
             Run("T constructor getter throws", Generic<ArgumentException>, () => ThrowWithConstructorGetter());
             Run("T plain object naming the type", Generic<ArgumentException>, () => ThrowNaming(typeof(ArgumentException)));
+            Run("T Exception string", GenericAny<Exception>, () => ThrowAny("text"));
+            Run("T Exception plain object", GenericAny<Exception>, () => ThrowBareObject());
+            Run("T Exception null", GenericAny<Exception>, () => ThrowAny(null));
+            Run("T string", GenericAny<ArgumentException>, () => ThrowAny("text"));
             Run("T of class match", new Catcher<ArgumentException>().Run, () => throw new ArgumentException("arg"));
             Run("T of class other", new Catcher<ArgumentException>().Run, () => throw new NotSupportedException("other"));
             Run("generic exception match", GenericException, () => throw new CodeException<int>(5));
@@ -380,6 +384,20 @@ namespace RealScript
             catch (T e)
             {
                 return "caught " + e.Message;
+            }
+
+            return "nothing";
+        }
+
+        private static string GenericAny<T>(Action body) where T : Exception
+        {
+            try
+            {
+                body();
+            }
+            catch (T e)
+            {
+                return "caught " + DescribeValue(e);
             }
 
             return "nothing";

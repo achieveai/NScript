@@ -1280,22 +1280,6 @@ namespace NScript.Converter.TypeSystemConverter
                             null,
                             this.Scope,
                             this.RuntimeManager.ResolveType(this.TypeDefinition))));
-
-                    // Array.Copy checks a generic interface by its name, which a variant one does not match.
-                    if (this.typeDefinition.IsInterface
-                        && this.typeDefinition.GenericParameters.Any(parameter => parameter.IsCovariant || parameter.IsContravariant))
-                    {
-                        statements.Add(
-                            ExpressionStatement.CreateAssignmentExpression(
-                                new IndexExpression(
-                                    null,
-                                    this.Scope,
-                                    IdentifierExpression.Create(null, this.Scope, this.Resolve(this.typeDefinition)),
-                                    new IdentifierExpression(
-                                        this.Resolve(this.Context.KnownReferences.IsVariantField),
-                                        this.Scope)),
-                                new BooleanLiteralExpression(this.Scope, true)));
-                    }
                 }
             }
 

@@ -44,6 +44,7 @@ namespace RealScript
             TestSwitchStatementValueType();
             TestNestedDiscard();
             TestConstantAgainstBox();
+            TestBoxedConstants();
         }
 
         private static void TestRelationalPattern()
@@ -266,6 +267,36 @@ namespace RealScript
             Console.WriteLine("reassign:" + GuardedCall(2) + " calls:" + calls);
             Console.WriteLine("reassign:" + ClearBoxed(1) + " " + ClearBoxed(2) + " " + ClearBoxed(null));
         }
+
+        // PR #172: a constant pattern matches a box only of the constant's own type.
+        private static void TestBoxedConstants()
+        {
+            ushort us = 7;
+            ulong ul = 7;
+            Shade shade = Shade.Green;
+            object int1 = 1, long1 = 1L, int7 = 7, long7 = 7L, usVar = us, usConst = (ushort)7, ulVar = ul, shadeVar = shade;
+            Console.WriteLine("boxed:" + IsOne(int1) + IsOne(long1)
+                + " " + IsUShort7(int7) + IsUShort7(usVar) + IsUShort7(usConst)
+                + " " + IsULong7(long7) + IsULong7(ulVar)
+                + " " + IsGreen(int1) + IsGreen(shadeVar));
+
+            // A null pattern on a type parameter has no constant type (review 5): it must not crash Stage 1.
+            Console.WriteLine("generic null:" + IsNullOf<string>(null) + IsNullOf("a") + IsNullOf(3) + IsNullOf<int?>(null));
+            // An object scrutinee: a boxed int 1 must not take an enum arm of value 1 (review 5).
+            Console.WriteLine("enum switch:" + GreenArm(int1) + GreenArm(shadeVar));
+        }
+
+        private static string IsOne(object o) => o is 1 ? "y" : "n";
+
+        private static string IsNullOf<T>(T value) => value is null ? "y" : "n";
+
+        private static string GreenArm(object o) => o switch { Shade.Green => "g", _ => "-" };
+
+        private static string IsUShort7(object o) => o is (ushort)7 ? "y" : "n";
+
+        private static string IsULong7(object o) => o is 7UL ? "y" : "n";
+
+        private static string IsGreen(object o) => o is Shade.Green ? "y" : "n";
 
         private static string ReassignLocal()
         {
@@ -837,7 +868,8 @@ namespace RealScript
             Console.WriteLine("box label true " + BoxS4(1) + " " + BoxS4("1") + " " + BoxS4(true));
             Console.WriteLine("box label char " + BoxS6('a') + " " + BoxS6(97));
             Console.WriteLine("box arm and is " + BoxX(5) + " " + BoxI(5));
-            // Not 1, nor `is 1`: an enum is boxed as its number, so a boxed 1 and Shade.Green match each other (limitations.md).
+            // Not 1, nor `is 1`. Shade.Green written as a constant is boxed as an int, so a switch arm and `is`
+            // miss it (.NET: G/G/G/G/-); case labels still match it (limitations.md).
             object[] values = { 5, "5", true, 5L, Shade.Green, 'a', 97, 1.5 };
             foreach (var value in values)
             {
@@ -907,5 +939,23 @@ namespace RealScript
         private static bool Yes() => true;
 
         private static string ObjectDiscard(object o) => o switch { object _ when Yes() => "guard", _ => "fallback" };
+    }
+
+    // Read by LegacyPatternTests with the constant casts removed, as in a library compiled before PR #172.
+    public static class LegacyConstantTests
+    {
+        private enum Level
+        {
+            Low,
+            High,
+        }
+
+        public static void Main()
+        {
+            object one = 1;
+            int raw = 1;
+            object text = "a";
+            Console.WriteLine("legacyconst:" + (one is 1 ? "y" : "n") + (one is Level.High ? "y" : "n") + (one switch { Level.High => "y", _ => "n" }) + (raw is 1 ? "y" : "n") + (text is "a" ? "y" : "n"));
+        }
     }
 }

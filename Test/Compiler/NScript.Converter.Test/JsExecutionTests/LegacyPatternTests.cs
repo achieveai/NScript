@@ -25,6 +25,27 @@
         [TestMethod]
         public void OldDll_ObjectDiscardWithGuard_LetsNullFallThrough()
         {
+            JsExecutionHelper.ExecuteScript(
+                "legacy:fallback guard",
+                ConvertLegacy("LegacyGuardTests", method => Visit(method, ClearRejectsNull)));
+        }
+
+        /// <summary>
+        /// A Stage 1 older than PR #172 left RejectsNull false on a constant pattern. Such a constant keeps
+        /// that compiler's === (a box never matches it), so a boxed int 1 matches neither 1 nor E.One; an int or a string still matches.
+        /// </summary>
+        [TestCategory("CI")]
+        [TestMethod]
+        public void OldDll_ConstantWithNoTypeMark_ComparesStrictly()
+        {
+            JsExecutionHelper.ExecuteScript(
+                "legacyconst:nnnyy",
+                ConvertLegacy("LegacyConstantTests", method => Visit(method, ClearTyped)));
+        }
+
+        // Writes realScript.debug.dll with its Lang9PatternExecutionTests.cs methods made legacy, and converts Main of the type.
+        private static string ConvertLegacy(string typeName, Func<object, int> makeLegacy)
+        {
             TestAssemblyLoader.LoadAssemblies();
             string fixtures = TestResources.FixtureDirectory;
             string folder = Path.Combine(fixtures, "legacy-" + Guid.NewGuid().ToString("N"));
@@ -42,10 +63,10 @@
                     ast = Serializer.Deserialize(stream);
                 }
 
-                int cleared = ast.Methods
+                int changed = ast.Methods
                     .Where(method => method.FileName.EndsWith("Lang9PatternExecutionTests.cs", StringComparison.OrdinalIgnoreCase))
-                    .Sum(method => ClearRejectsNull(method, new HashSet<object>(ReferenceEqualityComparer.Instance)));
-                Assert.IsTrue(cleared > 0, "no unnamed guarded declaration found to make legacy");
+                    .Sum(makeLegacy);
+                Assert.IsTrue(changed > 0, "nothing found to make legacy");
 
                 var output = new MemoryStream();
                 Serializer.Serialize(output, ast);
@@ -59,45 +80,76 @@
             context.LoadAssembly(Path.Combine(folder, "realScript.debug.dll"));
             var entry = context.Modules
                 .Single(module => module.Assembly.Name.Name == "realScript.debug")
-                .GetType("RealScript.LegacyGuardTests")
+                .GetType("RealScript." + typeName)
                 .Methods.Single(method => method.Name == "Main");
 
-            JsExecutionHelper.ExecuteScript(
-                "legacy:fallback guard",
-                JsExecutionHelper.GetScript(context, entry, true));
+            return JsExecutionHelper.GetScript(context, entry, true);
         }
 
-        // Clears RejectsNull on every unnamed declaration with a guard, as old DLLs read it.
-        private static int ClearRejectsNull(object node, HashSet<object> seen)
+        // Clears RejectsNull on an unnamed declaration with a guard, as old DLLs read it.
+        private static int ClearRejectsNull(object node)
         {
-            if (node == null || node is string || node.GetType().IsValueType || !seen.Add(node))
-            {
-                return 0;
-            }
-
-            int cleared = 0;
             if (node is DeclarationPattern { LocalVariableOpt: null, When: not null, RejectsNull: true } pattern)
             {
                 pattern.RejectsNull = false;
-                cleared++;
+                return 1;
             }
 
-            if (node is IEnumerable items)
+            return 0;
+        }
+
+        // Clears RejectsNull on a constant pattern, as a library compiled before PR #172 reads it.
+        private static int ClearTyped(object node)
+        {
+            if (node is ConstantPattern { RejectsNull: true } pattern)
             {
-                foreach (var item in items)
+                pattern.RejectsNull = false;
+
+                // Nor did it cast an enum constant to its enum.
+                if (pattern.ConstantExpression is TypeCastExpression cast)
                 {
-                    cleared += ClearRejectsNull(item, seen);
+                    pattern.ConstantExpression = cast.Expression;
                 }
 
-                return cleared;
+                return 1;
             }
 
-            foreach (var property in node.GetType().GetProperties().Where(p => p.GetIndexParameters().Length == 0))
+            return 0;
+        }
+
+        // Applies change to every node under root, once each, and counts the nodes it changed.
+        private static int Visit(object root, Func<object, int> change)
+        {
+            var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+            var pending = new Stack<object>();
+            pending.Push(root);
+            int changed = 0;
+            while (pending.Count > 0)
             {
-                cleared += ClearRejectsNull(property.GetValue(node), seen);
+                var node = pending.Pop();
+                if (node == null || node is string || node.GetType().IsValueType || !seen.Add(node))
+                {
+                    continue;
+                }
+
+                changed += change(node);
+                if (node is IEnumerable items)
+                {
+                    foreach (var item in items)
+                    {
+                        pending.Push(item);
+                    }
+
+                    continue;
+                }
+
+                foreach (var property in node.GetType().GetProperties().Where(p => p.GetIndexParameters().Length == 0))
+                {
+                    pending.Push(property.GetValue(node));
+                }
             }
 
-            return cleared;
+            return changed;
         }
     }
 }

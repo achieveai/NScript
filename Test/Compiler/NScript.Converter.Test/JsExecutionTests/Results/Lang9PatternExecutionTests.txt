@@ -93,8 +93,11 @@ box all 5/5/5/5/5
 box all s5/s5/s5/s5/s5
 box all t/t/t/t/-
 box all -/-/-/L/-
-box all G/G/G/G/-
+box all G/G/-//-
 box all a/-/-//-
 box all -/-/-//-
 box all d/-/-//-
 box generic 5s5-
+boxed:yn nyy ny ny
+generic null:ynny
+enum switch:-g
