@@ -32,14 +32,14 @@
 
         /// <summary>
         /// A Stage 1 older than PR #172 left RejectsNull false on a constant pattern. Such a constant keeps
-        /// that compiler's === (a box never matches it), so a boxed int 1 does not match an enum constant of value 1.
+        /// that compiler's === (a box never matches it), so a boxed int 1 matches neither 1 nor E.One; an int or a string still matches.
         /// </summary>
         [TestCategory("CI")]
         [TestMethod]
         public void OldDll_ConstantWithNoTypeMark_ComparesStrictly()
         {
             JsExecutionHelper.ExecuteScript(
-                "legacyconst:nnn",
+                "legacyconst:nnnyy",
                 ConvertLegacy("LegacyConstantTests", method => Visit(method, ClearTyped)));
         }
 

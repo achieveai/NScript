@@ -372,7 +372,9 @@ namespace RealScript
         public static void Main()
         {
             object one = 1;
-            Console.WriteLine("legacyconst:" + (one is 1 ? "y" : "n") + (one is Level.High ? "y" : "n") + (one switch { Level.High => "y", _ => "n" }));
+            int raw = 1;
+            object text = "a";
+            Console.WriteLine("legacyconst:" + (one is 1 ? "y" : "n") + (one is Level.High ? "y" : "n") + (one switch { Level.High => "y", _ => "n" }) + (raw is 1 ? "y" : "n") + (text is "a" ? "y" : "n"));
         }
     }
 }
