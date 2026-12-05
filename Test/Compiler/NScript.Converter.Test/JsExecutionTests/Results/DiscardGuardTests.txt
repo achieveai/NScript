@@ -1,0 +1,6 @@
+discard gotherother
+var discard gotherother
+int bigsmall
+stmt gotherother
+string nulllongshort
+calls 9
