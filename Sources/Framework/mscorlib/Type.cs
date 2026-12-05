@@ -285,8 +285,10 @@
             else return function() { return null; };")]
         private extern static object GetDefaultConstructor(Type type);
 
+        // An enum is a bare number at run time, so its default is 0 (O10).
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsStruct}) return type.@{[mscorlib]System.Type::GetDefaultValue()}();
+            if (type.@{[mscorlib]System.Type::IsEnum}) return 0;
             return null;")]
         private extern static object GetDefaultValueStatic(Type type);
 

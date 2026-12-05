@@ -36,6 +36,10 @@ namespace RealScript
             letters.SetValue(1, "x");
             Console.WriteLine("values " + numbers.GetValue(1) + " " + letters[1] + " " + words[1]);
             Console.WriteLine("untyped " + untyped.IndexOf(1) + " " + untyped.Length + " " + ((int[])untyped.Clone()).Length);
+
+            var shades = new Shade[2];
+            Console.WriteLine("enum array " + (int)shades[0] + (int)shades[1] + " " + (shades[0] == Shade.Light ? "light" : "other"));
+            Console.WriteLine("enum default " + (int)Make<Shade>(1)[0] + " " + (int)Default<Shade>());
         }
 
         private static T[] Make<T>(int length) => new T[length];

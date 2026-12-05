@@ -130,6 +130,8 @@ function Type__GetDefaultConstructor(type) {
 function Type__GetDefaultValueStatic(type) {
   if (type.isStruct)
     return type.getDefaultValue();
+  if (type.isEnum)
+    return 0;
   return null;
 }
 function Type__InitializeBaseInterfaces(type) {
