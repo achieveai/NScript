@@ -2209,8 +2209,8 @@ namespace NScript.Converter
                 {
                     this.arrayImplGetEnumeratorMethod = this.GetMethodReference(
                         "GetEnumerator",
-                        this.ClrReferences.Void,
-                        this.ClrReferences.SystemArray);
+                        this.IEnumerator,
+                        this.ArrayImplBase);
                 }
 
                 return this.arrayImplGetEnumeratorMethod;
