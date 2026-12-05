@@ -13,7 +13,7 @@ NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code
 | Feature | Status | Notes |
 |---|---|---|
 | Classes, structs (as classes), interfaces | ✅ Supported | Structs are emitted as classes; value semantics not preserved across assignment. See [ADR 0008](../adr/0008-define-how-class-and-interface-hierarchies-map-to-javascript.md). |
-| Generics (open and closed) | ✅ Supported | Type arguments are first-class at runtime via JS function type metadata ([ADR 0007](../adr/0007-define-the-javascript-runtime-type-model.md)). |
+| Generics (open and closed) | ✅ Supported | Type arguments are first-class at runtime via JS function type metadata ([ADR 0007](../adr/0007-define-the-javascript-runtime-type-model.md)). Each `[ImportedType]` is a type argument of its own, except one whose JS class extends a class with a type id (`Error`, `Date`, `RegExp`, `Array`): it counts as that class. |
 | `IgnoreGenericArguments` opt-out | ✅ Supported | Skips type-argument emission at instantiation sites; used for type-erased natives. |
 | Inheritance, virtual dispatch, abstract members | ✅ Supported | Prototype-chain wiring; non-virtual methods are devirtualised ([ADR 0023](../adr/0023-devirtualize-non-virtual-methods-and-inline-trivial-accessors.md)). |
 | Interfaces with explicit metadata | ✅ Supported | Metadata maps emitted via `baseInterfaces` ([ADR 0008](../adr/0008-define-how-class-and-interface-hierarchies-map-to-javascript.md)). |
@@ -24,7 +24,7 @@ NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code
 | `Task<T>`, `Promise<T>` | ✅ Supported | `Task` is `[ImportedType]` aliased to JS `Promise`. |
 | `IObservable<T>` (Rx) | ⚠️ Partial | `Sunlight.Framework.Observables` provides the reactive contract used by templates; it's *not* a port of System.Reactive. |
 | Pattern matching (basic — `is Type`, `case`) | ✅ Supported | Type tests compile to `instanceof` plus metadata checks. |
-| Switch expressions | ✅ Supported | Constant / declaration / discard / relational / logical / negated arms all lower through the shared `PatternMatcher`. Property, positional, list, and extended-property patterns are still open — see [`csharp9-13-status.md`](./csharp9-13-status.md). |
+| Switch expressions | ✅ Supported | Constant / declaration / discard / relational / logical / negated arms all lower through the shared `PatternMatcher`. Property, positional, list, and extended-property patterns are still open — see [`csharp9-13-status.md`](./csharp9-13-status.md). When no arm matches, it throws `InvalidOperationException`, as on .NET (there the type is `SwitchExpressionException`, a subclass). A `when` clause works on constant and declaration arms; on any other arm the build fails. |
 | Property / positional / list patterns | ❌ Open work | Property and positional patterns are tracked under Phase C in [`csharp9-13-status.md`](./csharp9-13-status.md); the C# 11 list pattern (`[1, 2, ..]`) shares that work item. Extended property patterns (`{ A.B: ... }`) ride the same path. |
 | Indices and ranges (`x[^1]`, `x[1..3]`) | ✅ Supported (Phase F6) | `^x` and `x..y` lower to `new System.Index(...)` / `new System.Range(...)`. `arr[^1]` / `list[^1]` / `string[^1]` lower to `instance[idx.GetOffset(instance.Length-or-Count)]`; `arr[range]` lowers to `RuntimeHelpers.GetSubArray<T>(arr, range)`. Range slicing on `List<T>` and `string` is deferred to a follow-up (no `List<T>.Slice` facade member; `string.Substring`-by-Range needs more wiring). Validated in `Lang8IndexRangeTests.cs`. |
 | Null-coalescing `??`, `??=` | ✅ Supported | `??=` is supported. |
@@ -41,13 +41,18 @@ NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code
 | `unsafe`, pointers, `stackalloc` | ❌ Not supported | No native memory model on the JS target. |
 | P/Invoke, `[DllImport]` | ❌ Not supported | No interop boundary — use `[Script]` for native JS instead. |
 | `lock` / monitors | ⚠️ No-op | JS is single-threaded; `lock` compiles but provides no synchronisation. |
-| `try` / `catch` / `finally` | ✅ Supported | Compiled to JS `try`/`catch`/`finally`. |
-| `throw` expressions | ⚠️ Bug | Pre-existing C# 8 codegen bug; tracked under "Fix throw expressions code generation" in [csharp8-todos.md](../../csharp8-todos.md). Use `throw` *statements* until fixed. |
+| `try` / `catch` / `finally` | ⚠️ One `catch` | Compiled to JS `try`/`catch`/`finally`. `catch (FormatException e)` takes that type and the types derived from it; any other value is thrown again. `catch (Exception e)` and `catch { }` take everything, even a thrown string. An error that JavaScript throws itself, such as the `TypeError` of a null dereference, is only an `Exception`. A type with no run-time type (`[Extended]`, `[ImportedType]`, `[JsonType]`, the `T` of an `[IgnoreGenericArguments]` method) cannot be tested, so its `catch` takes everything. A second `catch` block fails the build. A `when` filter is ignored, and a bare `throw;` fails the build: use `throw e;`. |
+| `throw` expressions (`x ?? throw e`, `b ? x : throw e`, a switch arm, an expression body) | ⚠️ Two bugs | Work, but for two things in the thrown value. `this` (so any instance member) can be the wrong object, unless the throw is in a lambda. `await` gives JS that does not load. Use a `throw` *statement* for those. Tracked in [csharp8-todos.md](../../csharp8-todos.md). |
 | `params T[]` | ✅ Supported | Variadic JS calls. |
 | Operator overloading | ✅ Supported | Operators emit as static methods. |
 | Extension methods | ✅ Supported | Static methods invoked with instance syntax. |
-| `string` interpolation `$"…"` (non-constant context) | ✅ Supported | Including verbatim `@$"…"`. Roslyn lowers each interpolation hole to `string.Concat` / `string.Format` calls before the bound tree reaches Stage 1. |
-| `string` interpolation in a `const` context | ⚠️ Bug | `const string s = $"hello {Name}";` reaches Stage 1 as an unlowered `BoundInterpolatedString` and `VisitInterpolatedString` throws. Pre-existing C# 6 gap; expand to ordinary `string` constant concatenation until fixed. |
+| `string` interpolation `$"…"` in C# files | ✅ Supported | Verbatim and raw forms included. Emitted as a JS `+` chain that runs when the string is made. A null hole, or one whose `ToString` returns null, prints nothing, as on .NET. Not .NET: `bool` prints `true` / `false`; a class or struct with no `ToString` override prints `[object Object]`, and so does a tuple. |
+| A `const` interpolated string | ✅ Supported | The C# compiler makes it one string: the JS has one literal. |
+| An enum in a hole | ⚠️ Partial | Its name is looked up when the string is made; a value with no name prints its number, as on .NET. Not .NET: a `[Flags]` combination, a nullable enum and an enum passed as a generic `T` print the number. |
+| An enum declared `[Extended]` (such as `XmlNodeType`), as text | ⚠️ The number | A `$"…"` hole prints the number. `ToString()`, `string +` and a cast to it from a number all name its type, which JavaScript does not have, so the bundle stops at load with a `ReferenceError`. An array of it does too. For text, use a hole or cast it first: `(int)value`. |
+| Alignment and format in a hole (`{n,5}`, `{n:X2}`) | ❌ Not supported | Build error `NSC0169` with file and line. A call that the build omits, such as `Debug.Assert(ok, $"{x:0.0}")` in Release, is not checked. |
+| `string` + non-string | ✅ Supported | JS calls `toString` on the operand. Not .NET: an enum prints its number; null prints `null`, including a null `int?`; two null strings added together are not a string. A bundle with such a conversion replaces `Function.prototype.toString`: a type prints its name. |
+| An object turned into text by JavaScript itself | ⚠️ Not seen | The compiler keeps the `ToString` overrides where it sees a conversion ([ADR 0022](../adr/0022-demand-driven-conversion-and-dead-code-elimination.md)): a string `+`, `string.Format`, `string.Concat`, `NativeArray.Join`, a `+` in a skin with an operand that may be an object (not a literal, nor a string, number, `bool`, `char` or enum property), and a call of `ToString` in C#. It does not see a conversion inside your own `[Script]` body, `ToLocaleString()`, or an object given to a DOM property. If the bundle has no other conversion, that prints `[object Object]`. Name the method in the script: `value.@{[mscorlib]System.Object::ToString()}()`. |
 | Numeric `decimal` | ⚠️ Maps to `number` | No 128-bit decimal in JS; loss of precision past 2^53. |
 | Numeric `long` / `ulong` | ⚠️ Maps to `number` | Loss of precision past 2^53. Use `BigInt` via `[Script]` for large integers. |
 | `DateTime`, `TimeSpan` | ⚠️ Limited | Maps to JS `Date`; only the subset shipped in `mscorlib` is available. See [framework/core.md](../framework/core.md). |
@@ -107,11 +112,14 @@ public IEnumerable<int> Counter()
 // ❌ dynamic
 public void Print(dynamic x) => Console.WriteLine(x.Value);
 
-// ❌ throw expression (open bug)
+// ✅ throw expression
 var name = input ?? throw new ArgumentNullException(nameof(input));
+
+// ❌ throw expression whose thrown value uses `this` or `await` (open bug)
+var label = input ?? throw new ArgumentException(this.Name);
 ```
 
-For iterators, return a materialised `List<T>` or expose an `ObservableCollection<T>`. For `dynamic`, cast to `object` and route through `[Script]` if you genuinely need member access on an untyped JS value. For `throw` expressions, expand to a statement form until [csharp8-todos.md](../../csharp8-todos.md) closes the bug.
+For iterators, return a materialised `List<T>` or expose an `ObservableCollection<T>`. For `dynamic`, cast to `object` and route through `[Script]` if you genuinely need member access on an untyped JS value. For a `throw` expression whose thrown value uses `this` or `await`, use a `throw` statement until [csharp8-todos.md](../../csharp8-todos.md) closes the bug.
 
 ## Known gotchas
 
@@ -157,7 +165,7 @@ NScript's `Task` is an `[ImportedType]` over JS `Promise`. `await task` and `awa
 | `Activator.CreateInstance with parameters not supported` | Only parameterless `Activator.CreateInstance<T>()` is supported |
 | Wrong arithmetic on large integers | `long` precision loss past 2^53 |
 | `Cannot find type 'IAsyncEnumerable'` | Async streams not yet supported |
-| `NotImplementedException` from `VisitInterpolatedString` | Interpolated string in a `const` context — rewrite as ordinary `string` concatenation |
+| `NSC0169` | Alignment or format in an interpolated string hole — call `ToString` / pad yourself, then interpolate the result |
 
 ## Cross-links
 

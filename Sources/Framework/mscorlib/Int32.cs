@@ -4,6 +4,9 @@
 
     public struct Int32
     {
+        public const int MaxValue = 2147483647;
+        public const int MinValue = -2147483648;
+
         [Script("return parseInt(s);")]
         public extern static int Parse(string s);
 

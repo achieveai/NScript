@@ -257,6 +257,11 @@ namespace NScript.Converter
         private MethodReference boxMethod;
 
         /// <summary>
+        /// Backing field for MatchesConstantMethod.
+        /// </summary>
+        private MethodReference matchesConstantMethod;
+
+        /// <summary>
         /// The nullable box method.
         /// </summary>
         private MethodReference typeNullableBoxMethod;
@@ -287,6 +292,11 @@ namespace NScript.Converter
         private MethodReference registerInterfaceMethod;
 
         /// <summary>
+        /// Backing field for KeyOfMethod.
+        /// </summary>
+        private MethodReference keyOfMethod;
+
+        /// <summary>
         /// Backing field for GetDefaultMethod.
         /// </summary>
         private MethodReference getDefaultValueMethod;
@@ -305,6 +315,11 @@ namespace NScript.Converter
         /// Backing field for EnumToStringMethod.
         /// </summary>
         private MethodReference enumToStringMethod;
+
+        /// <summary>
+        /// Backing field for ExceptionInitializeSubclassMethod.
+        /// </summary>
+        private MethodReference exceptionInitializeSubclassMethod;
 
         /// <summary>
         /// Backing field for GetEnumeratorIEnumerbleMethod.
@@ -2307,6 +2322,18 @@ namespace NScript.Converter
         }
 
         /// <summary>
+        /// Gets the method that matches a constant against a raw JS value or a box of the constant's type.
+        /// </summary>
+        public MethodReference MatchesConstantMethod
+            => this.matchesConstantMethod ??= this.GetMethodReference(
+                "MatchesConstant",
+                this.ClrReferences.Boolean,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.Object,
+                this.ClrReferences.Object);
+
+        /// <summary>
         /// Gets the type nullable box method.
         /// </summary>
         /// <value>
@@ -2352,6 +2379,16 @@ namespace NScript.Converter
                 return this.unboxMethod;
             }
         }
+
+        /// <summary>
+        /// Gets the method that gives an imported type its key as a type argument.
+        /// </summary>
+        public MethodReference KeyOfMethod
+            => this.keyOfMethod ??= this.GetMethodReference(
+                "KeyOf",
+                this.ClrReferences.String,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.TypeType);
 
         /// <summary>
         /// Gets the get default method.
@@ -2702,6 +2739,26 @@ namespace NScript.Converter
                 }
 
                 return this.enumToStringMethod;
+            }
+        }
+
+        /// <summary>
+        /// Gets the method called for base(message) of an Exception subclass.
+        /// </summary>
+        public MethodReference ExceptionInitializeSubclassMethod
+        {
+            get
+            {
+                if (this.exceptionInitializeSubclassMethod == null)
+                {
+                    this.exceptionInitializeSubclassMethod = this.GetMethodReference(
+                        "InitializeSubclass",
+                        this.ClrReferences.Void,
+                        this.ClrReferences.Exception,
+                        this.ClrReferences.String);
+                }
+
+                return this.exceptionInitializeSubclassMethod;
             }
         }
 
@@ -3401,8 +3458,20 @@ namespace NScript.Converter
                 typeNamespace,
                 typeName,
                 this.MSCorlibModule,
-                this.MSCorlibModule.TypeSystem.CoreLibrary).Resolve();
+                this.MSCorlibModule.TypeSystem.CoreLibrary).Resolve()
+                ?? throw this.MissingMember(typeNamespace + "." + typeName);
         }
+
+        /// <summary>
+        /// Gets the error for a type or member that the compiler needs and mscorlib does not have:
+        /// a framework package of another version than this compiler.
+        /// </summary>
+        /// <param name="name">The full name of the type or member.</param>
+        /// <returns>The exception to throw.</returns>
+        private InvalidOperationException MissingMember(string name)
+            => new InvalidOperationException(
+                $"{this.MSCorlibModule.FileName} has no {name}, which this compiler needs."
+                + " Install matching Cs2Jsc and framework packages (the same version).");
 
         /// <summary>
         /// Gets the method reference.
@@ -3431,7 +3500,8 @@ namespace NScript.Converter
                     new ParameterDefinition(argument));
             }
 
-            methodReference.HasThis = methodReference.Resolve().HasThis;
+            methodReference.HasThis = (methodReference.Resolve()
+                ?? throw this.MissingMember(declaringType.FullName + "::" + methodName)).HasThis;
 
             return methodReference;
         }

@@ -12,13 +12,19 @@
     <None Remove="MethodConverterTests\YieldReturn\**" />
   </ItemGroup>
   <ItemGroup>
+    <None Remove="JsExecutionTests\Results\ExceptionSubclassTests.txt" />
     <None Remove="JsExecutionTests\Results\ForEachLoopTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang8FeatureExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang9FeatureExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang9PatternExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang13ExecutionTests.txt" />
+    <None Remove="JsExecutionTests\Results\StringConcatTests.txt" />
+    <None Remove="JsExecutionTests\Results\StringFormatTests.txt" />
+    <None Remove="JsExecutionTests\Results\StringInterpolationTests.txt" />
     <None Remove="JsExecutionTests\Results\TestAsyncAwait.txt" />
     <None Remove="JsExecutionTests\Results\TestStdlib.txt" />
+    <None Remove="JsExecutionTests\Results\TypedCatchTests.txt" />
+    <None Remove="JsExecutionTests\Results\ImportedGenericTests.txt" />
     <None Remove="JsExecutionTests\Results\YieldReturnTests.txt" />
     <None Remove="JsExecutionTests\Results\TupleTests.txt" />
     <None Remove="MethodConverterTests\AsyncAwait\Test1.js" />
@@ -85,6 +91,7 @@
     <None Remove="MethodConverterTests\Lang8Features\IsVarPattern.js" />
     <None Remove="MethodConverterTests\Lang8Features\SwitchConstantExpression.js" />
     <None Remove="MethodConverterTests\Lang8Features\SwitchEnumExpression.js" />
+    <None Remove="MethodConverterTests\Lang8Features\SwitchBoolExpression.js" />
     <None Remove="MethodConverterTests\Lang8Features\TestAsyncForEach.js" />
     <None Remove="MethodConverterTests\Lang8Features\TestIsPattern.js" />
     <None Remove="MethodConverterTests\Lang8Features\TestNullCoalescing.js" />
@@ -176,11 +183,17 @@
     </CodeAnalysisDependentAssemblyPaths>
   </ItemGroup>
   <ItemGroup>
+    <EmbeddedResource Include="JsExecutionTests\Results\ExceptionSubclassTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\ForEachLoopTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang8FeatureExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang9FeatureExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang9PatternExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang13ExecutionTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\StringConcatTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\StringFormatTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\TypedCatchTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\ImportedGenericTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\StringInterpolationTests.txt" />
     <EmbeddedResource Include="MethodConverterTests\AsyncAwait\Test10.js" />
     <EmbeddedResource Include="MethodConverterTests\AsyncAwait\Test3.static.js" />
     <EmbeddedResource Include="MethodConverterTests\CompilerGeneratedStuff\AddTestEvent.static.js" />
@@ -226,6 +239,7 @@
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\IsVarPattern.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\SwitchConstantExpression.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\SwitchEnumExpression.js" />
+    <EmbeddedResource Include="MethodConverterTests\Lang8Features\SwitchBoolExpression.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\TestAsyncForEach.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\TestIsPattern.js" />
     <EmbeddedResource Include="MethodConverterTests\Lang8Features\TestNullCoalescing.js" />

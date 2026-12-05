@@ -1,11 +1,11 @@
 function List(T, _callStatiConstructor) {
   var List$1_$T$_, IList$1_$T$_;
-  if (List["9" + T.typeId])
-    return List["9" + T.typeId];
-  List["9" + T.typeId] = List$1_$T$_ = function RealScript__List$1() { };
+  if (List["9" + (T.typeId || Type__KeyOf(T))])
+    return List["9" + (T.typeId || Type__KeyOf(T))];
+  List["9" + (T.typeId || Type__KeyOf(T))] = List$1_$T$_ = function RealScript__List$1() { };
   List$1_$T$_.genericParameters = [T];
   List$1_$T$_.genericClosure = List;
-  List$1_$T$_.typeId = "b$" + T.typeId + "$";
+  List$1_$T$_.typeId = "b$" + (T.typeId || Type__KeyOf(T)) + "$";
   IList$1_$T$_ = IList(T, _callStatiConstructor);
   List$1_$T$_.defaultConstructor = function RealScript_List$1_factory() {
     var this_;

@@ -14,12 +14,7 @@ using System;
 /// <summary>
 /// Compile-only fixtures for transparent C# 10 syntactic features.
 /// See <c>Lang9Features.cs</c> for the contract describing "transparent".
-///
-/// NOTE: Constant interpolated strings (<c>const string s = $"a{X}b";</c>)
-/// look like a transparent fold but they currently surface a
-/// <c>BoundInterpolatedString</c> to the Stage-1 visitor, where
-/// <c>VisitInterpolatedString</c> throws <c>NotImplementedException</c>.
-/// That is a pre-existing C# 6 gap, not a C# 10 gap. Tracked separately.
+/// Constant interpolated strings are covered by <c>StringInterpolationTests.cs</c>.
 /// </summary>
 public class Lang10Features
 {

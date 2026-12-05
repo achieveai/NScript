@@ -84,7 +84,16 @@ namespace NScript.Converter.ExpressionsConverter
                 {
                     // There is no point of generating call to constructor for Object
                     // and also that constructor is not really implemented.
-                    return null;
+                    if (!methodConverter.ClrKnownReferences.Exception.IsSame(
+                            methodReferenceExpression.MethodReference.DeclaringType))
+                    { return null; }
+
+                    // Error never runs for a subclass: set its message and stack instead.
+                    methodReferenceExpression = new MethodReferenceExpression(
+                        methodReferenceExpression.Context,
+                        methodReferenceExpression.Location,
+                        methodConverter.KnownReferences.ExceptionInitializeSubclassMethod,
+                        methodReferenceExpression.LeftExpression);
                 }
             }
 
@@ -98,6 +107,12 @@ namespace NScript.Converter.ExpressionsConverter
                     : null;
 
             var methodDefinition = methodReferenceExpression?.MethodReference.Resolve();
+            if (methodDefinition != null
+                && MethodCallExpressionConverter.CallsToString(methodConverter, methodReferenceExpression.MethodReference, methodDefinition))
+            {
+                BinaryExpressionConverter.RecordToString(methodConverter);
+            }
+
             // Risky Move. TODO$: Validate this is working fine.
             bool isVirtualCall = methodReferenceExpression is VirtualMethodReferenceExpression
                 && !methodDefinition.IsFinal;
@@ -590,6 +605,27 @@ namespace NScript.Converter.ExpressionsConverter
             }
 
             return null;
+        }
+
+        /// <summary>
+        /// Determines whether the method is the native join, which calls toString on the elements.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="methodReference">The method reference.</param>
+        /// <param name="methodDefinition">The method definition.</param>
+        /// <returns>true if the method may call a toString that C# code overrides.</returns>
+        private static bool CallsToString(
+            IMethodScopeConverter converter,
+            MethodReference methodReference,
+            MethodDefinition methodDefinition)
+        {
+            return methodDefinition.Name == "Join"
+                && methodDefinition.Module == converter.ClrKnownReferences.Object.Module
+                && BinaryExpressionConverter.CallsToString(
+                    converter,
+                    methodReference.DeclaringType is GenericInstanceType arrayType
+                        ? arrayType.GenericArguments[0]
+                        : methodReference.DeclaringType);
         }
 
         /// <summary>

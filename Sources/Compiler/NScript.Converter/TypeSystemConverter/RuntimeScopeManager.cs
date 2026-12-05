@@ -829,12 +829,10 @@ namespace NScript.Converter.TypeSystemConverter
                         for (int iGeneric = 0; iGeneric < genericArguments.Count; iGeneric++)
                         {
                             var genericParam = genericArguments[iGeneric];
-                            JST.Expression innerIndex = new IndexExpression(
-                                null,
+                            JST.Expression innerIndex = GetTypeKey(
+                                genericParam,
                                 scope,
-                                resolveTypeToExpressionHelper(genericParam, scope, initializeRefsAndStaticCtor),
-                                new IdentifierExpression(
-                                    JSBaseObjectScopeManager.TypeId, scope));
+                                resolveTypeToExpressionHelper(genericParam, scope, initializeRefsAndStaticCtor));
 
                             if (iGeneric == 0)
                             {
@@ -1284,6 +1282,45 @@ namespace NScript.Converter.TypeSystemConverter
             }
 
             return returnValue;
+        }
+
+        /// <summary>
+        /// Gets what a generic type uses to tell this type argument from others: the type id, or
+        /// for an imported type, which has none, its key.
+        /// </summary>
+        /// <param name="typeArgument">The type argument.</param>
+        /// <param name="scope">The scope.</param>
+        /// <param name="type">Expression for the type argument.</param>
+        /// <returns>Expression for the key.</returns>
+        internal Expression GetTypeKey(
+            TypeReference typeArgument,
+            IdentifierScope scope,
+            Expression type)
+        {
+            var typeId = new IndexExpression(
+                null,
+                scope,
+                type,
+                new IdentifierExpression(JSBaseObjectScopeManager.TypeId, scope));
+
+            // Only an imported type has no id, and only a type parameter can stand for one.
+            if (!typeArgument.IsGenericParameter && !Context.IsPsudoType(typeArgument.Resolve()))
+            {
+                return typeId;
+            }
+
+            return new BinaryExpression(
+                null,
+                scope,
+                BinaryOperator.LogicalOr,
+                typeId,
+                new MethodCallExpression(
+                    null,
+                    scope,
+                    new IdentifierExpression(
+                        ResolveStatic(Context.KnownReferences.KeyOfMethod.Resolve()),
+                        scope),
+                    type));
         }
 
         /// <summary>
@@ -1757,12 +1794,6 @@ namespace NScript.Converter.TypeSystemConverter
                 if (typesDefinitionsUsed.TryGetValue(typeDefinition, out var typeConverter))
                 {
                     continue;
-                }
-
-                if (typeDefinition == Context.ClrKnownReferences.Object)
-                {
-                    usedMembersToProcess.Enqueue(
-                        Context.KnownReferences.ToStringMethod);
                 }
 
                 typeConverter = TypeConverter.Create(this, typeDefinition, true);

@@ -17,6 +17,7 @@
             await Test8();
             await Test9();
             await Test10();
+            await Test11();
         }
 
         public static async Promise<int> Test1()
@@ -100,6 +101,17 @@
             await Type.AS<Promise, Task>(Test9());
         }
 
+        // PR #172: + cannot read the type of an awaitable that is not generic.
+        public static async Promise Test11()
+        {
+            string text = "assign ";
+            text += await new TextAwaitable();
+            Console.WriteLine(text);
+            Console.WriteLine("choice " + (text == null ? "none" : await new TextAwaitable()));
+            text = null;
+            Console.WriteLine("coalesce " + (text ?? await new TextAwaitable()));
+        }
+
         /// <summary>
         /// Tests that awaiting an imported type method gets wrapped
         /// in CallContext.WrapPromise for context propagation.
@@ -155,6 +167,13 @@
             item1 = 1;
             item2 = "asdf";
         }
+    }
+
+    public class TextAwaitable
+    {
+        public TaskAwaiter<string> GetAwaiter() { return TextAwaitable.Text().GetAwaiter(); }
+
+        private static async Promise<string> Text() { return "text"; }
     }
 
     public static class ArrayExtensions

@@ -6,12 +6,50 @@
     using JsCsc.Lib.Serialization;
     using Microsoft.CodeAnalysis;
     using Microsoft.CodeAnalysis.CSharp;
+    using Microsoft.CodeAnalysis.CSharp.Symbols;
+    using Microsoft.CodeAnalysis.CSharp.Syntax;
     using Microsoft.CodeAnalysis.Symbols;
     using Microsoft.CodeAnalysis.Emit;
     using NScript.Utils;
 
     public static class SerializationHelper
     {
+        internal const string UnsupportedInterpolationMessage =
+            "Alignment and format in an interpolated string hole are not supported. Format the value yourself, for example with ToString.";
+
+        private static readonly DiagnosticDescriptor unsupportedInterpolation = new DiagnosticDescriptor(
+            "NSC0169",
+            "Unsupported interpolated string hole",
+            UnsupportedInterpolationMessage,
+            "NScript",
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+        /// <summary>
+        /// Errors for holes such as {n:X2} and {n,5}, except in calls that the serializer omits.
+        /// </summary>
+        public static IEnumerable<Diagnostic> GetUnsupportedInterpolations(Compilation compilation)
+            => compilation.SyntaxTrees
+
+                // Walking every tree costs about as much as parsing it; most have no interpolated string.
+                .Where(tree => tree.GetText().ToString().Contains('$'))
+                .SelectMany(tree => tree.GetRoot().DescendantNodes())
+                .OfType<InterpolationSyntax>()
+                .Where(hole => hole.AlignmentClause != null || hole.FormatClause != null)
+                .Where(hole => !hole.Ancestors().Any(node => IsOmittedCall(node, compilation)))
+                .Select(hole => Diagnostic.Create(unsupportedInterpolation, hole.GetLocation()));
+
+        // The syntax form of BoundAstToAstBase.IsOmittedCall.
+        private static bool IsOmittedCall(SyntaxNode node, Compilation compilation)
+            => node switch
+            {
+                InvocationExpressionSyntax call
+                    => compilation.GetSemanticModel(call.SyntaxTree).GetSymbolInfo(call).Symbol is IMethodSymbol method
+                        && method.GetSymbol().CallsAreOmitted(call.SyntaxTree),
+                ConditionalAccessExpressionSyntax access => IsOmittedCall(access.WhenNotNull, compilation),
+                _ => false,
+            };
+
         public static Dictionary<IMethodSymbol, MethodBody> ExpressionVisitMap(
             CSharpCompilation compilation,
             string outputPath,
@@ -68,7 +106,8 @@
             CSharpCompilation compilation)
         {
             var context = new SerializationContext(
-                new SymbolSerializer());
+                new SymbolSerializer(),
+                compilation);
 
             var rv = new Dictionary<IMethodSymbol, MethodBody>();
             compilation.OnBoundExpressionGenerated = (methodSymbol, boundBody, initializers) =>

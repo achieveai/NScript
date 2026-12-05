@@ -7,9 +7,11 @@
 namespace NScript.Converter.StatementsConverter
 {
     using System.Collections.Generic;
+    using System.Linq;
     using NScript.CLR.AST;
     using NScript.Converter.TypeSystemConverter;
     using NScript.Converter.ExpressionsConverter;
+    using Mono.Cecil;
 
     /// <summary>
     /// Definition for TryCatchFinallyConverter
@@ -127,6 +129,17 @@ namespace NScript.Converter.StatementsConverter
                         converter,
                         handler.Block));
 
+                if (TryCatchFinallyConverter.HasTypeTest(converter, handler.CatchType))
+                {
+                    List<JST.Statement> statements = new List<JST.Statement>
+                    {
+                        TryCatchFinallyConverter.CreateTypeTest(converter, handler, catchVariable)
+                    };
+
+                    statements.AddRange(catchBlock.Statements);
+                    catchBlock = new JST.ScopeBlock(catchBlock.Location, catchBlock.Scope, statements);
+                }
+
                 return new JST.CatchHandler(
                     converter.Scope,
                     catchVariable,
@@ -137,6 +150,103 @@ namespace NScript.Converter.StatementsConverter
             {
                 converter.PopScopeBlock();
             }
+        }
+
+        /// <summary>
+        /// Determines whether the catch takes only some values. Exception, like every type without
+        /// a run-time type of its own, takes everything: JavaScript can throw any value.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="catchType">Type of the catch.</param>
+        /// <returns>true if the caught value has to be tested.</returns>
+        private static bool HasTypeTest(
+            IMethodScopeConverter converter,
+            TypeReference catchType)
+        {
+            // A generic parameter has no definition; its type is tested at run time.
+            TypeDefinition typeDefinition = catchType.Resolve();
+            return !converter.RuntimeManager.Context.IsExtended(typeDefinition)
+                && !TryCatchFinallyConverter.UsesIgnoredArgument(converter, catchType)
+                && (typeDefinition == null
+                    || !converter.RuntimeManager.Context.IsPsudoType(typeDefinition));
+        }
+
+        /// <summary>
+        /// Determines whether the type depends on a type argument that is not passed at run time.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="type">The type.</param>
+        /// <returns>true if the type is not known at run time.</returns>
+        private static bool UsesIgnoredArgument(
+            IMethodScopeConverter converter,
+            TypeReference type)
+            => type is GenericParameter parameter
+                ? parameter.Owner is MethodReference method
+                    && !converter.RuntimeManager.Context.HasGenericArguments(method)
+                : type is GenericInstanceType instance
+                    && instance.GenericArguments.Any(
+                        argument => TryCatchFinallyConverter.UsesIgnoredArgument(converter, argument));
+
+        /// <summary>
+        /// Creates the statement that throws the caught value again when it is not of the catch type.
+        /// An exception class, or the class a type parameter stands for, is tested with instanceof alone, which
+        /// reads only prototypes: any value can be thrown, and reading its constructor could throw, or name the
+        /// class without being one. A type parameter that stands for Exception takes everything, as
+        /// <c>catch (Exception)</c> does.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="handler">The handler.</param>
+        /// <param name="catchVariable">The catch variable.</param>
+        /// <returns>The test statement.</returns>
+        private static JST.Statement CreateTypeTest(
+            IMethodScopeConverter converter,
+            HandlerBlock handler,
+            JST.IdentifierExpression catchVariable)
+        {
+            JST.Expression catchType = JST.IdentifierExpression.Create(
+                handler.Location,
+                converter.Scope,
+                converter.Resolve(handler.CatchType));
+            JST.Expression isInstance = new JST.BinaryExpression(
+                handler.Location,
+                converter.Scope,
+                JST.BinaryOperator.InstanceOf,
+                catchVariable,
+                catchType);
+            if (handler.CatchType is GenericParameter)
+            {
+                isInstance = new JST.BinaryExpression(
+                    handler.Location,
+                    converter.Scope,
+                    JST.BinaryOperator.LogicalOr,
+                    new JST.BinaryExpression(
+                        handler.Location,
+                        converter.Scope,
+                        JST.BinaryOperator.StrictEquals,
+                        JST.IdentifierExpression.Create(handler.Location, converter.Scope, converter.Resolve(handler.CatchType)),
+                        JST.IdentifierExpression.Create(
+                            handler.Location,
+                            converter.Scope,
+                            converter.Resolve(converter.ClrKnownReferences.Exception))),
+                    isInstance);
+            }
+
+            return new JST.IfBlockStatement(
+                handler.Location,
+                converter.Scope,
+                new JST.UnaryExpression(
+                    handler.Location,
+                    converter.Scope,
+                    JST.UnaryOperator.LogicalNot,
+                    isInstance),
+                new JST.ScopeBlock(
+                    handler.Location,
+                    converter.Scope,
+                    new List<JST.Statement>
+                    {
+                        new JST.ThrowStatement(handler.Location, converter.Scope, catchVariable, true)
+                    }),
+                null);
         }
     }
 }

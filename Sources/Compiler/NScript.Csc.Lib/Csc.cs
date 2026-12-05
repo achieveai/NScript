@@ -344,8 +344,12 @@ namespace NScript.Csc.Lib
                 compilation = compilation.WithOptions(compilation.Options.WithSourceReferenceResolver(new CachingSourceReferenceResolver(resolver)));
             }
 
+            // Serialization can only throw, so report what it cannot handle before emit starts.
+            bool unsupported = compilation != null
+                && ReportDiagnostics(SerializationHelper.GetUnsupportedInterpolations(compilation), consoleOutput, errorLogger, compilation);
+
             this.createCompilationMs = sw.ElapsedMilliseconds;
-            return compilation;
+            return unsupported ? null : compilation;
         }
 
         protected override void OnBeforeCompilation(Compilation compilation)

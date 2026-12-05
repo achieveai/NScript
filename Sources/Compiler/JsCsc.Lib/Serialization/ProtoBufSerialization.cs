@@ -1204,7 +1204,12 @@ namespace JsCsc.Lib.Serialization
     [Serializable]
     public class Pattern: AstBase
     {
-        public bool NoUse_ { get; set; }
+        /// <summary>
+        /// Set on a <see cref="DeclarationPattern"/> that names its type (not <c>var</c>), and on every
+        /// <see cref="ConstantPattern"/> from the Stage 1 of PR #172 on (its constants may match a box).
+        /// Renamed from an unused slot, so the layout is unchanged and older DLLs read false.
+        /// </summary>
+        public bool RejectsNull { get; set; }
     }
 
     [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]

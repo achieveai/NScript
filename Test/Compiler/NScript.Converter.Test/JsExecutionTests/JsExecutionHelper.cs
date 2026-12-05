@@ -37,19 +37,26 @@ namespace NScript.Converter.Test.JsExecutionTests
             Tuple<string, string> entryPoint,
             bool minify = true,
             bool instanceAsStatic = false)
+            => JsExecutionHelper.GetScript(
+                isMcs ? TestAssemblyLoader.McsContext : TestAssemblyLoader.Context,
+                TestAssemblyLoader.GetMethodDefinition(entryPoint.Item1, entryPoint.Item2, isDebug, isMcs),
+                isDebug,
+                minify,
+                instanceAsStatic);
+
+        /// <summary>
+        /// Gets the script that runs an entry point of an assembly loaded in the given context.
+        /// </summary>
+        public static string GetScript(
+            ClrContext clrContext,
+            MethodDefinition methodDefinition,
+            bool isDebug,
+            bool minify = true,
+            bool instanceAsStatic = false)
         {
             RuntimeScopeManager runtimeScopeManager = new RuntimeScopeManager(
-                new ConverterContext(
-                    isMcs
-                    ? TestAssemblyLoader.McsContext
-                    : TestAssemblyLoader.Context),
-                    instanceAsStatic);
-
-            MethodDefinition methodDefinition = TestAssemblyLoader.GetMethodDefinition(
-                entryPoint.Item1,
-                entryPoint.Item2,
-                isDebug,
-                isMcs);
+                new ConverterContext(clrContext),
+                instanceAsStatic);
 
             // The full Builder pipeline scans the entry-point module for
             // [ModuleInitializer] methods and emits their invocations before
@@ -156,17 +163,20 @@ namespace NScript.Converter.Test.JsExecutionTests
             Tuple<string, string> entryPoint,
             bool isMcs = false,
             bool instanceAsStatic = false)
+            => JsExecutionHelper.ExecuteScript(
+                output,
+                JsExecutionHelper.GetScript(isDebug, isMcs, entryPoint, true, instanceAsStatic));
+
+        /// <summary>
+        /// Runs a script and compares its console with Results/<paramref name="output"/>.txt, or with
+        /// <paramref name="output"/> itself when there is no such file.
+        /// </summary>
+        public static void ExecuteScript(string output, string script)
         {
             JsConsole jsConsole = new JsConsole();
             // Jint.JintEngine engine = new Jint.JintEngine(Jint.Options.Ecmascript3);
             using (var engine = new Microsoft.ClearScript.V8.V8ScriptEngine())
             {
-                string script = JsExecutionHelper.GetScript(
-                    isDebug,
-                    isMcs,
-                    entryPoint,
-                    true,
-                    instanceAsStatic);
                 System.Diagnostics.Debug.WriteLine("==================== Script generated ====================");
                 System.Diagnostics.Debug.WriteLine(script);
 

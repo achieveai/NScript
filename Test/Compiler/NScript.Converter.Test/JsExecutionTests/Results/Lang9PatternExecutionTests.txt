@@ -19,3 +19,31 @@ b:t
 null
 type:y
 type:n
+switch:one
+switch:throws
+enum:green
+enum:throws
+nested:a calls:1
+nested:throws calls:1
+nested:throws calls:1
+guard:guarded guarded plain other
+guard:throws zero
+guard:null other other
+guard:green other
+guard:a other
+same:x .throws
+same:s:x null
+same:var:x var:null
+same:one other
+same:derived null
+same:int:0 int:3
+same:T null T
+is:y y n x y
+is:y y y
+is:x n n
+reassign:one2 y1 other2
+reassign:two calls:1
+reassign:one object null
+boxed:yn nyy ny ny
+generic null:ynny
+enum switch:-g

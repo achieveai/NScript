@@ -4,6 +4,10 @@
 
     public struct Int64
     {
+        // JavaScript has no 64-bit integer: it reads this one as 2^63.
+        public const long MaxValue = 9223372036854775807L;
+        public const long MinValue = -9223372036854775808L;
+
         [Script("return parseInt(s);")]
         public extern static long Parse(string s);
 

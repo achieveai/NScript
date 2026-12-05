@@ -2,6 +2,8 @@
   this.boxedValue = boxedValue;
 }
 Int32.typeId = "b";
+Int32__MaxValue = 2147483647;
+Int32__MinValue = -2147483648;
 Int32.getDefaultValue = function() {
   return 0;
 };

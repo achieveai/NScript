@@ -89,6 +89,8 @@ The standard metadata fields are:
 - `interfaces`
 - `baseInterfaces`
 
+An imported type has no `TypeId`. As a type argument it is told apart by `Type.KeyOf`: a key that the bundle keeps in a `WeakMap`, so nothing is written on a constructor that other bundles share.
+
 The standard registration shapes are:
 
 - reference types register with `(typeName, parentType, interfaces)`

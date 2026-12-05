@@ -3,6 +3,7 @@
 namespace NScript.JST
 {
     using System.Collections.Generic;
+    using System.Globalization;
     using System.IO;
     using NScript.JST.Writer;
     using System.Text;
@@ -225,7 +226,7 @@ namespace NScript.JST
                 new LinkedListNode<TokenBase>(
                     new GenericStrToken(
                         this.GetTopLocation(),
-                        number.ToString(),
+                        number.ToString(CultureInfo.InvariantCulture),
                         TokenType.NumToken)));
 
             return this;

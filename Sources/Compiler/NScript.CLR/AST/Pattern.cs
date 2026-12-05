@@ -18,12 +18,14 @@ namespace NScript.CLR.AST
             Location location,
             VariableReference? localVariableOpt,
             TypeReference ty,
-            Expression? whenExpressionOpt)
+            Expression? whenExpressionOpt,
+            bool rejectsNull = false)
             : base(ctx, location)
         {
             VariableOpt = localVariableOpt;
             TypeReference = ty;
             WhenExpressionOpt = whenExpressionOpt;
+            RejectsNull = rejectsNull;
         }
 
         public TypeReference TypeReference { get; }
@@ -32,17 +34,27 @@ namespace NScript.CLR.AST
 
         public Expression? WhenExpressionOpt { get;  }
 
+        /// <summary>
+        /// True when the pattern names a reference type; false for <c>var</c>, which matches null.
+        /// </summary>
+        public bool RejectsNull { get; }
     }
 
     public class ConstantPattern : Pattern
     {
-        public ConstantPattern(ClrContext ctx, Location location, Expression constantExpression)
+        public ConstantPattern(ClrContext ctx, Location location, Expression constantExpression, bool typed = false)
             : base(ctx, location)
         {
             ConstantExpression = constantExpression;
+            Typed = typed;
         }
 
         public Expression ConstantExpression { get;  }
+
+        /// <summary>
+        /// False for a library compiled before PR #172: its constants never match a box.
+        /// </summary>
+        public bool Typed { get; }
     }
 
     public class DiscardPattern : Pattern

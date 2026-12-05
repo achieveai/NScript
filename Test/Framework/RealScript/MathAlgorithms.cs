@@ -65,11 +65,14 @@ namespace RealScript
 
             Console.WriteLine(
                 GetMin.Calculate(array).ToString());
+
+            Console.WriteLine(
+                GetMin.Calculate(new int[] { 12, 7, 29991 }).ToString());
         }
 
         public static int Calculate(int[] array)
         {
-            int minValue = Number.MAX_VALUE;
+            int minValue = array[0];
             for (int i = array.Length - 1; i >= 0; i--)
             {
                 if (array[i] < minValue)

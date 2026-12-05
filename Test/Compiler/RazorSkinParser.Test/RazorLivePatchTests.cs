@@ -160,6 +160,82 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
+        public void SkinWithPlus_OfAnObject_KeepsToString()
+        {
+            // JS calls toString on an object operand itself, so the binding has to ask for it.
+            var (plugin, clrContext, manager, _) = BuildSkins(liveHook: true);
+            Edit(clrContext, Simple, text => text.Replace(SimpleOld, SimpleOld + "<i>@(\"x\" + Model)</i>"));
+            plugin.TryPatchResources(new List<Statement>(), new Dictionary<string, string>()).Should().BeNull();
+            manager.TakeNewDemand(manager.VirtualMethodsUsedCount).Should().Contain("System.Object::ToString()");
+        }
+
+        [TestMethod]
+        public void SkinWithPlus_OfStrings_AsksForNothing()
+        {
+            // Strings and numbers become text without a toString of ours: native toString stays.
+            var (plugin, clrContext, manager, _) = BuildSkins(liveHook: true);
+            var before = manager.VirtualMethodsUsedCount;
+            Edit(clrContext, Simple, text => text.Replace(SimpleOld, SimpleOld + "<i>@(\"x\" + Model.PropStr1 + (1 + 2))</i>"));
+            plugin.TryPatchResources(new List<Statement>(), new Dictionary<string, string>()).Should().BeNull();
+            manager.VirtualMethodsUsedCount.Should().Be(before, "no virtual call is new, even to a known member");
+            manager.TakeNewDemand(before).Should().BeNull();
+        }
+
+        [TestMethod]
+        public void ColdBundle_PlusOfStrings_AsksForNoToString()
+        {
+            // A cold build of every test skin, with this one added; only an object operand adds the demand.
+            int VirtualMethods(string added)
+            {
+                var clrContext = UiTestAssemblies.Load();
+                Edit(clrContext, Simple, text => text.Replace(SimpleOld, SimpleOld + added));
+                var manager = new RuntimeScopeManager(new ConverterContext(clrContext, null, null) { DevMode = true });
+                var plugin = new RazorTemplatingPlugin();
+                UiTestAssemblies.Build(plugin, clrContext, manager);
+                plugin.GetMethodsToEmitPassN();
+                return manager.VirtualMethodsUsedCount;
+            }
+
+            var none = VirtualMethods("<i>x</i>");
+            VirtualMethods("<i>@(\"x\" + Model.PropStr1)</i>").Should().Be(none, "a string operand");
+            VirtualMethods("<i>@(\"x\" + Model)</i>").Should().Be(none + 1, "an object operand asks for ToString");
+        }
+
+        [TestMethod]
+        public void ColdBundle_PlusOfAModelSharingItsShortName_KeepsToString()
+        {
+            // `@model Real` is the global Real (Value: object), as the emitter reads it, not Other.Real (Value: string).
+            VirtualMethodsOfRealSkin("@(\"x\" + Model.Value)").Should().Be(VirtualMethodsOfRealSkin("x") + 1, "an object Value asks for ToString");
+        }
+
+        [TestMethod]
+        public void ColdBundle_PlusOfALoopItemOfAModelSharingItsShortName_KeepsToString()
+        {
+            // The items of the global Real are objects; those of Other.Real are strings.
+            VirtualMethodsOfRealSkin("@foreach (var i in Model.Items) { <i>@(\"x\" + i)</i> }")
+                .Should().Be(VirtualMethodsOfRealSkin("x") + 1, "an object item asks for ToString");
+        }
+
+        /// <summary>
+        /// Counts the virtual methods a cold build of a <c>@model Real</c> skin asks for, with Other.Real
+        /// looked at first, as when it comes from an assembly loaded before the app.
+        /// </summary>
+        private static int VirtualMethodsOfRealSkin(string binding)
+        {
+            var clrContext = UiTestAssemblies.Load();
+            var types = clrContext.Modules.Single(module => module.GetType("Other.Real") != null).Types;
+            var other = types.Single(type => type.FullName == "Other.Real");
+            types.Remove(other);
+            types.Insert(types.IndexOf(types.Single(type => type.FullName == "Real")), other);
+            Edit(clrContext, Simple, _ => "@model Real\n\n<div data-test=\"1\"><span>" + binding + "</span></div>\n");
+            var manager = new RuntimeScopeManager(new ConverterContext(clrContext, null, null) { DevMode = true });
+            var plugin = new RazorTemplatingPlugin();
+            UiTestAssemblies.Build(plugin, clrContext, manager);
+            plugin.GetMethodsToEmitPassN();
+            return manager.VirtualMethodsUsedCount;
+        }
+
+        [TestMethod]
         public void SkinEdit_InABundleWithNoRazorCss_IsStillAPatch()
         {
             // An app whose skins name no stylesheet (AgentWorkBench) writes no CSS line.

@@ -12,7 +12,7 @@ namespace System.Web.Html
     /// <summary>
     /// Definition for CanvasElement.
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("HTMLCanvasElement")]
     public sealed class CanvasElement : Element
     {
         /// <summary>

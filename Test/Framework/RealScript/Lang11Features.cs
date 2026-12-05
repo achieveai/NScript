@@ -30,9 +30,8 @@ public class Lang11Features
         line two
         """;
 
-    // C# 11 — newlines allowed inside interpolation holes is a syntactic
-    // refinement of `$"..."`; not exercised here because the underlying
-    // `BoundInterpolatedString` visit is a pre-existing gap.
+    // C# 11 — newlines inside interpolation holes are covered by
+    // `StringInterpolationTests.Shapes`.
     public static void RawStrings()
     {
         Console.WriteLine(SingleLineRaw);

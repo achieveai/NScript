@@ -14,9 +14,10 @@ The full file list lives under `Sources/Framework/mscorlib/`. Highlights:
 |---|---|
 | Primitives & boxing | `Object`, `String`, `Boolean`, `Char`, `Byte`, `SByte`, `Int16`, `UInt16`, `Int32`, `UInt32`, `Int64`, `UInt64`, `Single`, `Double`, `Decimal`, `Number`, `Nullable<T>`, `ValueTuple` |
 | Time | `DateTime`, `DateFormatInfo`, `NumberFormatInfo`, `CultureInfo` |
-| Delegates / events | `Delegate`, `MulticastDelegate`, `Action`, `Action<...>` (up to 8 args), `Func<...>`, `EventHandler`, `EventArgs`, `EventBinder`, `EventTarget` |
+| Delegates / events | `Delegate`, `MulticastDelegate`, `Action`, `Action<...>` (up to 8 args), `Func<...>`, `EventHandler`, `EventArgs`, `EventBinder`, `EventTarget`, `ErrorEvent` (a DOM event, not an exception) |
 | Collections | `Array`, `NativeArray`, `Collections.Generic.List<T>`, `StringDictionary<T>`, `NumberDictionary<T>` (constructing `Dictionary<TKey,TValue>` is a compile error), `IEnumerable<T>`, `IEnumerator<T>`, `HashSet<T>`, LINQ enumerable extensions in `System.Linq` |
-| Exceptions | `Exception`, `ArgumentException`, `InvalidOperationException`, `NotSupportedException`, `NotImplementedException`, `Error`, `ErrorEvent` |
+| Exceptions | `Exception`, `ArgumentException`, `ArgumentNullException`, `ArgumentOutOfRangeException`, `InvalidOperationException`, `ObjectDisposedException`, `NotSupportedException`, `NotImplementedException`, `InvalidProgramException`, `IndexOutOfRangeException`, `FormatException`, `OverflowException`, `InvalidCastException`, `ArrayTypeMismatchException`, `NullReferenceException`, `KeyNotFoundException`, `TimeoutException`, `OperationCanceledException`, `DivideByZeroException`, `EventBasedException` |
+| Numeric constants | `int.MaxValue` / `MinValue`, `uint.MaxValue`, `long.MaxValue` / `MinValue`, `short.MaxValue`, `byte.MaxValue`, `char.MaxValue`, `float.MaxValue`, `double.MaxValue` / `MinValue` / `Epsilon` / `NaN` / `PositiveInfinity` / `NegativeInfinity` |
 | Async | `Threading.Tasks.Task`, `Task<T>`, `IAsyncStateMachine`, `Promise`, async/await machinery in `Runtime.CompilerServices` |
 | Strings | `StringBuilder`, `String.Format`, `RegularExpression`, `String.Replace` (`StringReplaceCallback`) |
 | Math | `Math`, `Number` |
@@ -56,7 +57,8 @@ This compiles cleanly: generics, LINQ, lambdas, and string indexing all work as 
 - Range and index operators (`..`, `^`)
 - `using` / `using var` for `IDisposable`
 - Tuples and value tuples
-- `String.Format` and interpolated strings
+- `String.Format`
+- Interpolated strings, except as listed in [limitations](../language/limitations.md)
 
 ## Known gotchas
 
@@ -67,6 +69,23 @@ This compiles cleanly: generics, LINQ, lambdas, and string indexing all work as 
 ### Integer arithmetic is JS double semantics
 
 All numeric primitives compile through JavaScript `Number` (IEEE-754 double). Beyond `2^53` you lose integer precision. `Int64` / `UInt64` use a polyfill but are still backed by doubles in many operations — do not assume bit-exact 64-bit semantics. `Decimal` is similarly non-faithful: it does not give .NET-style decimal arithmetic.
+
+### BCL members that are not exact in JavaScript
+
+| Member | In JavaScript |
+|---|---|
+| `long.MaxValue` | 2^63, one too high. `long.MaxValue - 1 == long.MaxValue`, and it prints `9223372036854776000`. The other numeric constants are exact. |
+| `int.MaxValue` and the other limits | No wrap at run time: `i = int.MaxValue; i++` gives 2147483648. |
+| `double.NaN` in a pattern or a `case` label | Build error CS0656: mscorlib has no `Double.IsNaN`. Use `x != x`. |
+| `double.MaxValue.ToString()` | Lower-case `e`: `1.7976931348623157e+308`. A `float` prints as a double. |
+| A `double` literal in the generated JS | Written with the invariant culture (`1.5`, `1E+21`), whatever the culture of the build machine. |
+| A delegate as text | The JS name, not .NET's. From an instance method: `Type::method` (`Owner::run_d`); in an optimized bundle the type can be missing (`::d`). From a static method, a local function or a lambda: the JS function name. |
+| `Array.Copy` | Checks its arguments, then the element types: `ArrayTypeMismatchException` before anything is written, `InvalidCastException` at the first element that does not fit (the ones before it are copied, as in .NET). It checks number and enum types, `object`, and the non-generic classes, structs and interfaces of the bundle: a class goes into its base class or an interface it has, and back element by element; a number goes into a wider number type, or one of the same size and the other sign, keeping the bits as .NET does. Any other element type (a generic class or interface, an array type, an imported type, a delegate, `Array`, `Type`, `Number`, `decimal`) takes only itself, or, from a checked type such as `object`, an element whose prototype is its own; it goes as it is into `object[]`. A number copied into a `float[]` is rounded to single precision. Overlapping ranges, and overlapping views of one `ArrayBuffer`, keep the source values. Structs are copied by reference, as in every assignment. |
+| `Array.Copy`, not as .NET | Copies .NET allows that throw: between generic types (`List<string>[]` into `IEnumerable<string>[]`) and between array types (`string[][]` into `object[][]`, `int[][]` into `uint[][]`), into `Array[]`, `Element[]` into `Node[]` (all `ArrayTypeMismatchException`), and a delegate held in an `object[]` into `Action[]` (`InvalidCastException`). An array of another bundle, which has no element type, goes into `object[]` as it is (a number stays unboxed), and into no other array of this bundle. `long[]` to `ulong[]` and back keeps the number, not the bits: `-1` stays `-1` (8, 16 and 32 bits are as on .NET). An enum goes with every integer type, and any boxed number with every enum. An enum copied into an `object[]` is its number, so `is` that enum is false; a boxed enum constant goes into an `int[]`. A `[JsonType]` counts as `object`. |
+| Exception constructors | `()` and `(string message)` on every type except `Exception` (`(string)` only; `new Exception()` does not compile) and `EventBasedException`. The string of `ArgumentOutOfRangeException` and `ObjectDisposedException` is the message; in .NET it is a name. |
+| `catch (SomeException e)` | Takes `SomeException` and the types derived from it. An error that JavaScript throws itself (`TypeError`, a cast that fails) is none of them, nor is an exception thrown by another bundle on the page, even an `ArgumentException`; only `catch (Exception e)` takes it. A `when` filter is ignored. A second `catch` block fails the build. |
+| Exception base types | `OverflowException` and `DivideByZeroException` derive from `Exception`; there is no `ArithmeticException` or `SystemException`. |
+| Runtime errors | The runtime does not throw the new types: a bad index throws `Error`, a bad cast throws a string, dividing by zero gives 0 for `int` and `long` and Infinity for `double`, and `int % 0` gives NaN. They are for your own `throw`. Two places do throw them: `Array.Copy` (the argument types, `ArrayTypeMismatchException`, `InvalidCastException`), and a switch expression with no matching arm (`InvalidOperationException`). |
 
 ### `Activator.CreateInstance` works only with parameterless types known at compile time
 

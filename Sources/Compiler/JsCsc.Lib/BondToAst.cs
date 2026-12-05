@@ -115,10 +115,10 @@ namespace JsCsc.Lib
                 LocFromJObject(jObject),
                 jObject.Value);
 
-        private Node ParseULongLiteral(Serialization.ULongLiteralExpression jObject) => new IntLiteral(
+        private Node ParseULongLiteral(Serialization.ULongLiteralExpression jObject) => new UIntLiteral(
                 _clrContext,
                 LocFromJObject(jObject),
-                (long)jObject.Value);
+                jObject.Value);
 
         private Node ParseIntLiteral(Serialization.IntLiteralExpression jObject) => new IntLiteral(
                 _clrContext,
@@ -162,7 +162,7 @@ namespace JsCsc.Lib
                 LocFromJObject(jObject),
                 jObject.Value);
 
-        private Node ParseLiteral(Serialization.UShortLiteralExpression jObject) => new IntLiteral(
+        private Node ParseLiteral(Serialization.UShortLiteralExpression jObject) => new UIntLiteral(
                 _clrContext,
                 LocFromJObject(jObject),
                 jObject.Value);
@@ -529,7 +529,8 @@ namespace JsCsc.Lib
                     new ConstantPattern(
                         _clrContext,
                         LocFromJObject(constLabel),
-                        ParseExpression(constLabel.ConstantExpression)),
+                        ParseExpression(constLabel.ConstantExpression),
+                        constLabel.RejectsNull),
 
                 Serialization.DeclarationPattern declarationLabel =>
                     new DeclarationPattern(
@@ -542,7 +543,8 @@ namespace JsCsc.Lib
                                 ParseLocalVariable(declarationLabel.LocalVariableOpt))
                             : null,
                         DeserializeType(declarationLabel.DeclaredType),
-                        ParseExpression(declarationLabel.When)),
+                        ParseExpression(declarationLabel.When),
+                        declarationLabel.RejectsNull),
 
                 Serialization.DiscardPattern discardLabel =>
                     new DiscardPattern(_clrContext, LocFromJObject(discardLabel)),

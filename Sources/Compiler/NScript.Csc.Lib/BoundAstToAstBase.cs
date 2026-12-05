@@ -1095,9 +1095,17 @@
         public override AstBase VisitConstantPattern(BoundConstantPattern node, SerializationContext arg)
             => new ConstantPattern
             {
-                ConstantExpression = GetConstantValue(node.ConstantValue.Value) as ExpressionSer,
+                ConstantExpression = KeepEnumType(node, GetConstantValue(node.ConstantValue.Value) as ExpressionSer, arg),
+                RejectsNull = true,
                 Location = node.Syntax.GetSerLoc()
             };
+
+        // An enum constant is written as its number; the cast keeps its type, so Stage 2 can tell
+        // it from a boxed number of the same value (ADR 0026).
+        private static ExpressionSer KeepEnumType(BoundConstantPattern pattern, ExpressionSer constant, SerializationContext arg)
+            => pattern.Value.Type is { } type && type.IsEnumType()
+                ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(type) }
+                : constant;
 
         public override AstBase VisitConstructorMethodBody(BoundConstructorMethodBody node, SerializationContext arg) => throw new NotImplementedException();
 
@@ -1227,8 +1235,12 @@
                     ? ((LocalVariableRefExpression)this.VisitLocal((BoundLocal)node.VariableAccess, arg)).LocalVariable
                     : null,
                 DeclaredType = arg.SymbolSerializer.GetTypeSpecId(node.NarrowedType),
+                RejectsNull = RejectsNull(node),
                 Location = node.Syntax.GetSerLoc()
             };
+
+        private static bool RejectsNull(BoundDeclarationPattern node)
+            => !node.IsVar && !node.DeclaredType.Type.IsValueType;
 
         public override AstBase VisitDeconstructionAssignmentOperator(
             BoundDeconstructionAssignmentOperator node,
@@ -2353,7 +2365,114 @@
 
         public override AstBase VisitInstrumentationPayloadRoot(BoundInstrumentationPayloadRoot node, SerializationContext arg) => throw new NotImplementedException();
 
-        public override AstBase VisitInterpolatedString(BoundInterpolatedString node, SerializationContext arg) => throw new NotImplementedException();
+        // A JS + chain that starts with a string: each hole is converted by its own toString, in order.
+        // Roslyn's own lowering runs after these bound trees are captured.
+        public override AstBase VisitInterpolatedString(BoundInterpolatedString node, SerializationContext arg)
+        {
+            var location = node.Syntax.Location.GetSerLoc();
+            if (node.ConstantValueOpt != null)
+            {
+                var literal = GetConstLiteral(node.ConstantValueOpt);
+                literal.Location = location;
+                return literal;
+            }
+
+            var operands = node.Parts
+                .Select(part => part is BoundStringInsert hole
+                    ? ToStringOperand(hole, node.Type.BaseTypeNoUseSiteDiagnostics, arg)
+                    : (ExpressionSer)Visit(part, arg))
+                .ToList();
+            if (node.Parts[0] is BoundStringInsert)
+            {
+                operands.Insert(0, new StringLiteralExpression { Value = string.Empty, Location = location });
+            }
+
+            return operands.Aggregate((left, right) => new BinaryExpression
+            {
+                Left = left,
+                Right = right,
+                Operator = (int)CLR.AST.BinaryOperator.Plus,
+                Location = location
+            });
+        }
+
+        private ExpressionSer ToStringOperand(BoundStringInsert hole, TypeSymbol objectType, SerializationContext arg)
+        {
+            // Csc.CreateCompilation reports these as errors; this catches what it cannot see, such as generated code.
+            if (hole.Alignment != null || hole.Format != null)
+            {
+                var span = hole.Syntax.Location.GetMappedLineSpan();
+                throw new NotSupportedException(
+                    $"{span.Path}({span.StartLinePosition.Line + 1}): {SerializationHelper.UnsupportedInterpolationMessage}");
+            }
+
+            var type = hole.Value.Type;
+            var value = (ExpressionSer)Visit(hole.Value, arg);
+            var isBareNumber = HasNoRuntimeType(type.StrippedType());
+            if (type.IsEnumType() && !isBareNumber)
+            {
+                // A boxed enum is a bare number in JS, so call ToString by name. The cast keeps the
+                // type of an enum constant, which is visited as a number.
+                return CallToString(
+                    type.BaseTypeNoUseSiteDiagnostics,
+                    new TypeCastExpression { Expression = value, Type = arg.SymbolSerializer.GetTypeSpecId(type) },
+                    arg);
+            }
+
+            if (!type.IsReferenceType && !isBareNumber)
+            {
+                value = new BoxCastExpression { Expression = value };
+            }
+
+            ExpressionSer OrEmpty(ExpressionSer expression) => new NullCoalescingOperatorSer
+            {
+                Left = expression,
+                Right = new StringLiteralExpression { Value = string.Empty },
+                Type = arg.SymbolSerializer.GetTypeSpecId(objectType)
+            };
+
+            if (!type.IsNonNullableValueType() && hole.Value.ConstantValueOpt is not { IsString: true })
+            {
+                value = OrEmpty(value);
+            }
+
+            // The text of an enum, a number, bool, char or string is never null.
+            if (type.StrippedType() is var bare
+                && (bare.IsEnumType() || bare.SpecialType is >= SpecialType.System_Boolean and <= SpecialType.System_String))
+            {
+                return value;
+            }
+
+            // A struct that does not override ToString (a tuple, say) has none to call: + converts its box.
+            if (type is NamedTypeSymbol
+                && type.IsNonNullableValueType()
+                && !type.GetMembers(WellKnownMemberNames.ObjectToString).Any(member => member.IsOverride))
+            {
+                return value;
+            }
+
+            // Any other ToString may return null, which + would print as "null".
+            return OrEmpty(CallToString(objectType, value, arg));
+        }
+
+        private static MethodCallExpression CallToString(TypeSymbol declaringType, ExpressionSer instance, SerializationContext arg)
+            => new MethodCallExpression
+            {
+                Method = arg.SymbolSerializer.GetMethodSpecId(declaringType
+                    .GetMembers(WellKnownMemberNames.ObjectToString)
+                    .OfType<MethodSymbol>()
+                    .Single(m => m.ParameterCount == 0)),
+                Instance = instance,
+                Arguments = new List<MethodCallArg>()
+            };
+
+        // Stage 2 emits no JS object for these enums, so nothing may name the type.
+        private static bool HasNoRuntimeType(TypeSymbol type)
+            => type.IsEnumType()
+                && type.GetAttributes().Any(attribute => attribute.AttributeClass.ToDisplayString()
+                    is "System.Runtime.CompilerServices.ExtendedAttribute"
+                    or "System.Runtime.CompilerServices.ImportedTypeAttribute"
+                    or "System.Runtime.CompilerServices.JsonTypeAttribute");
 
         public override AstBase VisitIsOperator(BoundIsOperator node, SerializationContext arg)
             => new IsExpression
@@ -2875,7 +2994,8 @@
                     BoundConstantPattern constPattern =>
                         new ConstantPattern
                         {
-                            ConstantExpression = GetConstLiteral(constPattern.ConstantValue) as ExpressionSer
+                            ConstantExpression = KeepEnumType(constPattern, GetConstLiteral(constPattern.ConstantValue) as ExpressionSer, arg),
+                            RejectsNull = true
                         },
 
                     BoundDeclarationPattern declarationPattern =>
@@ -2886,6 +3006,8 @@
                                 : null,
 
                             DeclaredType = arg.SymbolSerializer.GetTypeSpecId(declarationPattern.DeclaredType.Type),
+
+                            RejectsNull = RejectsNull(declarationPattern),
 
                             When = switchArm.WhenClause != null
                                 ? (ExpressionSer)Visit(switchArm.WhenClause, arg)
@@ -2911,10 +3033,36 @@
                         + "Track via docs/language/csharp9-13-status.md.");
                 }
 
+                if (switchArm.WhenClause != null && pattern is ConstantPattern)
+                {
+                    // `C when g` is written as `C and var _ when g`: a guard field on ConstantPattern
+                    // would change the layout and break DLLs of older compilers.
+                    pattern = new BinaryPattern
+                    {
+                        Left = pattern,
+                        Right = new DeclarationPattern
+                        {
+                            DeclaredType = arg.SymbolSerializer.GetTypeSpecId(
+                                arg.Compilation.GetSpecialType(SpecialType.System_Object)),
+                            When = (ExpressionSer)Visit(switchArm.WhenClause, arg),
+                        },
+                    };
+                }
+
                 var expr = Visit(switchArm.Value, arg) as ExpressionSer;
 
                 exprs.Add(expr);
                 arms.Add(pattern);
+            }
+
+            // Roslyn throws when no arm matches; without this arm Stage 2 ends the chain in null.
+            // A missing constructor is reported by Roslyn itself (CS0656).
+            if (node.DefaultLabel != null
+                && arg.Compilation.GetWellKnownTypeMember(WellKnownMember.System_InvalidOperationException__ctor) is MethodSymbol ctor)
+            {
+                var thrown = new BoundObjectCreationExpression(node.Syntax, ctor);
+                arms.Add(new DiscardPattern());
+                exprs.Add((ExpressionSer)Visit(new BoundThrowExpression(node.Syntax, thrown, null), arg));
             }
 
             return new SwitchExpression

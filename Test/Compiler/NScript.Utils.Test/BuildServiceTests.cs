@@ -244,6 +244,66 @@ namespace NScript.Utils.Test
         }
 
         /// <summary>
+        /// #169: the compile must stop on the unsupported hole. Past it, the serializer can only
+        /// throw, which ends the process. The fixed file must then compile in the same daemon.
+        /// </summary>
+        [TestMethod]
+        public void Daemon_Compile_FormatHole_IsABuildError_AndKeepsServing()
+        {
+            var project = NewTempDir();
+            var host = NewHost(TimeSpan.FromMinutes(5), out var pipeName);
+            var serve = new Thread(() => host.Serve());
+            serve.Start();
+            try
+            {
+                ServiceResponse Compile(string hole, string call = "M")
+                {
+                    WriteFile(
+                        project,
+                        "C.cs",
+                        "public class C { public void B(int n) { " + call + "($\"" + hole + "\"); } public void M(string s) { }"
+                            + " [System.Diagnostics.Conditional(\"DROPPED\")] public void Omitted(string s) { } }");
+                    return Send(
+                        pipeName,
+                        ServiceProtocol.KindCompile,
+                        project,
+                        "/noconfig",
+                        "/nostdlib+",
+                        "/target:library",
+                        "/out:out.dll",
+                        "/reference:" + typeof(object).Assembly.Location,
+                        "C.cs");
+                }
+
+                foreach (var hole in new[] { "{n:X2}", "{n,5}" })
+                {
+                    var rejected = Compile(hole);
+                    Assert.IsFalse(rejected.InternalError, "The daemon failed the compile: " + rejected.Message);
+                    Assert.AreEqual(1, rejected.ExitCode, rejected.Stdout + rejected.Stderr);
+                    StringAssert.Contains(rejected.Stdout, "C.cs(1,");
+                    StringAssert.Contains(rejected.Stdout, "error NSC0169");
+                    Assert.IsFalse(File.Exists(Path.Combine(project, "out.dll")));
+                }
+
+                // PR #172: C# drops the call to a [Conditional] method, so nothing reads this hole.
+                var omitted = Compile("{n:X2}", "Omitted");
+                Assert.IsFalse(omitted.InternalError, "The daemon failed the compile: " + omitted.Message);
+                Assert.AreEqual(0, omitted.ExitCode, omitted.Stdout + omitted.Stderr + omitted.Message);
+                Assert.IsTrue(File.Exists(Path.Combine(project, "out.dll")));
+
+                var accepted = Compile("text");
+                Assert.IsFalse(accepted.InternalError, "The daemon failed the compile: " + accepted.Message);
+                Assert.AreEqual(0, accepted.ExitCode, accepted.Stdout + accepted.Stderr + accepted.Message);
+            }
+            finally
+            {
+                Send(pipeName, ServiceProtocol.KindStop, project);
+                Assert.IsTrue(serve.Join(HostLoadWait), "Stop must end Serve.");
+                Directory.Delete(project, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Cs2Jsc hosts the daemon for <c>service ...</c> and for the SDK's <c>cs2jsc service ...</c>;
         /// it printed usage for the second.
         /// </summary>

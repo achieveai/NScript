@@ -1582,6 +1582,12 @@ namespace Sunlight.Framework.Observables
         {
             if (string.IsNullOrEmpty(expression) || _clrContext == null) return;
 
+            // JS calls toString on an object operand of a string + itself, so no C# call records the use.
+            if (BindingExpressionConverter.HasObjectPlus(expression, path => IsPrimitivePath(
+                    path, modelTypeName, controlTypeName, itemTypeName, itemVariableName)))
+                _runtimeScopeManager.ResolveVirtualMethod(
+                    _runtimeScopeManager.Context.KnownReferences.ToStringMethod, _runtimeScopeManager.Scope, null);
+
             foreach (var invocation in BindingExpressionConverter.CollectInvocations(expression))
             {
                 var method = ResolveBindingInvocationMethod(
@@ -1658,6 +1664,28 @@ namespace Sunlight.Framework.Observables
                 currentType = SafeResolve(property.PropertyType);
             }
         }
+
+        /// <summary>
+        /// True when a name path (<c>Model.Name</c>, a loop variable) is a string, a number, a bool, a char
+        /// or an enum: a value JS turns into text without a toString of ours. False when it does not resolve.
+        /// Types are found by full name, as the emitter finds them: a short name could pick another type.
+        /// </summary>
+        private bool IsPrimitivePath(IReadOnlyList<string> path, string modelTypeName, string controlTypeName,
+            string itemTypeName, string itemVariableName)
+        {
+            var root = _typeHelper.FindTypeDefinition(ResolveBindingRootTypeName(
+                path[0], modelTypeName, controlTypeName, itemTypeName, itemVariableName));
+            var definition = path.Count == 1 || root == null
+                ? root
+                : SafeResolve(_typeHelper.FindPropertyPath(root, path.Skip(1))?.PropertyType);
+            return definition != null && (definition.IsEnum || PrimitiveTypeNames.Contains(definition.FullName));
+        }
+
+        private static readonly HashSet<string> PrimitiveTypeNames = new HashSet<string>
+        {
+            "System.String", "System.Boolean", "System.Char", "System.SByte", "System.Byte", "System.Int16",
+            "System.UInt16", "System.Int32", "System.UInt32", "System.Int64", "System.UInt64", "System.Single", "System.Double",
+        };
 
         /// <summary>
         /// Declared type name of a binding root: <c>Model</c>, <c>Control</c>, or the enclosing
@@ -1896,7 +1924,7 @@ namespace Sunlight.Framework.Observables
             var segments = loop.CollectionExpression.Split('.');
             var rootTypeName = ResolveBindingRootTypeName(
                 segments[0], modelTypeName, controlTypeName, itemTypeName, itemVariableName);
-            var rootType = FindSubControlTypeInAssemblies(rootTypeName);
+            var rootType = _typeHelper.FindTypeDefinition(rootTypeName);
             return CecilTypeHelper.CollectionItemTypeName(
                 _typeHelper.FindPropertyPath(rootType, segments.Skip(1)));
         }

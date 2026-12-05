@@ -7,6 +7,7 @@
 namespace Sunlight.Framework.Test
 {
     using System;
+    using System.Collections.Generic;
     using System.Runtime.CompilerServices;
     using System.Web;
     using System.Web.Html;
@@ -320,6 +321,59 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(new URL("https://user@a.test/").Password, "", "no password with a user only");
         }
 
+        // #165: an element type with no HTML* script name compiles to a global that no browser has.
+        [Test]
+        public static void ElementTypesMapToBrowserConstructors(Assert assert)
+        {
+            CheckConstructor(assert, "a", "AnchorElement", () => typeof(AnchorElement));
+            CheckConstructor(assert, "area", "AreaElement", () => typeof(AreaElement));
+            CheckConstructor(assert, "audio", "AudioElement", () => typeof(AudioElement));
+            CheckConstructor(assert, "canvas", "CanvasElement", () => typeof(CanvasElement));
+            CheckConstructor(assert, "input", "CheckBoxElement", () => typeof(CheckBoxElement));
+            CheckConstructor(assert, "div", "DivElement", () => typeof(DivElement));
+            CheckConstructor(assert, "input", "FileInputElement", () => typeof(FileInputElement));
+            CheckConstructor(assert, "form", "FormElement", () => typeof(FormElement));
+            CheckConstructor(assert, "iframe", "IFrameElement", () => typeof(IFrameElement));
+            CheckConstructor(assert, "img", "ImageElement", () => typeof(ImageElement));
+            CheckConstructor(assert, "input", "InputElement", () => typeof(InputElement));
+            CheckConstructor(assert, "map", "MapElement", () => typeof(MapElement));
+            CheckConstructor(assert, "option", "OptionElement", () => typeof(OptionElement));
+            CheckConstructor(assert, "script", "ScriptElement", () => typeof(ScriptElement));
+            CheckConstructor(assert, "select", "SelectElement", () => typeof(SelectElement));
+            CheckConstructor(assert, "source", "SourceElement", () => typeof(SourceElement));
+            CheckConstructor(assert, "td", "TableCellElement", () => typeof(TableCellElement));
+            CheckConstructor(assert, "th", "TableCellElement", () => typeof(TableCellElement));
+            CheckConstructor(assert, "table", "TableElement", () => typeof(TableElement));
+            CheckConstructor(assert, "tr", "TableRowElement", () => typeof(TableRowElement));
+            CheckConstructor(assert, "tbody", "TableSectionElement", () => typeof(TableSectionElement));
+            CheckConstructor(assert, "textarea", "TextAreaElement", () => typeof(TextAreaElement));
+            CheckConstructor(assert, "input", "TextElement", () => typeof(TextElement));
+            CheckConstructor(assert, "video", "VideoElement", () => typeof(VideoElement));
+        }
+
+        // #165: the bundle creates a literal new List<TextAreaElement>() type while it loads, so a
+        // bad name there stops every test. The generic method reads the name inside this test.
+        [Test]
+        public static void ListsOfElementTypesHoldElements(Assert assert)
+        {
+            CheckList(assert, "input", "InputElement", () => ListHolding<InputElement>("input"));
+            CheckList(assert, "textarea", "TextAreaElement", () => ListHolding<TextAreaElement>("textarea"));
+            CheckList(assert, "table", "TableElement", () => ListHolding<TableElement>("table"));
+        }
+
+        // An element type has no type id of its own, and lists of two of them are two types (PR #172).
+        [Test]
+        public static void ListsOfElementTypesAreTheirOwnTypes(Assert assert)
+        {
+            object list = new List<TextAreaElement>();
+            assert.IsTrue(list is List<TextAreaElement>, "List<TextAreaElement> is itself");
+            assert.IsTrue(!(list is List<TableElement>), "List<TextAreaElement> is not List<TableElement>");
+            assert.IsTrue(!(list is List<Element>), "List<TextAreaElement> is not List<Element>");
+            assert.IsTrue(IsListOf<TextAreaElement>(list), "a generic method sees the same type");
+            assert.IsTrue(!IsListOf<TableElement>(list), "a generic method sees the other type");
+            assert.IsTrue(!IsListOf<InputElement>(new List<Element>()), "List<Element> is not List<InputElement>");
+        }
+
         [Test]
         public static void ScrollIntoViewOptionsIsPlainObject(Assert assert)
         {
@@ -467,6 +521,49 @@ namespace Sunlight.Framework.Test
                 done();
             });
         }
+
+        // The type is read inside the delegate, so one bad name does not hide the others.
+        private static void CheckConstructor(Assert assert, string tag, string typeName, Func<Type> getType)
+        {
+            string message = typeName + " is the constructor of <" + tag + ">";
+            try
+            {
+                object type = getType();
+                assert.IsTrue(type == ConstructorOf(Window.Instance.Document.CreateElement(tag)), message);
+            }
+            catch (Exception ex)
+            {
+                assert.IsTrue(false, message + ": " + ex.Message);
+            }
+        }
+
+        private static void CheckList(Assert assert, string tag, string typeName, Func<Element> readBack)
+        {
+            string message = "List<" + typeName + "> gives back the <" + tag + ">";
+            try
+            {
+                assert.StrictEqual(readBack().TagName.ToLowerCase(), tag, message);
+            }
+            catch (Exception ex)
+            {
+                assert.IsTrue(false, message + ": " + ex.Message);
+            }
+        }
+
+        private static bool IsListOf<T>(object list)
+        {
+            return list is List<T>;
+        }
+
+        private static Element ListHolding<T>(string tag) where T : Element
+        {
+            var list = new List<T>();
+            list.Add((T)Window.Instance.Document.CreateElement(tag));
+            return list[0];
+        }
+
+        [Script("return node.constructor;")]
+        private static extern object ConstructorOf(Node node);
 
         [Script("return t;")]
         private static extern Promise<T> AsPromise<T>(System.Threading.Task<T> t);

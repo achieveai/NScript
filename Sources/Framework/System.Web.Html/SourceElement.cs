@@ -12,7 +12,7 @@ namespace System.Web.Html
     /// <summary>
     /// Definition for SourceElement.
     /// </summary>
-    [IgnoreNamespace, ScriptName("HTMLSouceElement")]
+    [IgnoreNamespace, ScriptName("HTMLSourceElement")]
     public class SourceElement : Element
     {
         /// <summary>

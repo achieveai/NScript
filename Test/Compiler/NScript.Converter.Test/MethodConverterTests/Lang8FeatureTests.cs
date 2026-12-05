@@ -28,6 +28,7 @@ namespace NScript.Converter.Test.MethodConverterTests
         [DataRow(TestClassNameStr, "IsVarPattern", "IsVarPattern.js", TestType.All, false)]
         [DataRow(TestClassNameStr, "SwitchConstantExpression", "SwitchConstantExpression.js", TestType.All, false)]
         [DataRow(TestClassNameStr, "SwitchEnumExpression", "SwitchEnumExpression.js", TestType.All, false)]
+        [DataRow(TestClassNameStr, "SwitchBoolExpression", "SwitchBoolExpression.js", TestType.All, false)]
         [DataRow(TestClassNameStr, "TestAsyncForEach", "TestAsyncForEach.js", TestType.All, false)]
         public void TestMcs(
             string className,

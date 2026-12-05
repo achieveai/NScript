@@ -20,4 +20,4 @@
 
 Bug fixes:
 1. Generic get only properties doesn't work
-2. Fix throw expressions code generation
+2. Throw expressions: `this` in the thrown value can be the wrong object, and `await` in it gives JS that does not load (the value is thrown inside a plain `function`, ThrowExpressionConverter)

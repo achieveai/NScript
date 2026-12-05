@@ -11,7 +11,7 @@ namespace System.Web.Html
     /// <summary>
     /// Definition for AnchorElement
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("HTMLAnchorElement")]
     public sealed class AnchorElement : Element
     {
         private extern AnchorElement();

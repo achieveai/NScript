@@ -76,6 +76,15 @@
                 return -1;")]
         public extern static int Compare(string s1, string s2);
 
+        // Unlike Compare, null sorts before the empty string.
+        public static int CompareOrdinal(string strA, string strB)
+        {
+            if (object.IsNullOrUndefined(strA))
+            { return object.IsNullOrUndefined(strB) ? 0 : -1; }
+
+            return object.IsNullOrUndefined(strB) ? 1 : String.Compare(strA, strB);
+        }
+
         [Script(@"
             if (ignoreCase)
             {
@@ -117,7 +126,8 @@
         [Script(@"return s1.@{[mscorlib]System.Object::ToString()}() + s2.@{[mscorlib]System.Object::ToString()}() + s3.@{[mscorlib]System.Object::ToString()}() + s4.@{[mscorlib]System.Object::ToString()}();")]
         public extern static string Concat(object s1, object s2, object s3, object s4);
 
-        [Script(@"return strings.@{[mscorlib]System.ArrayG`1::innerArray}.join('');")]
+        // join calls toString itself. Naming it here keeps the overrides in the bundle.
+        [Script(@"return strings.@{[mscorlib]System.Object::ToString()} && strings.@{[mscorlib]System.ArrayG`1::innerArray}.join('');")]
         public extern static string Concat(params object[] strings);
 
         [MakeStaticUsage]
@@ -152,7 +162,7 @@
                           return '';
                       }
 
-                      return value.toString();
+                      return value.@{[mscorlib]System.Object::ToString()}();
                   });
             ")]
         public extern static string Format(string format, params object[] values);

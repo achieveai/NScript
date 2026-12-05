@@ -297,3 +297,22 @@ namespace Sunlight.Framework.UI.Test
         { get; set; }
     }
 }
+
+namespace Other
+{
+    /// <summary>Shares its short name with the global Real: a skin's <c>@model Real</c> names the global one.</summary>
+    public class Real : Sunlight.Framework.Observables.ObservableObject
+    {
+        public string Value { get; set; }
+
+        public Sunlight.Framework.Observables.ObservableCollection<string> Items { get; set; }
+    }
+}
+
+/// <summary>A model in no namespace, whose Value JS turns into text with our toString (RazorLivePatchTests).</summary>
+public class Real : Sunlight.Framework.Observables.ObservableObject
+{
+    public object Value { get; set; }
+
+    public Sunlight.Framework.Observables.ObservableCollection<object> Items { get; set; }
+}
