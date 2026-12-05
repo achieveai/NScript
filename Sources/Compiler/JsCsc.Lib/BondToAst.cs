@@ -819,7 +819,23 @@ namespace JsCsc.Lib
                 var handlerBlock = WrapVariableCollection(
                     (vc) =>
                     {
-                        var handlerScopeBlock = GetScopeBlock(handlerObj.Block);
+                        // A `when` filter opens the block (O2); it reads the block's variables.
+                        Expression filter = null;
+                        var blockObj = handlerObj.Block;
+                        if (blockObj.Statements?.Count > 0
+                            && blockObj.Statements[0] is Serialization.ThrowStatement { IsExceptionFilter: true } marker)
+                        {
+                            filter = ParseExpression(marker.Expression);
+                            blockObj = new Serialization.ExplicitBlockSer
+                            {
+                                Location = blockObj.Location,
+                                Id = blockObj.Id,
+                                LocalFunctions = blockObj.LocalFunctions,
+                                Statements = blockObj.Statements.Skip(1).ToList()
+                            };
+                        }
+
+                        var handlerScopeBlock = GetScopeBlock(blockObj);
                         var exceptionVariable =
                             ParseLocalVariable(handlerObj.LocalVariable);
 
@@ -845,7 +861,8 @@ namespace JsCsc.Lib
                                         null,
                                         exceptionVariable)
                                 : null,
-                            handlerScopeBlock);
+                            handlerScopeBlock,
+                            filter);
                     },
                     handlerObj.Block.Id,
                     false);

@@ -35,12 +35,11 @@ namespace NScript.Converter.StatementsConverter
             TryCatchFinally statement)
         {
             var catchBlocks = statement.Handlers.Where(handler => handler.IsCatchBlock).ToList();
-            JST.CatchHandler catchHandler = catchBlocks.Count switch
-            {
-                0 => null,
-                1 => TryCatchFinallyConverter.ConvertCatchHandler(converter, catchBlocks[0]),
-                _ => TryCatchFinallyConverter.ConvertCatchChain(converter, catchBlocks),
-            };
+            JST.CatchHandler catchHandler = catchBlocks.Count == 0
+                ? null
+                : catchBlocks.Count == 1 && catchBlocks[0].Filter == null
+                    ? TryCatchFinallyConverter.ConvertCatchHandler(converter, catchBlocks[0])
+                    : TryCatchFinallyConverter.ConvertCatchChain(converter, catchBlocks);
             JST.ScopeBlock finallyBlock = null;
 
             if (!statement.Handlers[statement.Handlers.Count - 1].IsCatchBlock)
@@ -188,11 +187,13 @@ namespace NScript.Converter.StatementsConverter
         }
 
         /// <summary>
-        /// Converts several catch blocks to one JS catch. Its parameter takes the caught value, and
-        /// `if` / `else if` give it to the first block whose type it has; no match throws it again:
-        /// <c>catch (t) { if (t instanceof A) { a = t; ... } else if (t instanceof B) { ... } else throw t; }</c>.
-        /// A block with no type test (<c>Exception</c>, or a type with no run-time type) takes
-        /// everything, so the blocks after it never run.
+        /// Converts several catch blocks, or one with a `when` filter, to one JS catch. Its parameter takes
+        /// the caught value, and `if` / `else if` give it to the first block whose type it has and whose
+        /// filter is true; no match throws it again:
+        /// <c>catch (t) { if (t instanceof A) { a = t; ... } else if (t instanceof B &amp;&amp; (b = t, f(b))) { ... } else throw t; }</c>.
+        /// A block with no type test and no filter (<c>Exception</c>, or a type with no run-time type)
+        /// takes everything, so the blocks after it never run. Unlike .NET, a filter runs after the
+        /// finally blocks inside the try, and an exception it throws is not taken as false.
         /// </summary>
         /// <param name="converter">The converter.</param>
         /// <param name="handlers">The catch blocks, in order.</param>
@@ -214,6 +215,7 @@ namespace NScript.Converter.StatementsConverter
                     try
                     {
                         var statements = new List<JST.Statement>();
+                        JST.Expression bind = null;
                         if (handler.CatchVariable != null)
                         {
                             var variable = (JST.IdentifierExpression)ExpressionConverterBase.Convert(
@@ -227,15 +229,42 @@ namespace NScript.Converter.StatementsConverter
                                 captured.Add(variable.Identifier);
                             }
 
-                            statements.Add(new JST.ExpressionStatement(
+                            bind = new JST.BinaryExpression(
                                 handler.Location,
                                 converter.Scope,
-                                new JST.BinaryExpression(
+                                JST.BinaryOperator.Assignment,
+                                variable,
+                                new JST.IdentifierExpression(caught, converter.Scope));
+                        }
+
+                        JST.Expression test = TryCatchFinallyConverter.HasTypeTest(converter, handler.CatchType)
+                            ? TryCatchFinallyConverter.CreateIsInstance(
+                                converter,
+                                handler,
+                                new JST.IdentifierExpression(caught, converter.Scope))
+                            : null;
+
+                        // The filter reads the variable, so the test sets it: `t instanceof A && (a = t, filter)`.
+                        if (handler.Filter != null)
+                        {
+                            var filter = ExpressionConverterBase.Convert(converter, handler.Filter);
+                            if (bind != null)
+                            {
+                                filter = new JST.ExpressionsList(handler.Location, converter.Scope, bind, filter);
+                            }
+
+                            test = test == null
+                                ? filter
+                                : new JST.BinaryExpression(
                                     handler.Location,
                                     converter.Scope,
-                                    JST.BinaryOperator.Assignment,
-                                    variable,
-                                    new JST.IdentifierExpression(caught, converter.Scope))));
+                                    JST.BinaryOperator.LogicalAnd,
+                                    test,
+                                    filter);
+                        }
+                        else if (bind != null)
+                        {
+                            statements.Add(new JST.ExpressionStatement(handler.Location, converter.Scope, bind));
                         }
 
                         statements.AddRange(TryCatchFinallyConverter.ToScopeBlock(
@@ -245,14 +274,7 @@ namespace NScript.Converter.StatementsConverter
                                 handler.Block,
                                 handler.CatchVariable?.Variable as LocalVariable)).Statements);
 
-                        arms.Add((
-                            TryCatchFinallyConverter.HasTypeTest(converter, handler.CatchType)
-                                ? TryCatchFinallyConverter.CreateIsInstance(
-                                    converter,
-                                    handler,
-                                    new JST.IdentifierExpression(caught, converter.Scope))
-                                : null,
-                            new JST.ScopeBlock(handler.Location, converter.Scope, statements)));
+                        arms.Add((test, new JST.ScopeBlock(handler.Location, converter.Scope, statements)));
                     }
                     finally
                     {

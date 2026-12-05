@@ -479,20 +479,39 @@
         public override AstBase VisitCatchBlock(BoundCatchBlock node, SerializationContext arg)
         {
             _ = scopeBlockStack.AddFirst((++id, node, new List<string>()));
+            var blockId = id;
             try
             {
+                if (node.ExceptionFilterPrologueOpt != null)
+                {
+                    throw new NotImplementedException("exception filter prologue");
+                }
+
+                var statements = new List<StatementSer>();
+
+                // A `when` filter opens the block, marked so it is not read as a throw (O2).
+                if (node.ExceptionFilterOpt != null)
+                {
+                    statements.Add(new ThrowStatement
+                    {
+                        Location = node.ExceptionFilterOpt.Syntax.Location.GetSerLoc(),
+                        IsExceptionFilter = true,
+                        Expression = (ExpressionSer)Visit(node.ExceptionFilterOpt, arg)
+                    });
+                }
+
+                statements.AddRange(node
+                    .Body
+                    .Statements
+                    .Select(_ => VisitToStatement(_, arg))
+                    .Where(_ => _ != null));
                 return new CatchBlock
                 {
                     Block = new ExplicitBlockSer
                     {
-                        Id = id,
+                        Id = blockId,
                         LocalFunctions = scopeBlockStack.First.Value.localFunctions,
-                        Statements = node
-                            .Body
-                            .Statements
-                            .Select(_ => VisitToStatement(_, arg))
-                            .Where(_ => _ != null)
-                            .ToList()
+                        Statements = statements
                     },
                     CatchType = !TypeSymbol.Equals(node.ExceptionTypeOpt, null)
                         ? arg.SymbolSerializer.GetTypeSpecId(node.ExceptionTypeOpt)

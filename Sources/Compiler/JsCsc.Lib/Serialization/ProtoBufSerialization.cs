@@ -1106,7 +1106,11 @@ namespace JsCsc.Lib.Serialization
     public class ThrowStatement
         : StatementSer
     {
-        public bool NoUse { get; set; }
+        /// <summary>
+        /// Set when this is not a throw but the `when` filter of the catch block it opens: <see cref="Expression"/>
+        /// is the filter (O2). Renamed from an unused slot, so the layout is unchanged and older DLLs read false.
+        /// </summary>
+        public bool IsExceptionFilter { get; set; }
 
         public ExpressionSer Expression { get; set; }
     }

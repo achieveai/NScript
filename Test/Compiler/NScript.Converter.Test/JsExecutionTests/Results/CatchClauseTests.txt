@@ -11,3 +11,11 @@ chain any CEc any
 chain rethrow re:CE Ex
 chain captured CEc Exf
 chain T T:ANE Ex:FE
+filter x other:y Ex
+filter miss x out:y
+filter no type took out 2
+filter finally long! !out FE! 3
+filter order ANE AE-a AE any
+filter declares a:a e:b
+filter captured xx other:y
+filter rethrow CEx
