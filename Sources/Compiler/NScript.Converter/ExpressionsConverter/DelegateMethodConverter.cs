@@ -30,7 +30,11 @@ namespace NScript.Converter.ExpressionsConverter
             List<JST.Expression> genericArguments = new List<JST.Expression>();
             var location = expression.Location;
 
-            if (expression.Method.MethodReference.IsGenericInstance)
+            // As a direct call does, an [IgnoreGenericArguments] method gets no type arguments (O19).
+            bool passesGenericArguments = expression.Method.MethodReference.IsGenericInstance
+                && converter.RuntimeManager.Context.HasGenericArguments(expression.Method.MethodReference);
+
+            if (passesGenericArguments)
             {
                 GenericInstanceMethod genericMethodInstance = (GenericInstanceMethod)expression.Method.MethodReference;
                 foreach (var genericType in genericMethodInstance.GenericArguments)
@@ -45,7 +49,7 @@ namespace NScript.Converter.ExpressionsConverter
 
             if (!expression.Method.MethodReference.HasThis)
             {
-                if (expression.Method.MethodReference.IsGenericInstance)
+                if (passesGenericArguments)
                 {
                     List<JST.Expression> args = new List<JST.Expression>();
                     var methodIdentifiers =

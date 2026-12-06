@@ -92,8 +92,8 @@ formalParameterList
     ;
 
 functionBody
-    : '{' SkipSpace* body=sourceElements SkipSpace* '}'
-        -> ^(FUNCTION_BODY $body)
+    : '{' SkipSpace* (body=sourceElements SkipSpace*)? '}'
+        -> ^(FUNCTION_BODY $body?)
     ;
 
 // statements

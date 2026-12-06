@@ -1,4 +1,4 @@
-// $ANTLR 3.3.0.7239 JavaScript.g3 2026-11-04 13:12:55
+// $ANTLR 3.3.0.7239 JavaScript.g3 2026-12-03 14:14:43
 
 // The variable 'variable' is assigned but its value is never used.
 #pragma warning disable 219

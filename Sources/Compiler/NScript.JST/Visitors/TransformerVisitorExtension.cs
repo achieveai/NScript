@@ -371,9 +371,9 @@
                 self.DispatchExpression(switchBlockStatement.Key),
                 switchBlockStatement.CaseBlocks
                     .Select(caseBlock =>
+                        // A null label is `default:`.
                         (caseBlock.cases
                             .Select(self.DispatchExpression)
-                            .Where(item => item != null)
                             .ToList(),
                         self.DispatchStatement(caseBlock.block)))
                     .ToList());
@@ -408,7 +408,8 @@
                 varInitializerStatement.Initializers
                     .Select(self.DispatchExpression)
                     .Where(i => i != null)
-                    .ToList());
+                    .ToList(),
+                varInitializerStatement.IsBlockScoped);
 
         public static Statement VisitWhileLoopExt(this ITransformerVisitor self, WhileLoop whileLoop)
             => new WhileLoop(

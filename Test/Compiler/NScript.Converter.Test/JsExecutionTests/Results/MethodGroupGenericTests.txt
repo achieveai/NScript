@@ -1,0 +1,5 @@
+direct ignored x
+group ignored x
+stored ignored x
+normal normal x T
+instance ignored obj x

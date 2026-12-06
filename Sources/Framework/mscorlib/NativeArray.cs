@@ -332,7 +332,7 @@ namespace System
         public extern Int16Array(NativeArray<short> arr);
     }
 
-    [ScriptName("UInt16Array"), IgnoreNamespace, ImportedType]
+    [ScriptName("Uint16Array"), IgnoreNamespace, ImportedType]
     public class Uint16Array : NativeArray<ushort>
     {
         public extern Uint16Array();

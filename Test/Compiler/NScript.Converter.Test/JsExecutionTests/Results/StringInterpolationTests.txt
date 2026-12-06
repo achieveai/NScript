@@ -44,6 +44,18 @@ falsy [0] [false] [] [0]
 /a+/ /a+/. [object Object] function
 imported 2 1
 extended 2 1 2 []
+boxed 22122null2
+unboxed 22
+cast 111
+is not falsefalsefalse
+item 2
+item 2
+array 212 list 12 default 0
+array is truetruefalsefalse
+generic 22
+interface 2112e2a2
+base truefalse
+int 1truefalseSystem.Int32
 tuples [object Object] [object Object] [object Object] [object Object] []
 structs [object Object] [object Object] [object Object] [object Object]
 T tuple [[object Object]]

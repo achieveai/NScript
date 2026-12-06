@@ -203,6 +203,7 @@
             this.@{[mscorlib]System.Type::IsStruct} = true;
             this.@{[mscorlib]System.Type::FullName} = typeName;
             this.@{[mscorlib]System.Type::BaseType} = @{[mscorlib]System.ValueType};
+            if (this.prototype) this.prototype.constructor = this;
             if (this.prototype) this.prototype.toJSON = @{[mscorlib]System.Type::BoxToJson()};
             this.@{[mscorlib]System.Type::interfaces} = interfaces;
             if (!@{[mscorlib]System.Type::typeMapping}) { @{[mscorlib]System.Type::typeMapping} = {}; }
@@ -230,7 +231,9 @@
 
         [Script(@"
             this.@{[mscorlib]System.Type::IsEnum} = true;
+            this.@{[mscorlib]System.Type::IsStruct} = true;
             this.@{[mscorlib]System.Type::FullName} = typeName;
+            if (this.prototype) this.prototype.constructor = this;
             this.@{[mscorlib]System.Type::isFlagEnum} = isFlag;
             this.@{[mscorlib]System.Type::BaseType} = @{[mscorlib]System.Enum};
             var enumStrToValueMap = this.@{[mscorlib]System.Type::enumStrToValueMap};
@@ -285,8 +288,10 @@
             else return function() { return null; };")]
         private extern static object GetDefaultConstructor(Type type);
 
+        // An enum is a bare number at run time, so its default is 0 (O10).
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsStruct}) return type.@{[mscorlib]System.Type::GetDefaultValue()}();
+            if (type.@{[mscorlib]System.Type::IsEnum}) return 0;
             return null;")]
         private extern static object GetDefaultValueStatic(Type type);
 

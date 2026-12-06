@@ -37,11 +37,9 @@
             return typeof rv === 'undefined' ? value.toString() : rv;")]
         public extern static string ToString(Type enumType, int value);
 
-        [Script(@"
-            var enumType = this.@{[mscorlib]System.Object::Constructor};
-            var value = this.@{[mscorlib]System.Type::boxedValue};
-            var rv = enumType.@{[mscorlib]System.Type::enumValueToStrMap}[value];
-            return typeof rv === 'undefined' ? value.toString() : rv;")]
+        // A boxed enum as text is its number, as an enum is in string + (N27). The value comes
+        // without its box, so the name cannot be looked up here.
+        [Script(@"return this.toString();")]
         public extern override string ToString();
     }
 }

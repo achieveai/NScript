@@ -19,6 +19,12 @@ namespace NScript.Converter.StatementsConverter
     public static class TryCatchFinallyConverter
     {
         /// <summary>
+        /// The catch blocks being converted, innermost first: `throw;` throws what the innermost caught.
+        /// </summary>
+        [System.ThreadStatic]
+        private static Stack<CatchFrame> catchFrames;
+
+        /// <summary>
         /// Converts the specified converter.
         /// </summary>
         /// <param name="converter">The converter.</param>
@@ -28,22 +34,13 @@ namespace NScript.Converter.StatementsConverter
             IMethodScopeConverter converter,
             TryCatchFinally statement)
         {
-            if (statement.Handlers.Count > 2
-                || (statement.Handlers.Count == 2
-                    && statement.Handlers[1].IsCatchBlock))
-            {
-                throw new System.NotSupportedException("Currently we only support catching single object");
-            }
-
-            JST.CatchHandler catchHandler = null;
+            var catchBlocks = statement.Handlers.Where(handler => handler.IsCatchBlock).ToList();
+            JST.CatchHandler catchHandler = catchBlocks.Count == 0
+                ? null
+                : catchBlocks.Count == 1 && catchBlocks[0].Filter == null
+                    ? TryCatchFinallyConverter.ConvertCatchHandler(converter, catchBlocks[0])
+                    : TryCatchFinallyConverter.ConvertCatchChain(converter, catchBlocks);
             JST.ScopeBlock finallyBlock = null;
-
-            if (statement.Handlers[0].IsCatchBlock)
-            {
-                catchHandler = TryCatchFinallyConverter.ConvertCatchHandler(
-                    converter,
-                    statement.Handlers[0]);
-            }
 
             if (!statement.Handlers[statement.Handlers.Count - 1].IsCatchBlock)
             {
@@ -123,11 +120,48 @@ namespace NScript.Converter.StatementsConverter
                             converter.Scope);
                 }
 
-                JST.ScopeBlock catchBlock = TryCatchFinallyConverter.ToScopeBlock(
-                    converter,
-                    StatementConverterBase.Convert(
+                // A catch with no variable rethrows its own parameter; one with a variable keeps a copy,
+                // as the block may assign the variable.
+                var frame = new CatchFrame
+                {
+                    Caught = handler.CatchVariable == null ? catchVariable.Identifier : null
+                };
+
+                (TryCatchFinallyConverter.catchFrames ??= new Stack<CatchFrame>()).Push(frame);
+                JST.ScopeBlock catchBlock;
+                try
+                {
+                    // The catch clause declares its variable afresh each time, so the block does not.
+                    catchBlock = TryCatchFinallyConverter.ToScopeBlock(
                         converter,
-                        handler.Block));
+                        ScopeBlockConverter.Convert(
+                            converter,
+                            handler.Block,
+                            handler.CatchVariable?.Variable as LocalVariable));
+                }
+                finally
+                {
+                    TryCatchFinallyConverter.catchFrames.Pop();
+                }
+
+                if (frame.Caught != null && handler.CatchVariable != null)
+                {
+                    var statements = new List<JST.Statement>
+                    {
+                        new JST.ExpressionStatement(
+                            handler.Location,
+                            converter.Scope,
+                            new JST.BinaryExpression(
+                                handler.Location,
+                                converter.Scope,
+                                JST.BinaryOperator.Assignment,
+                                new JST.IdentifierExpression(frame.Caught, converter.Scope),
+                                catchVariable))
+                    };
+
+                    statements.AddRange(catchBlock.Statements);
+                    catchBlock = new JST.ScopeBlock(catchBlock.Location, catchBlock.Scope, statements);
+                }
 
                 if (TryCatchFinallyConverter.HasTypeTest(converter, handler.CatchType))
                 {
@@ -150,6 +184,196 @@ namespace NScript.Converter.StatementsConverter
             {
                 converter.PopScopeBlock();
             }
+        }
+
+        /// <summary>
+        /// Converts several catch blocks, or one with a `when` filter, to one JS catch. Its parameter takes
+        /// the caught value, and `if` / `else if` give it to the first block whose type it has and whose
+        /// filter is true; no match throws it again:
+        /// <c>catch (t) { if (t instanceof A) { a = t; ... } else if (t instanceof B &amp;&amp; (b = t, f(b))) { ... } else throw t; }</c>.
+        /// A block with no type test and no filter (<c>Exception</c>, or a type with no run-time type)
+        /// takes everything, so the blocks after it never run. Unlike .NET, a filter runs after the
+        /// finally blocks inside the try, and an exception it throws is not taken as false.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="handlers">The catch blocks, in order.</param>
+        /// <returns>The catch handler.</returns>
+        private static JST.CatchHandler ConvertCatchChain(
+            IMethodScopeConverter converter,
+            IList<HandlerBlock> handlers)
+        {
+            // Never released: it is the catch parameter, and every `throw;` in the blocks throws it.
+            var caught = converter.GetTempVariable();
+            var arms = new List<(JST.Expression test, JST.ScopeBlock body)>();
+            var captured = new List<JST.IIdentifier>();
+            (TryCatchFinallyConverter.catchFrames ??= new Stack<CatchFrame>()).Push(new CatchFrame { Caught = caught });
+            try
+            {
+                foreach (var handler in handlers)
+                {
+                    converter.PushScopeBlock(handler.Block);
+                    try
+                    {
+                        var statements = new List<JST.Statement>();
+                        JST.Expression bind = null;
+
+                        // The filter may set a local a lambda in the block captures (`when (e is A a)`), so every
+                        // captured local of the block gets its `let` before the tests, not at the start of the block.
+                        foreach (var local in handler.Block.LocalVariables.Where(local => local.IsHoisted))
+                        {
+                            var identifier = converter.ResolveLocal(local.Name);
+                            if (!captured.Contains(identifier))
+                            {
+                                captured.Add(identifier);
+                            }
+                        }
+
+                        if (handler.CatchVariable != null)
+                        {
+                            var variable = (JST.IdentifierExpression)ExpressionConverterBase.Convert(
+                                converter,
+                                handler.CatchVariable);
+
+                            // A variable a lambda captures gets a `let` for each catch, before the tests.
+                            if (handler.CatchVariable.Variable is LocalVariable { IsHoisted: true }
+                                && !captured.Contains(variable.Identifier))
+                            {
+                                captured.Add(variable.Identifier);
+                            }
+
+                            bind = new JST.BinaryExpression(
+                                handler.Location,
+                                converter.Scope,
+                                JST.BinaryOperator.Assignment,
+                                variable,
+                                new JST.IdentifierExpression(caught, converter.Scope));
+                        }
+
+                        JST.Expression test = TryCatchFinallyConverter.HasTypeTest(converter, handler.CatchType)
+                            ? TryCatchFinallyConverter.CreateIsInstance(
+                                converter,
+                                handler,
+                                new JST.IdentifierExpression(caught, converter.Scope))
+                            : null;
+
+                        // The filter reads the variable, so the test sets it: `t instanceof A && (a = t, filter)`.
+                        if (handler.Filter != null)
+                        {
+                            var filter = ExpressionConverterBase.Convert(converter, handler.Filter);
+                            if (bind != null)
+                            {
+                                filter = new JST.ExpressionsList(handler.Location, converter.Scope, bind, filter);
+                            }
+
+                            test = test == null
+                                ? filter
+                                : new JST.BinaryExpression(
+                                    handler.Location,
+                                    converter.Scope,
+                                    JST.BinaryOperator.LogicalAnd,
+                                    test,
+                                    filter);
+                        }
+                        else if (bind != null)
+                        {
+                            statements.Add(new JST.ExpressionStatement(handler.Location, converter.Scope, bind));
+                        }
+
+                        statements.AddRange(TryCatchFinallyConverter.ToScopeBlock(
+                            converter,
+                            ScopeBlockConverter.Convert(converter, handler.Block, _ => false)).Statements);
+
+                        arms.Add((test, new JST.ScopeBlock(handler.Location, converter.Scope, statements)));
+                    }
+                    finally
+                    {
+                        converter.PopScopeBlock();
+                    }
+                }
+            }
+            finally
+            {
+                TryCatchFinallyConverter.catchFrames.Pop();
+            }
+
+            // Built from the last block up; a block with no test ends the chain.
+            var last = handlers[handlers.Count - 1];
+            JST.ScopeBlock chain = new JST.ScopeBlock(
+                last.Location,
+                converter.Scope,
+                new List<JST.Statement>
+                {
+                    new JST.ThrowStatement(
+                        last.Location,
+                        converter.Scope,
+                        new JST.IdentifierExpression(caught, converter.Scope),
+                        true)
+                });
+            for (int index = arms.Count - 1; index >= 0; index--)
+            {
+                chain = arms[index].test == null
+                    ? arms[index].body
+                    : new JST.ScopeBlock(
+                        handlers[index].Location,
+                        converter.Scope,
+                        new List<JST.Statement>
+                        {
+                            new JST.IfBlockStatement(
+                                handlers[index].Location,
+                                converter.Scope,
+                                arms[index].test,
+                                arms[index].body,
+                                chain)
+                        });
+            }
+
+            if (captured.Count > 0)
+            {
+                var statements = new List<JST.Statement>
+                {
+                    new JST.VarInitializerStatement(
+                        null,
+                        converter.Scope,
+                        captured
+                            .Select(identifier => (JST.Expression)new JST.IdentifierExpression(identifier, converter.Scope))
+                            .ToList(),
+                        true)
+                };
+                statements.AddRange(chain.Statements);
+                chain = new JST.ScopeBlock(chain.Location, converter.Scope, statements);
+            }
+
+            return new JST.CatchHandler(
+                converter.Scope,
+                new JST.IdentifierExpression(caught, converter.Scope),
+                chain,
+                handlers[0].Location);
+        }
+
+        /// <summary>
+        /// Creates `throw;`: it throws again the value the innermost catch caught, even when the block
+        /// has assigned the catch variable since.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="location">The location of the statement.</param>
+        /// <returns>The throw statement.</returns>
+        internal static JST.Statement CreateRethrow(
+            IMethodScopeConverter converter,
+            NScript.Utils.Location location)
+        {
+            if (TryCatchFinallyConverter.catchFrames == null || TryCatchFinallyConverter.catchFrames.Count == 0)
+            {
+                throw new System.InvalidOperationException("`throw;` outside a catch block");
+            }
+
+            // Never released: a catch around this one may still hold its own copy.
+            var frame = TryCatchFinallyConverter.catchFrames.Peek();
+            frame.Caught ??= converter.GetTempVariable();
+            return new JST.ThrowStatement(
+                location,
+                converter.Scope,
+                new JST.IdentifierExpression(frame.Caught, converter.Scope),
+                writeOnNewLine: true);
         }
 
         /// <summary>
@@ -202,6 +426,35 @@ namespace NScript.Converter.StatementsConverter
             IMethodScopeConverter converter,
             HandlerBlock handler,
             JST.IdentifierExpression catchVariable)
+            => new JST.IfBlockStatement(
+                handler.Location,
+                converter.Scope,
+                new JST.UnaryExpression(
+                    handler.Location,
+                    converter.Scope,
+                    JST.UnaryOperator.LogicalNot,
+                    TryCatchFinallyConverter.CreateIsInstance(converter, handler, catchVariable)),
+                new JST.ScopeBlock(
+                    handler.Location,
+                    converter.Scope,
+                    new List<JST.Statement>
+                    {
+                        new JST.ThrowStatement(handler.Location, converter.Scope, catchVariable, true)
+                    }),
+                null);
+
+        /// <summary>
+        /// Creates the test that the caught value has the catch type. An exception class, or the class
+        /// a type parameter stands for, is tested with instanceof alone (see <see cref="CreateTypeTest"/>).
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="handler">The handler.</param>
+        /// <param name="value">The caught value.</param>
+        /// <returns>The test.</returns>
+        private static JST.Expression CreateIsInstance(
+            IMethodScopeConverter converter,
+            HandlerBlock handler,
+            JST.Expression value)
         {
             JST.Expression catchType = JST.IdentifierExpression.Create(
                 handler.Location,
@@ -211,7 +464,7 @@ namespace NScript.Converter.StatementsConverter
                 handler.Location,
                 converter.Scope,
                 JST.BinaryOperator.InstanceOf,
-                catchVariable,
+                value,
                 catchType);
             if (handler.CatchType is GenericParameter)
             {
@@ -231,22 +484,18 @@ namespace NScript.Converter.StatementsConverter
                     isInstance);
             }
 
-            return new JST.IfBlockStatement(
-                handler.Location,
-                converter.Scope,
-                new JST.UnaryExpression(
-                    handler.Location,
-                    converter.Scope,
-                    JST.UnaryOperator.LogicalNot,
-                    isInstance),
-                new JST.ScopeBlock(
-                    handler.Location,
-                    converter.Scope,
-                    new List<JST.Statement>
-                    {
-                        new JST.ThrowStatement(handler.Location, converter.Scope, catchVariable, true)
-                    }),
-                null);
+            return isInstance;
+        }
+
+        /// <summary>
+        /// A catch block being converted.
+        /// </summary>
+        private sealed class CatchFrame
+        {
+            /// <summary>
+            /// Gets or sets the variable that holds the caught value, or null until a `throw;` needs one.
+            /// </summary>
+            public JST.IIdentifier Caught { get; set; }
         }
     }
 }

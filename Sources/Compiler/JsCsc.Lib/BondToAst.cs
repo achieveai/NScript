@@ -466,7 +466,8 @@ namespace JsCsc.Lib
                     ParseStatement(jObject.Iterator),
                     GetScopeBlock(jObject.Loop),
                     variableCollector.GetCapturedVariables(),
-                    variableCollector.GetLocalFunctionVariables());
+                    variableCollector.GetLocalFunctionVariables(),
+                    jObject.RunScoped);
             }
             finally
             { scopeBlockStack.RemoveFirst(); }
@@ -533,18 +534,7 @@ namespace JsCsc.Lib
                         constLabel.RejectsNull),
 
                 Serialization.DeclarationPattern declarationLabel =>
-                    new DeclarationPattern(
-                        _clrContext,
-                        null,
-                        declarationLabel.LocalVariableOpt != null
-                            ? new VariableReference(
-                                _clrContext,
-                                null,
-                                ParseLocalVariable(declarationLabel.LocalVariableOpt))
-                            : null,
-                        DeserializeType(declarationLabel.DeclaredType),
-                        ParseExpression(declarationLabel.When),
-                        declarationLabel.RejectsNull),
+                    ParseDeclarationPattern(declarationLabel, declarationLabel.RejectsNull),
 
                 Serialization.DiscardPattern discardLabel =>
                     new DiscardPattern(_clrContext, LocFromJObject(discardLabel)),
@@ -576,6 +566,20 @@ namespace JsCsc.Lib
             return labelRv;
         }
 
+        private DeclarationPattern ParseDeclarationPattern(Serialization.DeclarationPattern label, bool rejectsNull)
+            => new DeclarationPattern(
+                _clrContext,
+                null,
+                label.LocalVariableOpt != null
+                    ? new VariableReference(
+                        _clrContext,
+                        null,
+                        ParseLocalVariable(label.LocalVariableOpt))
+                    : null,
+                DeserializeType(label.DeclaredType),
+                ParseExpression(label.When),
+                rejectsNull);
+
         private Node ParseSwitchStatement(Serialization.SwitchStatement jObject)
         {
             var variableCollector = new VariableCollector(jObject.BlockId);
@@ -603,37 +607,20 @@ namespace JsCsc.Lib
                     var @case = labelJArray[iLabel];
                     switch (labelJArray[iLabel])
                     {
-                        case Serialization.ConstantPattern sccl:
-                            labels.Add(
-                                new ConstantPattern(_clrContext, LocFromJObject(@case), ParseExpression(sccl.ConstantExpression)));
-                            break;
-
                         case Serialization.DiscardPattern:
                         case null:
                             labels.Add(null);
                             break;
 
                         case Serialization.DeclarationPattern sdcl:
-                            var localVariableOpt = sdcl.LocalVariableOpt != null
-                                ? ParseLocalVariable(sdcl.LocalVariableOpt)
-                                : null;
-
-                            labels.Add(
-                                new DeclarationPattern(_clrContext,
-                                LocFromJObject(@case),
-                                localVariableOpt != null
-                                    ? new VariableReference(
-                                        _clrContext,
-                                        null,
-                                        localVariableOpt)
-                                    : null,
-                                DeserializeType(sdcl.DeclaredType),
-                                ParseExpression(sdcl.When)));
-
+                            // Older DLLs leave RejectsNull unset, and `var x` is written as
+                            // `_ and var x`: the bare form always tests for null.
+                            labels.Add((Pattern)ParseDeclarationPattern(sdcl, rejectsNull: true));
                             break;
 
                         default:
-                            throw new NotImplementedException();
+                            labels.Add((Pattern)ParsePattern(@case));
+                            break;
                     }
                 }
 
@@ -693,7 +680,8 @@ namespace JsCsc.Lib
                             return feLoop;
                         }
 
-                        if (singleStatement is ForLoop forLoop)
+                        // A run-scoped loop keeps the block of its initializer's variables (N20).
+                        if (singleStatement is ForLoop forLoop && !forLoop.RunScoped)
                         {
                             forLoop.MoveVariablesFrom(rv);
                             return forLoop;
@@ -831,7 +819,23 @@ namespace JsCsc.Lib
                 var handlerBlock = WrapVariableCollection(
                     (vc) =>
                     {
-                        var handlerScopeBlock = GetScopeBlock(handlerObj.Block);
+                        // A `when` filter opens the block (O2); it reads the block's variables.
+                        Expression filter = null;
+                        var blockObj = handlerObj.Block;
+                        if (blockObj.Statements?.Count > 0
+                            && blockObj.Statements[0] is Serialization.ThrowStatement { IsExceptionFilter: true } marker)
+                        {
+                            filter = ParseExpression(marker.Expression);
+                            blockObj = new Serialization.ExplicitBlockSer
+                            {
+                                Location = blockObj.Location,
+                                Id = blockObj.Id,
+                                LocalFunctions = blockObj.LocalFunctions,
+                                Statements = blockObj.Statements.Skip(1).ToList()
+                            };
+                        }
+
+                        var handlerScopeBlock = GetScopeBlock(blockObj);
                         var exceptionVariable =
                             ParseLocalVariable(handlerObj.LocalVariable);
 
@@ -857,7 +861,8 @@ namespace JsCsc.Lib
                                         null,
                                         exceptionVariable)
                                 : null,
-                            handlerScopeBlock);
+                            handlerScopeBlock,
+                            filter);
                     },
                     handlerObj.Block.Id,
                     false);

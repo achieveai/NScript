@@ -1,0 +1,11 @@
+discard gotherother
+var discard gotherother
+int bigsmall
+stmt gotherother
+string nulllongshort
+calls 9
+int guard one -
+object guard s -
+guard calls - g7 - 2
+string guard a -
+shared section - two
