@@ -16,7 +16,7 @@
                     throw ""Can't parse "" + s + "" as enum"";
                 }
             }
-            return rv;
+            return new (type)(rv);
             ")]
         public extern static Enum Parse(Type type, string s);
 

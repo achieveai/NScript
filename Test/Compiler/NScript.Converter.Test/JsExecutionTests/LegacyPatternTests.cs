@@ -33,13 +33,14 @@
         /// <summary>
         /// A Stage 1 older than PR #172 left RejectsNull false on a constant pattern. Such a constant keeps
         /// that compiler's === (a box never matches it), so a boxed int 1 matches neither 1 nor E.One; an int or a string still matches.
+        /// An enum box, which was a bare number then, still matches its constant in `is`, an arm, a label and a relational.
         /// </summary>
         [TestCategory("CI")]
         [TestMethod]
         public void OldDll_ConstantWithNoTypeMark_ComparesStrictly()
         {
             JsExecutionHelper.ExecuteScript(
-                "legacyconst:nnnyy",
+                "legacyconst:nnnyy yyyy",
                 ConvertLegacy("LegacyConstantTests", method => Visit(method, ClearTyped)));
         }
 
@@ -114,7 +115,7 @@
             return 0;
         }
 
-        // Clears RejectsNull on a constant pattern, as a library compiled before PR #172 reads it.
+        // Clears RejectsNull on a constant or relational pattern, as a library compiled before PR #172 reads it.
         private static int ClearTyped(object node)
         {
             if (node is ConstantPattern { RejectsNull: true } pattern)
@@ -125,6 +126,17 @@
                 if (pattern.ConstantExpression is TypeCastExpression cast)
                 {
                     pattern.ConstantExpression = cast.Expression;
+                }
+
+                return 1;
+            }
+
+            if (node is RelationalPattern { RejectsNull: true } relational)
+            {
+                relational.RejectsNull = false;
+                if (relational.ConstantExpression is TypeCastExpression relationalCast)
+                {
+                    relational.ConstantExpression = relationalCast.Expression;
                 }
 
                 return 1;

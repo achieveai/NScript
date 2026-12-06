@@ -954,7 +954,27 @@ namespace RealScript
             object one = 1;
             int raw = 1;
             object text = "a";
-            Console.WriteLine("legacyconst:" + (one is 1 ? "y" : "n") + (one is Level.High ? "y" : "n") + (one switch { Level.High => "y", _ => "n" }) + (raw is 1 ? "y" : "n") + (text is "a" ? "y" : "n"));
+            Console.WriteLine("legacyconst:" + (one is 1 ? "y" : "n") + (one is Level.High ? "y" : "n") + (one switch { Level.High => "y", _ => "n" }) + (raw is 1 ? "y" : "n") + (text is "a" ? "y" : "n")
+                + " " + Legacy(Level.High));
+        }
+
+        // An enum variable is boxed as its enum now; that library's constants still find it, as they
+        // found the bare number it used to be.
+        private static string Legacy(Level level)
+        {
+            object boxed = level;
+            string label;
+            switch (boxed)
+            {
+                case Level.High:
+                    label = "y";
+                    break;
+                default:
+                    label = "n";
+                    break;
+            }
+
+            return (boxed is Level.High ? "y" : "n") + (boxed switch { Level.High => "y", _ => "n" }) + label + (boxed is > Level.Low ? "y" : "n");
         }
     }
 }

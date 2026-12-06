@@ -545,7 +545,7 @@ namespace Sunlight.Framework.Test
             assert.Equal(Thrown(() => Array.Copy(new object[] { (Action)(() => { }) }, shapes, 1)).Substring(0, 5), "cast ", "a delegate");
         }
 
-        // The run-time type of an enum has no underlying type, and an enum in an object is a number.
+        // The run-time type of an enum has no underlying type; an enum in an object is a box of its enum.
         [Test]
         public static void CopiesEnums(Assert assert)
         {

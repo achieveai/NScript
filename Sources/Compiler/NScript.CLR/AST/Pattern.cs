@@ -69,16 +69,22 @@ namespace NScript.CLR.AST
     /// </summary>
     public class RelationalPattern : Pattern
     {
-        public RelationalPattern(ClrContext ctx, Location location, BinaryOperator op, Expression constantExpression)
+        public RelationalPattern(ClrContext ctx, Location location, BinaryOperator op, Expression constantExpression, bool typed = false)
             : base(ctx, location)
         {
             Operator = op;
             ConstantExpression = constantExpression;
+            Typed = typed;
         }
 
         public BinaryOperator Operator { get; }
 
         public Expression ConstantExpression { get; }
+
+        /// <summary>
+        /// False for a library compiled before PR #178: it compares the raw value.
+        /// </summary>
+        public bool Typed { get; }
     }
 
     /// <summary>

@@ -148,6 +148,7 @@ namespace NScript.Converter.StatementsConverter
             if (conversionVariant == ConversionVariant.RegularSwitchValue)
             {
                 // JS: switch(12), switch(o), switch(f()), etc.
+                jsSwitchValue = PatternMatcher.LegacySwitchValue(converter, statement, jsSwitchValue);
                 return (jsSwitchValue, jsSwitchValue);
             }
 

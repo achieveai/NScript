@@ -1,0 +1,17 @@
+rel - big int - -
+rels - big int -
+relenum ynn
+cond bdbd
+gen T-TT-T-
+genis T4 T2 Ts -
+gent i5sxe2- oneint-
+parse 2yy
+bind y 51 E2i8 two-i7
+nan yn nand-
+many 1E1s-
+arr 0 1 2 3 ynn
+arrv 1 -1 1 -1 -1
+setnull 0 null
+setbad ice 6
+setok 9 1
+catchloop m2,m2,f1,

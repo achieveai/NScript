@@ -4,8 +4,8 @@
   for (stmtTemp1 = sequence.V_GetEnumerator_b(); stmtTemp1.V_MoveNext_c(); ) {
     i = stmtTemp1.V_get_Current_c();
     switch(stmtTemp1a = i, true) {
-      case Type__MatchesConstant(Int32, stmtTemp1a, 0):
-      case Type__MatchesConstant(Int32, stmtTemp1a, 10):
+      case Type__MatchValue(Int32, stmtTemp1a, 0) === 0:
+      case Type__MatchValue(Int32, stmtTemp1a, 10) === 10:
       break;
       case(childSequence = Type__AsType(IEnumerable, stmtTemp1a)) != null: {
         for (stmtTemp1b = childSequence.V_GetEnumerator_b(); stmtTemp1b.V_MoveNext_c(); ) {

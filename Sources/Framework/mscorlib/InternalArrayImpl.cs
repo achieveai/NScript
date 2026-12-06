@@ -83,22 +83,57 @@ namespace System
 
         public override sealed int IndexOf(object item)
         {
-            if (!(item is T))
-            {
-                return -1;
-            }
-
-            return this.innerArray.IndexOf((T)item, 0);
+            return this.IndexOf(item, 0);
         }
 
+        // As .NET: null finds a null; a value of another type finds nothing; a box in an object
+        // array is found by Equals, so an equal box of the same type counts.
         public override sealed int IndexOf(object item, int startIndex)
         {
+            var array = this.innerArray;
+            if (startIndex < 0)
+            {
+                startIndex = 0;
+            }
+
+            if (item == null)
+            {
+                if (typeof(T).IsStruct)
+                {
+                    return -1;
+                }
+
+                for (int i = startIndex; i < array.Length; i++)
+                {
+                    if (array[i] == null)
+                    {
+                        return i;
+                    }
+                }
+
+                return -1;
+            }
+
             if (!(item is T))
             {
                 return -1;
             }
 
-            return this.innerArray.IndexOf((T)item, startIndex);
+            if (typeof(T).IsStruct)
+            {
+                return array.IndexOf((T)item, startIndex);
+            }
+
+            for (int i = startIndex; i < array.Length; i++)
+            {
+                object element = array[i];
+                if (object.ReferenceEquals(element, item) || (element is ValueType && element.Equals(item)))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
 
         public override sealed void Reverse()
@@ -116,10 +151,36 @@ namespace System
             return this[index];
         }
 
+        // As .NET: null stores the default; a number box widens into a number array; any other
+        // value that is not a T throws before anything is written.
         public override sealed void SetValue(int index, object value)
         {
-            this[index] = (T)value;
+            if (value == null)
+            {
+                this[index] = default(T);
+            }
+            else if (value is T)
+            {
+                this[index] = (T)value;
+            }
+            else if (!typeof(T).IsEnum && IsNumber(default(T)) && value is ValueType && HoldsNumber(value))
+            {
+                this[index] = BoxedValue(value);
+            }
+            else
+            {
+                throw new InvalidCastException();
+            }
         }
+
+        [Script("return typeof value === 'number';")]
+        private static extern bool IsNumber(T value);
+
+        [Script("return typeof value.@{[mscorlib]System.ValueType::boxedValue} === 'number';")]
+        private static extern bool HoldsNumber(object value);
+
+        [Script("return value.@{[mscorlib]System.ValueType::boxedValue};")]
+        private static extern T BoxedValue(object value);
 
         public int IndexOf(T item)
         {

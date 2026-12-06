@@ -82,7 +82,7 @@ namespace Sunlight.Framework.Test
         [Test]
         public static void BoxedEnumSerializesAsItsNumber(Assert assert)
         {
-            // A variable, because a constant is boxed as a plain int.
+            // A variable and a constant are both boxed as the enum (N27); the variable is the harder case.
             Level level = Level.Low;
             level = Level.High;
             assert.Equal(JsonBoxedValueTests.Json(level), "{\"afterSeq\":5}", "enum");

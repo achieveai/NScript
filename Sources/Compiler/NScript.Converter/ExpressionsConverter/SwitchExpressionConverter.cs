@@ -52,7 +52,7 @@ namespace NScript.Converter.ExpressionsConverter
                         methodConverter,
                         label,
                         switchVarExpression,
-                        expression.SwitchValue.ResultType);
+                        PatternMatcher.StaticTypeOf(expression.SwitchValue));
 
                     var jsExpr = ExpressionConverterBase.Convert(methodConverter, expr);
 

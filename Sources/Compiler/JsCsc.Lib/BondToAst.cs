@@ -544,7 +544,8 @@ namespace JsCsc.Lib
                         _clrContext,
                         LocFromJObject(relLabel),
                         (NScript.CLR.AST.BinaryOperator)relLabel.Operator,
-                        ParseExpression(relLabel.ConstantExpression)),
+                        ParseExpression(relLabel.ConstantExpression),
+                        relLabel.RejectsNull),
 
                 Serialization.BinaryPattern binLabel =>
                     new BinaryPattern(
@@ -648,7 +649,10 @@ namespace JsCsc.Lib
                 sectionLocalFunctionNames);
         }
 
-        private Node ParseScopeBlock(Serialization.ExplicitBlockSer jObject) => WrapVariableCollection(
+        private Node ParseScopeBlock(Serialization.ExplicitBlockSer jObject) => ParseScopeBlock(jObject, keepScope: false);
+
+        // A block whose only statement is a loop becomes that loop, unless the block must keep its scope.
+        private Node ParseScopeBlock(Serialization.ExplicitBlockSer jObject, bool keepScope) => WrapVariableCollection(
                 (vc) =>
                 {
                     if (jObject.LocalFunctions != null)
@@ -671,7 +675,7 @@ namespace JsCsc.Lib
 
                     statements.ForEach(_ => rv.AddStatement(_));
 
-                    if (rv.Statements.Count == 1)
+                    if (!keepScope && rv.Statements.Count == 1)
                     {
                         var singleStatement = rv.Statements[0];
                         if (singleStatement is ForEachLoop feLoop)
@@ -835,7 +839,11 @@ namespace JsCsc.Lib
                             };
                         }
 
-                        var handlerScopeBlock = GetScopeBlock(blockObj);
+                        // The catch keeps its own scope, even around a sole loop: a loop that took the
+                        // block's variables would declare the catch variable again.
+                        var handlerScopeBlock = blockObj is Serialization.ExplicitBlockSer explicitBlock
+                            ? (ScopeBlock)ParseScopeBlock(explicitBlock, keepScope: true)
+                            : GetScopeBlock(blockObj);
                         var exceptionVariable =
                             ParseLocalVariable(handlerObj.LocalVariable);
 

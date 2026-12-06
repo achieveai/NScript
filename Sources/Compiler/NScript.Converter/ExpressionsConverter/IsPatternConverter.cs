@@ -24,7 +24,7 @@ namespace NScript.Converter.ExpressionsConverter
                     converter,
                     isPattern.Pattern,
                     lhs,
-                    isPattern.Lhs.ResultType);
+                    PatternMatcher.StaticTypeOf(isPattern.Lhs));
             }
 
             var tmpIdent = JST.IdentifierExpression.Create(
@@ -41,7 +41,7 @@ namespace NScript.Converter.ExpressionsConverter
                 converter,
                 isPattern.Pattern,
                 tmpIdent,
-                isPattern.Lhs.ResultType);
+                PatternMatcher.StaticTypeOf(isPattern.Lhs));
 
             return new JST.ExpressionsList(null, converter.Scope, assign, condition);
         }

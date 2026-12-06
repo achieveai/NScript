@@ -257,9 +257,19 @@ namespace NScript.Converter
         private MethodReference boxMethod;
 
         /// <summary>
-        /// Backing field for MatchesConstantMethod.
+        /// Backing field for MatchValueMethod.
         /// </summary>
-        private MethodReference matchesConstantMethod;
+        private MethodReference matchValueMethod;
+
+        /// <summary>
+        /// Backing field for LegacyValueMethod.
+        /// </summary>
+        private MethodReference legacyValueMethod;
+
+        /// <summary>
+        /// Backing field for DoubleIsNaNMethod.
+        /// </summary>
+        private MethodReference doubleIsNaNMethod;
 
         /// <summary>
         /// The nullable box method.
@@ -2322,16 +2332,38 @@ namespace NScript.Converter
         }
 
         /// <summary>
-        /// Gets the method that matches a constant against a raw JS value or a box of the constant's type.
+        /// Gets the method that gives what a constant or relational pattern compares: a raw JS value
+        /// of the constant's JS type, the value in a box of the constant's type, or undefined.
         /// </summary>
-        public MethodReference MatchesConstantMethod
-            => this.matchesConstantMethod ??= this.GetMethodReference(
-                "MatchesConstant",
-                this.ClrReferences.Boolean,
+        public MethodReference MatchValueMethod
+            => this.matchValueMethod ??= this.GetMethodReference(
+                "MatchValue",
+                this.ClrReferences.Object,
                 this.ClrReferences.TypeType,
                 this.ClrReferences.TypeType,
                 this.ClrReferences.Object,
                 this.ClrReferences.Object);
+
+        /// <summary>
+        /// Gets the method that gives what an untyped constant (an older library) compares: the
+        /// value, or the number in an enum box.
+        /// </summary>
+        public MethodReference LegacyValueMethod
+            => this.legacyValueMethod ??= this.GetMethodReference(
+                "LegacyValue",
+                this.ClrReferences.Object,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.Object);
+
+        /// <summary>
+        /// Gets <c>double.IsNaN</c>, which tests a NaN constant pattern.
+        /// </summary>
+        public MethodReference DoubleIsNaNMethod
+            => this.doubleIsNaNMethod ??= this.GetMethodReference(
+                "IsNaN",
+                this.ClrReferences.Boolean,
+                this.ClrReferences.Double,
+                this.ClrReferences.Double);
 
         /// <summary>
         /// Gets the type nullable box method.

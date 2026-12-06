@@ -19,6 +19,7 @@
     <None Remove="JsExecutionTests\Results\DiscardGuardTests.txt" />
     <None Remove="JsExecutionTests\Results\EnumBoxTests.txt" />
     <None Remove="JsExecutionTests\Results\CatchClauseTests.txt" />
+    <None Remove="JsExecutionTests\Results\PatternBoxTests.txt" />
     <None Remove="JsExecutionTests\Results\ArrayInstanceTests.txt" />
     <None Remove="JsExecutionTests\Results\ExceptionSubclassTests.txt" />
     <None Remove="JsExecutionTests\Results\ForEachLoopTests.txt" />
@@ -198,6 +199,7 @@
     <EmbeddedResource Include="JsExecutionTests\Results\DiscardGuardTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\EnumBoxTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\CatchClauseTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\PatternBoxTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\ArrayInstanceTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\ExceptionSubclassTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\ForEachLoopTests.txt" />

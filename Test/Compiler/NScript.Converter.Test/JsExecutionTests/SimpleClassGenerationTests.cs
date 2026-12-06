@@ -74,6 +74,8 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow(TestType.Debug, "EnumBoxTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "CatchClauseTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "CatchClauseTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "PatternBoxTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "PatternBoxTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "ArrayInstanceTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "ArrayInstanceTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "Lang9PatternExecutionTests", "Main", false, false, false)]

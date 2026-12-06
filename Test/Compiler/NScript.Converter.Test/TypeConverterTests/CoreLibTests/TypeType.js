@@ -111,8 +111,11 @@ function Type__BoxTypeInstance(type, instance) {
   else
     return instance;
 }
-function Type__MatchesConstant(type, instance, value) {
-  return instance === value || instance instanceof type && instance.boxedValue === value;
+function Type__MatchValue(type, instance, value) {
+  return typeof instance === typeof value ? instance : instance instanceof type ? instance.boxedValue : undefined;
+}
+function Type__LegacyValue(instance) {
+  return instance instanceof Enum ? instance.boxedValue : instance;
 }
 function Type__UnBoxTypeInstance(type, instance) {
   if (type.isNullable && instance === null)
@@ -191,6 +194,8 @@ ptyp_.interfaces = null;
 ptyp_.isInstanceOfType = function Type__IsInstanceOfType(instance) {
   if (instance === null || typeof instance === "undefined")
     return false;
+  if (this === Object)
+    return true;
   if (!this.isInterface)
     return instance instanceof this || instance !== null && instance.constructor == this;
   else if (!instance.constructor.baseInterfaces)

@@ -1126,7 +1126,8 @@
                 ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(type) }
                 : constant;
 
-        // An enum constant is written as its number; a cast keeps its enum type, so it boxes as the enum (N27).
+        // An enum constant is written as its number; a cast keeps its enum type, so it boxes as the
+        // enum (N27) and a relational pattern compares only that enum.
         private static ExpressionSer KeepEnumType(BoundExpression value, ExpressionSer constant, SerializationContext arg)
             => value.ConstantValueOpt != null && value.Type is { } type && type.IsEnumType()
                 ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(type) }
@@ -2569,7 +2570,8 @@
             => new RelationalPattern
             {
                 Operator = (int)GetNScriptOperator(node.Relation),
-                ConstantExpression = GetConstLiteral(node.ConstantValue) as ExpressionSer,
+                ConstantExpression = KeepEnumType(node.Value, GetConstLiteral(node.ConstantValue) as ExpressionSer, arg),
+                RejectsNull = true,
                 Location = node.Syntax.GetSerLoc()
             };
 

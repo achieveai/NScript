@@ -2,6 +2,7 @@ using NScript.CLR;
 using NScript.CLR.AST;
 using NScript.Converter.TypeSystemConverter;
 using System;
+using System.Linq;
 
 namespace NScript.Converter.ExpressionsConverter
 {
@@ -46,12 +47,26 @@ namespace NScript.Converter.ExpressionsConverter
                     return new JST.BooleanLiteralExpression(converter.Scope, true);
 
                 case RelationalPattern relPattern:
+                    var relConstantType = relPattern.ConstantExpression.ResultType;
+                    var relConstant = ExpressionConverterBase.Convert(converter, StripEnumCast(relPattern.ConstantExpression));
+                    if (relPattern.Typed && CanHoldBox(scrutineeStaticType))
+                    {
+                        // `> 5` on an object: only an int compares, so the string "7" and a boxed long miss.
+                        return new JST.BinaryExpression(
+                            relPattern.Location,
+                            converter.Scope,
+                            ToJsOperator(relPattern.Operator),
+                            MatchValue(converter, relConstantType, Testable(converter, scrutinee, scrutineeStaticType), relConstant),
+                            relConstant);
+                    }
+
+                    // A library compiled before this rule compares the raw value; its enums were bare numbers.
                     var comparison = new JST.BinaryExpression(
                         relPattern.Location,
                         converter.Scope,
                         ToJsOperator(relPattern.Operator),
-                        scrutinee,
-                        ExpressionConverterBase.Convert(converter, relPattern.ConstantExpression));
+                        CanHoldBox(scrutineeStaticType) ? LegacyValue(converter, scrutinee) : scrutinee,
+                        relConstant);
 
                     // JS takes null for 0: `null < 5` is true.
                     return CanBeNull(converter, scrutineeStaticType)
@@ -141,33 +156,34 @@ namespace NScript.Converter.ExpressionsConverter
             Mono.Cecil.TypeReference scrutineeStaticType,
             bool looseEquals)
         {
-            var constantExpression = constantPattern.ConstantExpression;
-            var boxType = constantPattern.Typed ? BoxTypeOf(constantExpression.ResultType) : null;
-
-            // Stage 1 casts an enum constant to its enum to name its type: the box type keeps it, compare the number.
-            if (constantExpression is TypeCheckExpression { CheckType: TypeCheckType.CastType } cast
-                && cast.Type.Resolve()?.IsEnum == true)
-            {
-                constantExpression = cast.Expression;
-            }
-
+            var boxType = constantPattern.Typed ? BoxTypeOf(constantPattern.ConstantExpression.ResultType) : null;
+            var constantExpression = StripEnumCast(constantPattern.ConstantExpression);
             var constantType = constantExpression.ResultType;
             var constant = ExpressionConverterBase.Convert(converter, constantExpression);
+
+            // NaN is not equal to itself: double.IsNaN tests it, and a miss (undefined) fails it.
+            var isNaN = constantExpression is DoubleLiteral { Value: var number } && double.IsNaN(number);
             if (boxType != null && CanHoldBox(scrutineeStaticType))
             {
-                return MethodCallExpressionConverter.CreateMethodCallExpression(
-                    new MethodCallContext(
-                        converter.KnownReferences.MatchesConstantMethod,
-                        scrutinee.Location,
-                        converter.Scope),
-                    new JST.Expression[]
-                    {
-                        JST.IdentifierExpression.Create(scrutinee.Location, converter.Scope, converter.Resolve(boxType)),
-                        scrutinee,
-                        constant,
-                    },
-                    converter,
-                    converter.RuntimeManager);
+                var value = MatchValue(converter, boxType, Testable(converter, scrutinee, scrutineeStaticType), constant);
+                return isNaN
+                    ? CallStatic(converter, converter.KnownReferences.DoubleIsNaNMethod, value)
+                    : new JST.BinaryExpression(scrutinee.Location, converter.Scope, JST.BinaryOperator.StrictEquals, value, constant);
+            }
+
+            if (isNaN)
+            {
+                return CallStatic(converter, converter.KnownReferences.DoubleIsNaNMethod, scrutinee);
+            }
+
+            // A library compiled before PR #172 compares with ===, and its enum values were bare numbers.
+            if (!constantPattern.Typed
+                && !looseEquals
+                && constantType != null
+                && constantType.IsValueOrEnum()
+                && CanHoldBox(scrutineeStaticType))
+            {
+                scrutinee = LegacyValue(converter, scrutinee);
             }
 
             return new JST.BinaryExpression(
@@ -185,9 +201,27 @@ namespace NScript.Converter.ExpressionsConverter
         /// not by a JS switch, which compares with `===`.
         /// </summary>
         public static bool NeedsBoxTest(ConstantPattern constantPattern, Mono.Cecil.TypeReference switchValueType)
-            => constantPattern.Typed
-                && BoxTypeOf(constantPattern.ConstantExpression.ResultType) != null
-                && CanHoldBox(switchValueType);
+            => (constantPattern.Typed
+                    && BoxTypeOf(constantPattern.ConstantExpression.ResultType) != null
+                    && CanHoldBox(switchValueType))
+                || constantPattern.ConstantExpression is DoubleLiteral { Value: var number } && double.IsNaN(number);
+
+        /// <summary>
+        /// The value a JS switch compares. A constant from a library compiled before PR #172 met enums
+        /// as bare numbers, so on a value that can hold a box an enum box gives its number.
+        /// </summary>
+        public static JST.Expression LegacySwitchValue(
+            IMethodScopeConverter converter,
+            SwitchStatement statement,
+            JST.Expression switchValue)
+            => CanHoldBox(statement.SwitchValue.ResultType)
+                && statement.CaseBlocks
+                    .SelectMany(caseBlock => caseBlock.cases)
+                    .Any(label => label is ConstantPattern { Typed: false } constant
+                        && constant.ConstantExpression.ResultType is { } type
+                        && type.IsValueOrEnum())
+                ? LegacyValue(converter, switchValue)
+                : switchValue;
 
         // The type a constant has in a box.
         private static Mono.Cecil.TypeReference BoxTypeOf(Mono.Cecil.TypeReference constantType)
@@ -198,6 +232,62 @@ namespace NScript.Converter.ExpressionsConverter
         // A null type is a reference type the caller did not name.
         private static bool CanHoldBox(Mono.Cecil.TypeReference type)
             => type == null || !type.IsValueType || type.FullName == "System.Enum";
+
+        /// <summary>
+        /// The static type a pattern may trust for its scrutinee. A `?:` reports the type of its first
+        /// branch, so with branches of two types the value is tested at run time.
+        /// </summary>
+        public static Mono.Cecil.TypeReference StaticTypeOf(CLR.AST.Expression scrutinee)
+            => scrutinee is ConditionalOperatorExpression conditional
+                && !(conditional.TrueCase.ResultType is { } trueType
+                    && conditional.FalseCase.ResultType is { } falseType
+                    && IsSameType(trueType, falseType))
+                ? null
+                : scrutinee.ResultType;
+
+        // Stage 1 casts an enum constant to its enum to name its type: the number is what is compared.
+        private static CLR.AST.Expression StripEnumCast(CLR.AST.Expression constant)
+            => constant is TypeCheckExpression { CheckType: TypeCheckType.CastType } cast
+                && cast.Type.Resolve()?.IsEnum == true
+                    ? cast.Expression
+                    : constant;
+
+        // A value of a type parameter is a raw JS value even when T is a value type: box it, so it
+        // is tested as the same value in an object would be.
+        private static JST.Expression Testable(
+            IMethodScopeConverter converter,
+            JST.Expression scrutinee,
+            Mono.Cecil.TypeReference scrutineeStaticType)
+            => scrutineeStaticType is { IsGenericParameter: true }
+                ? CallStatic(converter, converter.KnownReferences.BoxMethod, TypeOf(converter, scrutineeStaticType), scrutinee)
+                : scrutinee;
+
+        private static JST.Expression MatchValue(
+            IMethodScopeConverter converter,
+            Mono.Cecil.TypeReference type,
+            JST.Expression value,
+            JST.Expression constant)
+            => CallStatic(converter, converter.KnownReferences.MatchValueMethod, TypeOf(converter, type), value, constant);
+
+        private static JST.Expression LegacyValue(IMethodScopeConverter converter, JST.Expression value)
+            => CallStatic(converter, converter.KnownReferences.LegacyValueMethod, value);
+
+        // A type parameter is its type argument at run time; another type is its definition.
+        private static JST.Expression TypeOf(IMethodScopeConverter converter, Mono.Cecil.TypeReference type)
+            => JST.IdentifierExpression.Create(
+                null,
+                converter.Scope,
+                type.IsGenericParameter ? converter.Resolve(type) : converter.Resolve(type.Resolve()));
+
+        private static JST.Expression CallStatic(
+            IMethodScopeConverter converter,
+            Mono.Cecil.MethodReference method,
+            params JST.Expression[] arguments)
+            => MethodCallExpressionConverter.CreateMethodCallExpression(
+                new MethodCallContext(method, null, converter.Scope),
+                arguments,
+                converter,
+                converter.RuntimeManager);
 
         /// <summary>
         /// Shared declaration-pattern lowering used by both <c>is</c> and <c>switch</c>.
@@ -257,32 +347,69 @@ namespace NScript.Converter.ExpressionsConverter
             else
             {
                 // (x is Type2 y) → ((y = Type.AsType(Type2, x)) != null)
-                // Match SwitchExpressionConverter: resolve to TypeDefinition for stable identifiers
-                // across generic/forwarded references.
-                var ty = declarationPattern.TypeReference.Resolve();
-                var methodReference = converter.KnownReferences.AsTypeMethod;
-                var typeRefExpr = JST.IdentifierExpression.Create(null, converter.Scope, converter.Resolve(ty));
-                var asTypeCall = MethodCallExpressionConverter.CreateMethodCallExpression(
-                    new MethodCallContext(typeRefExpr, methodReference, false),
-                    new JST.Expression[] { scrutinee },
-                    converter,
-                    converter.RuntimeManager);
-
-                JST.Expression rhs = variableAccess != null
-                    ? new JST.BinaryExpression(
+                var declaredType = declarationPattern.TypeReference;
+                var target = Testable(converter, scrutinee, scrutineeStaticType);
+                if (variableAccess != null && (declaredType.IsValueOrEnum() || declaredType.IsGenericParameter))
+                {
+                    // A value type binds the value, not its box, and reads x once:
+                    // ((t = Type.AsType(T, x)) != null && (y = UnBox(T, t), true)).
+                    var box = new JST.IdentifierExpression(converter.GetTempVariable(), converter.Scope);
+                    var isInstance = new JST.BinaryExpression(
+                        declarationPattern.Location,
+                        converter.Scope,
+                        JST.BinaryOperator.NotEquals,
+                        new JST.BinaryExpression(
+                            declarationPattern.Location,
+                            converter.Scope,
+                            JST.BinaryOperator.Assignment,
+                            box,
+                            MethodCallExpressionConverter.CreateMethodCallExpression(
+                                new MethodCallContext(TypeOf(converter, declaredType), converter.KnownReferences.AsTypeMethod, false),
+                                new JST.Expression[] { target },
+                                converter,
+                                converter.RuntimeManager)),
+                        new JST.NullLiteralExpression(converter.Scope));
+                    var bind = new JST.BinaryExpression(
                         declarationPattern.Location,
                         converter.Scope,
                         JST.BinaryOperator.Assignment,
                         variableAccess,
-                        asTypeCall)
-                    : asTypeCall;
+                        CallStatic(converter, converter.KnownReferences.UnboxMethod, TypeOf(converter, declaredType), box));
+                    typeCheck = new JST.BinaryExpression(
+                        declarationPattern.Location,
+                        converter.Scope,
+                        JST.BinaryOperator.LogicalAnd,
+                        isInstance,
+                        new JST.ExpressionsList(
+                            declarationPattern.Location,
+                            converter.Scope,
+                            bind,
+                            new JST.BooleanLiteralExpression(converter.Scope, true)));
+                }
+                else
+                {
+                    var asTypeCall = MethodCallExpressionConverter.CreateMethodCallExpression(
+                        new MethodCallContext(TypeOf(converter, declaredType), converter.KnownReferences.AsTypeMethod, false),
+                        new JST.Expression[] { target },
+                        converter,
+                        converter.RuntimeManager);
 
-                typeCheck = new JST.BinaryExpression(
-                    declarationPattern.Location,
-                    converter.Scope,
-                    JST.BinaryOperator.NotEquals,
-                    rhs,
-                    new JST.NullLiteralExpression(converter.Scope));
+                    JST.Expression rhs = variableAccess != null
+                        ? new JST.BinaryExpression(
+                            declarationPattern.Location,
+                            converter.Scope,
+                            JST.BinaryOperator.Assignment,
+                            variableAccess,
+                            asTypeCall)
+                        : asTypeCall;
+
+                    typeCheck = new JST.BinaryExpression(
+                        declarationPattern.Location,
+                        converter.Scope,
+                        JST.BinaryOperator.NotEquals,
+                        rhs,
+                        new JST.NullLiteralExpression(converter.Scope));
+                }
             }
 
             if (whenExpression == null)
