@@ -26,7 +26,7 @@ namespace NScript.Converter.StatementsConverter
         public static JST.Statement Convert(
             IMethodScopeConverter converter,
             ScopeBlock scopeBlock)
-            => ScopeBlockConverter.Convert(converter, scopeBlock, null);
+            => ScopeBlockConverter.Convert(converter, scopeBlock, (LocalVariable)null);
 
         /// <summary>
         /// Converts the specified converter. <paramref name="freshVariable"/> is declared by the
@@ -36,6 +36,19 @@ namespace NScript.Converter.StatementsConverter
             IMethodScopeConverter converter,
             ScopeBlock scopeBlock,
             LocalVariable freshVariable)
+            => ScopeBlockConverter.Convert(
+                converter,
+                scopeBlock,
+                variable => !ReferenceEquals(variable, freshVariable));
+
+        /// <summary>
+        /// Converts the specified converter, giving a `let` only to the captured locals
+        /// <paramref name="declaredHere"/> accepts; the statement that owns the block declares the others.
+        /// </summary>
+        internal static JST.Statement Convert(
+            IMethodScopeConverter converter,
+            ScopeBlock scopeBlock,
+            Func<LocalVariable, bool> declaredHere)
         {
             converter.PushScopeBlock(scopeBlock);
             try
@@ -47,7 +60,7 @@ namespace NScript.Converter.StatementsConverter
                         converter,
                         scopeBlock,
                         ScopeBlockConverter.Convert(converter, (ExplicitBlock)scopeBlock),
-                        variable => !ReferenceEquals(variable, freshVariable));
+                        declaredHere);
                 }
                 else
                 {

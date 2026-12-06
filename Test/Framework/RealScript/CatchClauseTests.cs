@@ -42,6 +42,7 @@ namespace RealScript
             Console.WriteLine("filter declares " + FilterDeclares(new ArgumentException("a")) + " " + FilterDeclares(new ArgumentException("b")));
             Console.WriteLine("filter captured " + FilterCaptured(new CatchError("x")) + " " + FilterCaptured(new CatchError("y")));
             Console.WriteLine("filter rethrow " + FilterRethrow(new CatchError("x")));
+            Console.WriteLine("filter declares captured " + FilterDeclaresCaptured(new ArgumentException("a")) + " " + FilterDeclaresCaptured(new ArgumentException("z")));
         }
 
         // Records what it throws, so a catch can tell the same object from another.
@@ -494,6 +495,24 @@ namespace RealScript
             catch (Exception e) when (e is ArgumentException a && a.Message == "a")
             {
                 return "a:" + a.Message;
+            }
+            catch (Exception e)
+            {
+                return "e:" + e.Message;
+            }
+        }
+
+        // The filter sets `a`, which a lambda in the block captures.
+        private static string FilterDeclaresCaptured(Exception x)
+        {
+            try
+            {
+                throw x;
+            }
+            catch (Exception e) when (e is ArgumentException a && a.Message == "a")
+            {
+                Func<string> read = () => a.Message + e.Message;
+                return "a:" + read();
             }
             catch (Exception e)
             {

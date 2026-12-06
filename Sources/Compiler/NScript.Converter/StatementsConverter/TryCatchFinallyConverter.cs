@@ -216,6 +216,18 @@ namespace NScript.Converter.StatementsConverter
                     {
                         var statements = new List<JST.Statement>();
                         JST.Expression bind = null;
+
+                        // The filter may set a local a lambda in the block captures (`when (e is A a)`), so every
+                        // captured local of the block gets its `let` before the tests, not at the start of the block.
+                        foreach (var local in handler.Block.LocalVariables.Where(local => local.IsHoisted))
+                        {
+                            var identifier = converter.ResolveLocal(local.Name);
+                            if (!captured.Contains(identifier))
+                            {
+                                captured.Add(identifier);
+                            }
+                        }
+
                         if (handler.CatchVariable != null)
                         {
                             var variable = (JST.IdentifierExpression)ExpressionConverterBase.Convert(
@@ -269,10 +281,7 @@ namespace NScript.Converter.StatementsConverter
 
                         statements.AddRange(TryCatchFinallyConverter.ToScopeBlock(
                             converter,
-                            ScopeBlockConverter.Convert(
-                                converter,
-                                handler.Block,
-                                handler.CatchVariable?.Variable as LocalVariable)).Statements);
+                            ScopeBlockConverter.Convert(converter, handler.Block, _ => false)).Statements);
 
                         arms.Add((test, new JST.ScopeBlock(handler.Location, converter.Scope, statements)));
                     }
