@@ -479,20 +479,39 @@
         public override AstBase VisitCatchBlock(BoundCatchBlock node, SerializationContext arg)
         {
             _ = scopeBlockStack.AddFirst((++id, node, new List<string>()));
+            var blockId = id;
             try
             {
+                if (node.ExceptionFilterPrologueOpt != null)
+                {
+                    throw new NotImplementedException("exception filter prologue");
+                }
+
+                var statements = new List<StatementSer>();
+
+                // A `when` filter opens the block, marked so it is not read as a throw (O2).
+                if (node.ExceptionFilterOpt != null)
+                {
+                    statements.Add(new ThrowStatement
+                    {
+                        Location = node.ExceptionFilterOpt.Syntax.Location.GetSerLoc(),
+                        IsExceptionFilter = true,
+                        Expression = (ExpressionSer)Visit(node.ExceptionFilterOpt, arg)
+                    });
+                }
+
+                statements.AddRange(node
+                    .Body
+                    .Statements
+                    .Select(_ => VisitToStatement(_, arg))
+                    .Where(_ => _ != null));
                 return new CatchBlock
                 {
                     Block = new ExplicitBlockSer
                     {
-                        Id = id,
+                        Id = blockId,
                         LocalFunctions = scopeBlockStack.First.Value.localFunctions,
-                        Statements = node
-                            .Body
-                            .Statements
-                            .Select(_ => VisitToStatement(_, arg))
-                            .Where(_ => _ != null)
-                            .ToList()
+                        Statements = statements
                     },
                     CatchType = !TypeSymbol.Equals(node.ExceptionTypeOpt, null)
                         ? arg.SymbolSerializer.GetTypeSpecId(node.ExceptionTypeOpt)
@@ -1107,6 +1126,13 @@
                 ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(type) }
                 : constant;
 
+        // An enum constant is written as its number; a cast keeps its enum type, so it boxes as the
+        // enum (N27) and a relational pattern compares only that enum.
+        private static ExpressionSer KeepEnumType(BoundExpression value, ExpressionSer constant, SerializationContext arg)
+            => value.ConstantValueOpt != null && value.Type is { } type && type.IsEnumType()
+                ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(type) }
+                : constant;
+
         public override AstBase VisitConstructorMethodBody(BoundConstructorMethodBody node, SerializationContext arg) => throw new NotImplementedException();
 
         public override AstBase VisitContinueStatement(BoundContinueStatement node, SerializationContext arg)
@@ -1129,7 +1155,7 @@
 
                 case ConversionKind.Boxing:
                     return new BoxCastExpression
-                    { Expression = (ExpressionSer)Visit(node.Operand, arg) };
+                    { Expression = KeepEnumType(node.Operand, (ExpressionSer)Visit(node.Operand, arg), arg) };
 
                 case ConversionKind.ImplicitReference:
                     return Visit(node.Operand, arg);
@@ -1229,13 +1255,34 @@
             => this.Visit(node.SourceTuple, arg);
 
         public override AstBase VisitDeclarationPattern(BoundDeclarationPattern node, SerializationContext arg)
+            => WrapVar(
+                node,
+                new DeclarationPattern
+                {
+                    LocalVariableOpt = node.VariableAccess != null
+                        ? ((LocalVariableRefExpression)this.VisitLocal((BoundLocal)node.VariableAccess, arg)).LocalVariable
+                        : null,
+                    DeclaredType = arg.SymbolSerializer.GetTypeSpecId(node.NarrowedType),
+                    RejectsNull = RejectsNull(node),
+                    Location = node.Syntax.GetSerLoc()
+                });
+
+        // `var x` is written as `_ and var x`: it binds whatever Stage 2 takes the value's
+        // type to be, and a bare declaration label tests for null.
+        private static Pattern WrapVar(BoundPattern node, Pattern pattern)
+            => node is BoundDeclarationPattern { IsVar: true }
+                ? new BinaryPattern { Left = new DiscardPattern(), Right = pattern }
+                : pattern;
+
+        public override AstBase VisitDiscardPattern(BoundDiscardPattern node, SerializationContext arg)
+            => new DiscardPattern { Location = node.Syntax.GetSerLoc() };
+
+        // A type pattern is a declaration that binds nothing.
+        public override AstBase VisitTypePattern(BoundTypePattern node, SerializationContext arg)
             => new DeclarationPattern
             {
-                LocalVariableOpt = node.VariableAccess != null
-                    ? ((LocalVariableRefExpression)this.VisitLocal((BoundLocal)node.VariableAccess, arg)).LocalVariable
-                    : null,
-                DeclaredType = arg.SymbolSerializer.GetTypeSpecId(node.NarrowedType),
-                RejectsNull = RejectsNull(node),
+                DeclaredType = arg.SymbolSerializer.GetTypeSpecId(node.DeclaredType.Type),
+                RejectsNull = !node.DeclaredType.Type.IsValueType,
                 Location = node.Syntax.GetSerLoc()
             };
 
@@ -1484,17 +1531,47 @@
                     });
 
         public override AstBase VisitForStatement(BoundForStatement node, SerializationContext arg)
-            => WrapInBlock(
+        {
+            if (node.InnerLocals.IsEmpty || node.Condition == null)
+            {
+                return WrapInBlock(
+                    node,
+                    (id, _) =>
+                        new ForStatement
+                        {
+                            BlockId = id,
+                            Initializer = VisitToStatement(node.Initializer, arg),
+                            Condition = (ExpressionSer)Visit(node.Condition, arg),
+                            Iterator = VisitToStatement(node.Increment, arg),
+                            Loop = (StatementSer)Visit(node.Body, arg)
+                        });
+            }
+
+            // A variable the condition declares is new for each run (N20). Its scope is the
+            // condition: the loop's block holds it, and a block around the loop holds the
+            // variables of the initializer.
+            return WrapInBlock(
                 node,
-                (id, _) =>
-                    new ForStatement
+                (outerId, _) => new ExplicitBlockSer
+                {
+                    Id = outerId,
+                    LocalFunctions = scopeBlockStack.First.Value.localFunctions,
+                    Statements = new List<StatementSer>
                     {
-                        BlockId = id,
-                        Initializer = VisitToStatement(node.Initializer, arg),
-                        Condition = (ExpressionSer)Visit(node.Condition, arg),
-                        Iterator = VisitToStatement(node.Increment, arg),
-                        Loop = (StatementSer)Visit(node.Body, arg)
-                    });
+                        WrapInBlock(
+                            node.Condition,
+                            (id, __) => new ForStatement
+                            {
+                                BlockId = id,
+                                RunScoped = true,
+                                Initializer = VisitToStatement(node.Initializer, arg),
+                                Condition = (ExpressionSer)Visit(node.Condition, arg),
+                                Iterator = VisitToStatement(node.Increment, arg),
+                                Loop = (StatementSer)Visit(node.Body, arg)
+                            })
+                    }
+                });
+        }
 
         public override AstBase VisitGlobalStatementInitializer(BoundGlobalStatementInitializer node, SerializationContext arg) => throw new NotImplementedException();
 
@@ -2466,7 +2543,7 @@
                 Arguments = new List<MethodCallArg>()
             };
 
-        // Stage 2 emits no JS object for these enums, so nothing may name the type.
+        // A hole prints the number of these enums: a PR #172 ruling, kept when they got a JS type.
         private static bool HasNoRuntimeType(TypeSymbol type)
             => type.IsEnumType()
                 && type.GetAttributes().Any(attribute => attribute.AttributeClass.ToDisplayString()
@@ -2493,7 +2570,8 @@
             => new RelationalPattern
             {
                 Operator = (int)GetNScriptOperator(node.Relation),
-                ConstantExpression = GetConstLiteral(node.ConstantValue) as ExpressionSer,
+                ConstantExpression = KeepEnumType(node.Value, GetConstLiteral(node.ConstantValue) as ExpressionSer, arg),
+                RejectsNull = true,
                 Location = node.Syntax.GetSerLoc()
             };
 
@@ -2985,74 +3063,8 @@
 
             foreach (var switchArm in node.SwitchArms)
             {
-                Pattern pattern = switchArm.Pattern switch
-                {
-                    // BoundRelationalPattern is a subclass of BoundConstantPattern; it must match first.
-                    // Delegate to VisitRelationalPattern to avoid duplicating its Location wiring.
-                    BoundRelationalPattern relPattern => (Pattern)Visit(relPattern, arg),
-
-                    BoundConstantPattern constPattern =>
-                        new ConstantPattern
-                        {
-                            ConstantExpression = KeepEnumType(constPattern, GetConstLiteral(constPattern.ConstantValue) as ExpressionSer, arg),
-                            RejectsNull = true
-                        },
-
-                    BoundDeclarationPattern declarationPattern =>
-                        new DeclarationPattern
-                        {
-                            LocalVariableOpt = declarationPattern.VariableAccess is BoundLocal local
-                                ? ((LocalVariableRefExpression)VisitLocal(local, arg)).LocalVariable
-                                : null,
-
-                            DeclaredType = arg.SymbolSerializer.GetTypeSpecId(declarationPattern.DeclaredType.Type),
-
-                            RejectsNull = RejectsNull(declarationPattern),
-
-                            When = switchArm.WhenClause != null
-                                ? (ExpressionSer)Visit(switchArm.WhenClause, arg)
-                                : null,
-                        },
-
-                    BoundDiscardPattern _ => new DiscardPattern { },
-
-                    // C# 9-11 patterns dispatch through their per-pattern visitors.
-                    // Switch arms attach their `when` clause via WhenExpressionOpt on the dispatched
-                    // pattern by wrapping in a BinaryPattern (and-style) below.
-                    _ => (Pattern)Visit(switchArm.Pattern, arg)
-                };
-
-                if (switchArm.WhenClause != null
-                    && pattern is not DeclarationPattern
-                    && pattern is not ConstantPattern)
-                {
-                    // We only support 'when' on declaration/constant patterns today.
-                    // For the new pattern shapes, surface a clear error early.
-                    throw new NotImplementedException(
-                        "'when' clauses are only supported on declaration and constant patterns. "
-                        + "Track via docs/language/csharp9-13-status.md.");
-                }
-
-                if (switchArm.WhenClause != null && pattern is ConstantPattern)
-                {
-                    // `C when g` is written as `C and var _ when g`: a guard field on ConstantPattern
-                    // would change the layout and break DLLs of older compilers.
-                    pattern = new BinaryPattern
-                    {
-                        Left = pattern,
-                        Right = new DeclarationPattern
-                        {
-                            DeclaredType = arg.SymbolSerializer.GetTypeSpecId(
-                                arg.Compilation.GetSpecialType(SpecialType.System_Object)),
-                            When = (ExpressionSer)Visit(switchArm.WhenClause, arg),
-                        },
-                    };
-                }
-
-                var expr = Visit(switchArm.Value, arg) as ExpressionSer;
-
-                exprs.Add(expr);
-                arms.Add(pattern);
+                arms.Add(GetGuardedPattern(switchArm.Pattern, switchArm.WhenClause, arg));
+                exprs.Add(Visit(switchArm.Value, arg) as ExpressionSer);
             }
 
             // Roslyn throws when no arm matches; without this arm Stage 2 ends the chain in null.
@@ -3071,6 +3083,68 @@
                 Patterns = arms,
                 Expressions = exprs,
                 Type = arg.SymbolSerializer.GetTypeSpecId(node.Type),
+            };
+        }
+
+        /// <summary>
+        /// The pattern of a switch arm or label together with its `when` clause.
+        /// </summary>
+        private Pattern GetGuardedPattern(BoundPattern boundPattern, BoundExpression whenClause, SerializationContext arg)
+        {
+            Pattern pattern = boundPattern switch
+            {
+                // BoundRelationalPattern is a subclass of BoundConstantPattern; it must match first.
+                // Delegate to VisitRelationalPattern to avoid duplicating its Location wiring.
+                BoundRelationalPattern relPattern => (Pattern)Visit(relPattern, arg),
+
+                BoundConstantPattern constPattern =>
+                    new ConstantPattern
+                    {
+                        ConstantExpression = KeepEnumType(constPattern, GetConstLiteral(constPattern.ConstantValue) as ExpressionSer, arg),
+                        RejectsNull = true
+                    },
+
+                BoundDeclarationPattern declarationPattern =>
+                    new DeclarationPattern
+                    {
+                        LocalVariableOpt = declarationPattern.VariableAccess is BoundLocal local
+                            ? ((LocalVariableRefExpression)VisitLocal(local, arg)).LocalVariable
+                            : null,
+
+                        DeclaredType = arg.SymbolSerializer.GetTypeSpecId(declarationPattern.DeclaredType.Type),
+
+                        RejectsNull = RejectsNull(declarationPattern),
+                    },
+
+                BoundDiscardPattern _ => new DiscardPattern { },
+
+                // C# 9-11 patterns dispatch through their per-pattern visitors.
+                _ => (Pattern)Visit(boundPattern, arg)
+            };
+
+            var when = whenClause != null ? (ExpressionSer)Visit(whenClause, arg) : null;
+            if (pattern is DeclarationPattern declaration)
+            {
+                declaration.When = when;
+                return WrapVar(boundPattern, pattern);
+            }
+
+            if (when == null)
+            {
+                return pattern;
+            }
+
+            // Any other `P when g` is written as `P and var _ when g`: a guard field on every
+            // pattern would change the layout and break DLLs of older compilers.
+            return new BinaryPattern
+            {
+                Left = pattern,
+                Right = new DeclarationPattern
+                {
+                    DeclaredType = arg.SymbolSerializer.GetTypeSpecId(
+                        arg.Compilation.GetSpecialType(SpecialType.System_Object)),
+                    When = when,
+                },
             };
         }
 
@@ -3098,43 +3172,13 @@
                         foreach (var label in section.SwitchLabels)
                         {
                             // Also check BoundSwitchLabel visitor.
+                            var pattern = GetGuardedPattern(label.Pattern, label.WhenClause, arg);
 
-                            if (label.Pattern.Kind == BoundKind.ConstantPattern)
-                            {
-                                var constPattern = (BoundConstantPattern)label.Pattern;
-                                caseLabels.Add(
-                                    new ConstantPattern
-                                    {
-                                        ConstantExpression = (ExpressionSer)GetConstLiteral(constPattern.ConstantValue)
-                                    });
-                            }
-                            else if (label.Pattern.Kind == BoundKind.DiscardPattern)
-                            {
-                                caseLabels.Add(new DiscardPattern());
-                            }
-                            else if (label.Pattern.Kind == BoundKind.DeclarationPattern)
-                            {
-                                var declaredTypeOpt = ((BoundDeclarationPattern)label.Pattern).DeclaredType.Type;
-                                var ty = arg.SymbolSerializer.GetTypeSpecId(declaredTypeOpt);
-
-                                var boundPattern = (BoundDeclarationPattern)label.Pattern;
-                                BoundLocal? boundLocalOpt = (BoundLocal?)boundPattern.VariableAccess;
-
-                                caseLabels.Add(new DeclarationPattern()
-                                {
-                                    LocalVariableOpt = boundLocalOpt != null
-                                        ? ((LocalVariableRefExpression)this.VisitLocal(boundLocalOpt, arg)).LocalVariable
-                                        : null,
-                                    When = label.WhenClause != null
-                                        ? (ExpressionSer)this.Visit(label.WhenClause, arg)
-                                        : null,
-                                    DeclaredType = ty,
-                                });
-                            }
-                            else
-                            {
-                                throw new NotImplementedException();
-                            }
+                            // A bare discard is `default:`, so `case var _:` is written as `_ and _`.
+                            caseLabels.Add(
+                                pattern is DiscardPattern && label.Syntax.IsKind(SyntaxKind.CasePatternSwitchLabel)
+                                    ? new BinaryPattern { Left = new DiscardPattern(), Right = pattern }
+                                    : pattern);
                         }
 
                         StatementSer blockSer = null;
@@ -3190,8 +3234,9 @@
             => new ThrowStatement
             {
                 Location = node.Syntax.Location.GetSerLoc(),
+                // Null for `throw;`, which throws again what the catch around it caught (O3).
                 Expression = node.ExpressionOpt == null
-                    ? throw new NotImplementedException("implicit rethrow is not supported")
+                    ? null
                     : (ExpressionSer)Visit(node.ExpressionOpt, arg)
             };
 
@@ -3303,11 +3348,23 @@
         public override AstBase VisitUsingStatement(BoundUsingStatement node, SerializationContext arg) => throw new NotImplementedException();
 
         public override AstBase VisitWhileStatement(BoundWhileStatement node, SerializationContext arg)
-            => new WhileStatement
-            {
-                Loop = VisitToStatement(node.Body, arg),
-                Condition = (ExpressionSer)Visit(node.Condition, arg)
-            };
+            => node.Locals.IsEmpty
+                ? new WhileStatement
+                {
+                    Loop = VisitToStatement(node.Body, arg),
+                    Condition = (ExpressionSer)Visit(node.Condition, arg)
+                }
+                // A variable the condition declares is new for each run (N20): written as
+                // `for (; condition;)` whose block is the statement's.
+                : WrapInBlock(
+                    node,
+                    (id, _) => new ForStatement
+                    {
+                        BlockId = id,
+                        RunScoped = true,
+                        Condition = (ExpressionSer)Visit(node.Condition, arg),
+                        Loop = VisitToStatement(node.Body, arg)
+                    });
 
         /*
         public override AstBase VisitWildcardPattern(BoundWildcardPattern node, SerializationContext arg) => throw new NotImplementedException();

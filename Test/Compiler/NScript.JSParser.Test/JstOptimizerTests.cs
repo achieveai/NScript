@@ -55,6 +55,31 @@
             matchers[2].AssertUsage(scopeBlock.Scope);
         }
 
+        // A null label is `default:`.
+        [TestMethod]
+        public void TransformKeepsDefaultGroupedWithOtherLabels()
+        {
+            var scope = new IdentifierScope(true);
+            Expression Number(int value) => new NumberLiteralExpression(scope, value);
+            var statement = new SwitchBlockStatement(
+                null,
+                scope,
+                Number(0),
+                new()
+                {
+                    (new() { Number(1), null }, new BreakStatement(null, scope)),
+                    (new() { null, Number(2) }, new BreakStatement(null, scope)),
+                });
+
+            var result = (SwitchBlockStatement)new MethodNameRemover().DispatchStatementExt(statement);
+
+            CollectionAssert.AreEqual(
+                new[] { "1 default", "default 2" },
+                result.CaseBlocks
+                    .Select(caseBlock => string.Join(" ", caseBlock.cases.Select(label => label == null ? "default" : ((NumberLiteralExpression)label).Number.ToString())))
+                    .ToArray());
+        }
+
         [DataTestMethod]
         // [DataRow("SimpleInlinableMethods.js", "SimpleProxyFixerUsageCount.yaml")]
         // [DataRow("ProxyMethodRegressions.js", "ProxyMethodRegressions.yaml", "ProxyMethodRegressions_Post.js")]

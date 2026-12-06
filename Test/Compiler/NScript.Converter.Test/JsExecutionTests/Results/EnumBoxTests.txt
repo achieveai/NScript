@@ -1,0 +1,13 @@
+unbox 2 1
+round trip yy
+array 121
+is yyyny
+is int nnnyn
+type yyy
+arm one one one int1 P0
+label one P -
+label text sz-
+equals yynny
+index 1y
+nullable y1
+plus 10

@@ -32,13 +32,32 @@ namespace NScript.Converter.StatementsConverter
             converter.PushScopeBlock(forLoop);
             try
             {
-                return new JST.ForLoop(
+                // The variables of a run-scoped loop are its condition's: `let` in the head gives each run its own.
+                var runVariables = forLoop.RunScoped
+                    ? ScopeBlockConverter.DeclareCaptured(converter, forLoop.LocalVariables)
+                    : null;
+                var condition = ExpressionConverterBase.Convert(converter, forLoop.Condition);
+                var initializer = StatementConverterBase.Convert(converter, forLoop.InitializeStatement);
+                JST.Statement loop = new JST.ForLoop(
                     forLoop.Location,
                     converter.Scope,
-                    ExpressionConverterBase.Convert(converter, forLoop.Condition),
-                    StatementConverterBase.Convert(converter, forLoop.InitializeStatement),
+                    condition,
+                    runVariables ?? initializer,
                     StatementConverterBase.Convert(converter, forLoop.IncrementStatement),
                     StatementConverterBase.Convert(converter, forLoop.Loop));
+
+                // `init; for (let v; condition; iterator)`: each run has its own v, as in C#.
+                if (runVariables != null && initializer != null)
+                {
+                    loop = new JST.ScopeBlock(
+                        forLoop.Location,
+                        converter.Scope,
+                        new System.Collections.Generic.List<JST.Statement> { initializer, loop });
+                }
+
+                return forLoop.RunScoped
+                    ? loop
+                    : ScopeBlockConverter.DeclareCaptured(converter, forLoop, loop);
             }
             finally
             {
@@ -80,18 +99,22 @@ namespace NScript.Converter.StatementsConverter
                     enumeratorTempIdentifierExpr,
                     forEachLoop);
 
-                return new JST.ForLoop(
-                    forEachLoop.Location,
-                    converter.Scope,
-                    condition,
-                    forLoopInitialization,
-                    null,
-                    GetScopeBlock(
-                        converter,
-                        enumeratorTempIdentifierExpr,
-                        forEachLoop.Variable,
-                        forEachLoop.Scope,
-                        forEachLoop));
+                return ScopeBlockConverter.DeclareCaptured(
+                    converter,
+                    forEachLoop,
+                    new JST.ForLoop(
+                        forEachLoop.Location,
+                        converter.Scope,
+                        condition,
+                        forLoopInitialization,
+                        null,
+                        GetScopeBlock(
+                            converter,
+                            enumeratorTempIdentifierExpr,
+                            forEachLoop.Variable,
+                            forEachLoop.Scope,
+                            forEachLoop)),
+                    variable => variable != forEachLoop.Variable);
             }
             finally
             {
@@ -164,19 +187,31 @@ namespace NScript.Converter.StatementsConverter
                 statements.Add(new JST.ExpressionStatement(null, converter.Scope, initDictEntry));
             }
 
-            for (int statementIndex = 0; statementIndex < forEachLoop.Scope.Statements.Count; statementIndex++)
+            // The body's own block: its locals resolve, and the ones a lambda captures get `let` (N21).
+            var body = ScopeBlockConverter.Convert(converter, forEachLoop.Scope);
+            if (body is JST.ScopeBlock bodyBlock && body.GetType() == typeof(JST.ScopeBlock))
             {
-                JST.Statement statement = StatementConverterBase.Convert(
-                    converter,
-                    forEachLoop.Scope.Statements[statementIndex]);
-
-                if (statement != null)
-                {
-                    statements.Add(statement);
-                }
+                statements.AddRange(bodyBlock.Statements);
+            }
+            else if (body != null)
+            {
+                statements.Add(body);
             }
 
-            return forInLoop;
+            // Each run has its own entry, as in C#.
+            var entryDeclaration = forEachLoop.Variable == null
+                ? null
+                : ScopeBlockConverter.DeclareCaptured(converter, new[] { forEachLoop.Variable });
+            if (entryDeclaration != null)
+            {
+                statements.Insert(0, entryDeclaration);
+            }
+
+            return ScopeBlockConverter.DeclareCaptured(
+                converter,
+                forEachLoop,
+                forInLoop,
+                variable => variable != forEachLoop.Variable);
         }
 
         /// <summary>
@@ -414,10 +449,14 @@ namespace NScript.Converter.StatementsConverter
                                 enumerator,
                                 forEachLoop))));
 
-            return new JST.ScopeBlock(
-                scopeBlock.Location,
-                converter.Scope,
-                statements);
+            return (JST.ScopeBlock)ScopeBlockConverter.DeclareCaptured(
+                converter,
+                forEachLoop,
+                new JST.ScopeBlock(
+                    scopeBlock.Location,
+                    converter.Scope,
+                    statements),
+                variable => variable == loopVariable);
         }
     }
 }

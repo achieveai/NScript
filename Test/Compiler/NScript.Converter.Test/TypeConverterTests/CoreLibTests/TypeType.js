@@ -62,6 +62,8 @@ function Type__RegisterStructType(this_, typeName, interfaces) {
   this_.fullName = typeName;
   this_.baseType = ValueType;
   if (this_.prototype)
+    this_.prototype.constructor = this_;
+  if (this_.prototype)
     this_.prototype.toJSON = Type__BoxToJson;
   this_.interfaces = interfaces;
   if (!Type__typeMapping)
@@ -80,7 +82,10 @@ function Type__RegisterInterface(this_, typeName) {
 function Type__RegisterEnum(this_, typeName, isFlag) {
   var enumStrToValueMap, valueToStr, lowerStrToValue, keys, i, key;
   this_.isEnum = true;
+  this_.isStruct = true;
   this_.fullName = typeName;
+  if (this_.prototype)
+    this_.prototype.constructor = this_;
   this_.isFlagEnum = isFlag;
   this_.baseType = Enum;
   enumStrToValueMap = this_.enumStrToValueMap;
@@ -106,8 +111,11 @@ function Type__BoxTypeInstance(type, instance) {
   else
     return instance;
 }
-function Type__MatchesConstant(type, instance, value) {
-  return instance === value || instance instanceof type && instance.boxedValue === value;
+function Type__MatchValue(type, instance, value) {
+  return typeof instance === typeof value ? instance : instance instanceof type ? instance.boxedValue : undefined;
+}
+function Type__LegacyValue(instance) {
+  return instance instanceof Enum ? instance.boxedValue : instance;
 }
 function Type__UnBoxTypeInstance(type, instance) {
   if (type.isNullable && instance === null)
@@ -130,6 +138,8 @@ function Type__GetDefaultConstructor(type) {
 function Type__GetDefaultValueStatic(type) {
   if (type.isStruct)
     return type.getDefaultValue();
+  if (type.isEnum)
+    return 0;
   return null;
 }
 function Type__InitializeBaseInterfaces(type) {
@@ -184,6 +194,8 @@ ptyp_.interfaces = null;
 ptyp_.isInstanceOfType = function Type__IsInstanceOfType(instance) {
   if (instance === null || typeof instance === "undefined")
     return false;
+  if (this === Object)
+    return true;
   if (!this.isInterface)
     return instance instanceof this || instance !== null && instance.constructor == this;
   else if (!instance.constructor.baseInterfaces)

@@ -244,11 +244,11 @@ namespace NScript.Utils.Test
         }
 
         /// <summary>
-        /// #169: the compile must stop on the unsupported hole. Past it, the serializer can only
+        /// #169: the compile must stop on an unsupported hole or pattern. Past it, the serializer can only
         /// throw, which ends the process. The fixed file must then compile in the same daemon.
         /// </summary>
         [TestMethod]
-        public void Daemon_Compile_FormatHole_IsABuildError_AndKeepsServing()
+        public void Daemon_Compile_UnsupportedSyntax_IsABuildError_AndKeepsServing()
         {
             var project = NewTempDir();
             var host = NewHost(TimeSpan.FromMinutes(5), out var pipeName);
@@ -275,13 +275,13 @@ namespace NScript.Utils.Test
                         "C.cs");
                 }
 
-                foreach (var hole in new[] { "{n:X2}", "{n,5}" })
+                foreach (var (hole, error) in new[] { ("{n:X2}", "NSC0169"), ("{n,5}", "NSC0169"), ("{(this is { })}", "NSC0170") })
                 {
                     var rejected = Compile(hole);
                     Assert.IsFalse(rejected.InternalError, "The daemon failed the compile: " + rejected.Message);
                     Assert.AreEqual(1, rejected.ExitCode, rejected.Stdout + rejected.Stderr);
                     StringAssert.Contains(rejected.Stdout, "C.cs(1,");
-                    StringAssert.Contains(rejected.Stdout, "error NSC0169");
+                    StringAssert.Contains(rejected.Stdout, "error " + error);
                     Assert.IsFalse(File.Exists(Path.Combine(project, "out.dll")));
                 }
 

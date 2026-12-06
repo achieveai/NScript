@@ -181,7 +181,7 @@
         private extern static bool IsBaseOf(Type baseType, Type type);
 
         // False at the first element that does not fit; as in .NET, the ones before it are copied.
-        // An enum boxed in an object is a bare number, or an int box when it is a constant.
+        // An enum in an object is a box of its enum (N27), not of its number type.
         // A box does not know its struct type, so its interfaces are found by the struct types it is an instance of.
         // Into a type that cannot be checked, only null (not into a struct) or an element whose prototype is its own fits.
         [Script(@"

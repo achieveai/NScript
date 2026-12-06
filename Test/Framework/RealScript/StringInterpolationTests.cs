@@ -44,12 +44,80 @@ namespace RealScript
             Falsy(0, false, "", 0.0);
             Others(new RegularExpression("a+"), new int[] { 1, 2 }, () => 1);
             NoRuntimeType(StringInterpolationExtended.Two, StringInterpolationExtended.Two, null, StringInterpolationImported.Two);
+            MarkedEnums(StringInterpolationExtended.Two, StringInterpolationImported.Two, null, 1);
             NoOverride((1, "b"), (1, 2), null, new Size { Width = 1 }, new Size(), new KeyValuePair<int, string>(1, "a"));
             Generic("T tuple", (1, 2));
             Generic("T struct", new Size());
             NotClasses(new StringInterpolationJson(), new { A = 1 }, Async("a", null), (1, 2), new Size());
             Console.WriteLine(await Async("a", null));
         }
+
+        // Every use that names the enum at run time; the text stays the number.
+        private static void MarkedEnums(StringInterpolationExtended value, StringInterpolationImported imported, StringInterpolationExtended? none, int number)
+        {
+            object box = value;
+            object importedBox = imported;
+            object noneBox = none;
+            object someBox = (StringInterpolationExtended?)value;
+            object numberBox = number;
+            object text = "text";
+            Console.WriteLine("boxed " + value + imported + StringInterpolationExtended.One + box + importedBox + (noneBox == null ? "null" : "value") + someBox);
+            Console.WriteLine("unboxed " + (int)(StringInterpolationExtended)box + (int)(StringInterpolationImported)importedBox);
+            Console.WriteLine("cast " + (int)(StringInterpolationExtended)number + (int)(StringInterpolationExtended)(number + 0.7) + (int)(StringInterpolationImported)number);
+            Console.WriteLine("is not " + (text is StringInterpolationExtended) + (text is StringInterpolationImported) + (noneBox is StringInterpolationExtended));
+            foreach (StringInterpolationExtended item in new object[] { box, value })
+            {
+                Console.WriteLine("item " + (int)item);
+            }
+
+            var array = new[] { StringInterpolationExtended.One, value };
+            object arrayBox = array;
+            object importedArrayBox = new[] { imported };
+            var list = new System.Collections.Generic.List<StringInterpolationExtended>();
+            list.Add(value);
+            Console.WriteLine("array " + array.Length + (int)array[0] + (int)array[1] + " list " + list.Count + (int)list[0] + " default " + (int)default(StringInterpolationExtended));
+            Console.WriteLine("array is " + (arrayBox is StringInterpolationExtended[]) + (importedArrayBox is StringInterpolationImported[]) + (text is StringInterpolationImported[]) + (arrayBox is StringInterpolationImported[]));
+            Console.WriteLine("generic " + (int)Same(value) + (int)(StringInterpolationExtended)Boxed(value));
+
+            System.Collections.Generic.IList<StringInterpolationExtended> ilist = list;
+            System.Collections.Generic.IList<StringInterpolationImported> importedList = new System.Collections.Generic.List<StringInterpolationImported>();
+            ilist.Add(StringInterpolationExtended.One);
+            importedList.Add(imported);
+            Console.WriteLine("interface " + ilist.Count + (int)ilist[1] + importedList.Count + (int)importedList[0] + Show(new ShowExtended(), value) + Show(new ShowAny<StringInterpolationImported>(), imported));
+            Console.WriteLine("base " + IsBase<StringInterpolationExtended>(new ExtendedBase()) + IsBase<StringInterpolationImported>(new ExtendedBase()));
+            Console.WriteLine("int " + numberBox + (numberBox is int) + (numberBox is StringInterpolationColor) + typeof(int).FullName);
+        }
+
+        private static string Show<T>(IShow<T> show, T value) => show.Show(value);
+
+        private static bool IsBase<T>(object value) => value is EnumBase<T>;
+
+        private interface IShow<T>
+        {
+            string Show(T value);
+        }
+
+        private class ShowExtended : IShow<StringInterpolationExtended>
+        {
+            public string Show(StringInterpolationExtended value) => "e" + (int)value;
+        }
+
+        private class ShowAny<T> : IShow<T>
+        {
+            public string Show(T value) => "a" + value;
+        }
+
+        private class EnumBase<T>
+        {
+        }
+
+        private class ExtendedBase : EnumBase<StringInterpolationExtended>
+        {
+        }
+
+        private static T Same<T>(T value) => value;
+
+        private static object Boxed<T>(T value) => value;
 
         // PR #172: a struct that does not override ToString has none to call.
         private static void NoOverride((int, string) tuple, (int, int)? some, (int, int)? none, Size size, Size? someSize, KeyValuePair<int, string> pair)
@@ -130,7 +198,7 @@ namespace RealScript
             Console.WriteLine($"{extended} {extended}. {array} {(function == null ? "null" : "function")}");
         }
 
-        // PR #172: JavaScript has no object for this enum, so its names are not known.
+        // PR #172: a hole prints the number of an enum marked as imported or extended.
         private static void NoRuntimeType(StringInterpolationExtended value, StringInterpolationExtended? some, StringInterpolationExtended? none, StringInterpolationImported imported)
         {
             Console.WriteLine($"imported {imported} {StringInterpolationImported.One}");
@@ -237,6 +305,26 @@ namespace RealScript
         public int X;
 
         public override string ToString() { return null; }
+    }
+
+    /// <summary>Converted as a dev patch: Main's bundle has no word of the enums After names.</summary>
+    public static class StringInterpolationPatch
+    {
+        public static void Main()
+        {
+            object box = count;
+            Console.WriteLine("main " + box + (box is int) + (int)box + (int)(count + 0.7));
+        }
+
+        public static object After(StringInterpolationExtended value, StringInterpolationImported imported)
+        {
+            object box = value;
+            object importedBox = imported;
+            string text = "after " + value + imported + box + importedBox + (box is StringInterpolationExtended);
+            return text + (int)(StringInterpolationExtended)box + (int)(StringInterpolationImported)importedBox + (int)(StringInterpolationExtended)count;
+        }
+
+        private static int count = 1;
     }
 
     [System.Runtime.CompilerServices.Extended]

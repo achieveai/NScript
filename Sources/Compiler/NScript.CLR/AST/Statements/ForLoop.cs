@@ -52,9 +52,11 @@ namespace NScript.CLR.AST
             Statement incrementStatement,
             ScopeBlock loop,
             List<(LocalVariable localVariable, bool isUsed)> variables,
-            List<LocalFunctionVariable> localFunctionNames)
+            List<LocalFunctionVariable> localFunctionNames,
+            bool runScoped = false)
             : base(context, location, variables, localFunctionNames)
         {
+            this.RunScoped = runScoped;
             this.condition = condition;
             this.initializeStatement = initializeStatement;
             this.incrementStatement = incrementStatement;
@@ -77,6 +79,12 @@ namespace NScript.CLR.AST
         /// Gets the condition.
         /// </summary>
         /// <value>The condition.</value>
+        /// <summary>
+        /// The variables of this block are the ones the condition declares, and each run of the
+        /// loop has its own (N20). The initializer's variables are in the block around the loop.
+        /// </summary>
+        public bool RunScoped { get; }
+
         public Expression Condition
         {
             get { return this.condition; }

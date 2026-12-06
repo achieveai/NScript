@@ -205,11 +205,19 @@ namespace NScript.Converter.ExpressionsConverter
                         methodCallExpression.Parameters,
                         methodCallExpression.ArgumentOrderOpt);
 
+                    // An array runs its own members as ArrayImpl's, abstract there though not on Array.
+                    var calledMethod = methodReferenceExpression.MethodReference;
+                    bool isVirtual = methodReferenceExpression is VirtualMethodReferenceExpression;
+                    if (MemberReferenceConverter.TryMapArrayMethod(methodConverter.RuntimeManager.Context, ref calledMethod))
+                    {
+                        isVirtual = calledMethod.Resolve().IsVirtual;
+                    }
+
                     methodCallContext =
                         new MethodCallContext(
                             thisExpression,
-                            methodReferenceExpression.MethodReference,
-                            methodReferenceExpression is VirtualMethodReferenceExpression);
+                            calledMethod,
+                            isVirtual);
                 }
                 else
                 {

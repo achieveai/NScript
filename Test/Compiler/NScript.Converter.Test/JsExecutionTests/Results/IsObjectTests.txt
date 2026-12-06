@@ -1,0 +1,9 @@
+is object nyy
+call is object ny
+string is object ny
+nullable is object ny
+not object yn
+switch null obj
+is object o nyx
+discard guard fallback guard guard guard guard guard
+named guard fallback guard guard guard

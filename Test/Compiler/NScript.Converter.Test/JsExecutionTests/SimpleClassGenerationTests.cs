@@ -7,6 +7,9 @@
 namespace NScript.Converter.Test.JsExecutionTests
 {
     using System;
+    using System.Collections.Generic;
+    using Mono.Cecil;
+    using NScript.Converter.TypeSystemConverter;
     // using NScript.CLR.Test;
     using NScript.Csc.Lib.Test;
     using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -57,7 +60,26 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow(TestType.Debug, "TestAsyncAwait", "Main", false, true, false)]
         [DataRow(TestType.Debug, "TestAsyncAwait", "Main", false, true, true)]
         [DataRow(TestType.Debug, "Lang8FeatureExecutionTests", "Main", false, true, false)]
+        [DataRow(TestType.Debug, "ClosureCaptureTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "ClosureCaptureTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "MethodGroupGenericTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "DictionaryForeachTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "IsObjectTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "DiscardGuardTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "EnumBoxTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "MethodGroupGenericTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "DictionaryForeachTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "IsObjectTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "DiscardGuardTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "EnumBoxTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "CatchClauseTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "CatchClauseTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "PatternBoxTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "PatternBoxTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "ArrayInstanceTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "ArrayInstanceTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "Lang9PatternExecutionTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "Lang9PatternExecutionTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "Lang9FeatureExecutionTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "Lang13ExecutionTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "StringConcatTests", "Main", false, false, false)]
@@ -163,6 +185,23 @@ namespace NScript.Converter.Test.JsExecutionTests
                     true,
                     instanceAsStatic);
             }
+        }
+
+        /// <summary>A bundle with no word of a marked enum does not have it, so a patch that first names it is a full emit.</summary>
+        [TestMethod]
+        public void PatchThatFirstNamesAMarkedEnum_IsAMiss()
+        {
+            var manager = new RuntimeScopeManager(new ConverterContext(TestAssemblyLoader.Context) { DevMode = true }, false);
+            var main = TestAssemblyLoader.GetMethodDefinition("StringInterpolationPatch", "Main", true);
+            manager.Convert(new List<MethodDefinition> { main });
+            manager.AcceptDemand();
+            int virtualMethods = manager.VirtualMethodsUsedCount;
+
+            var after = TestAssemblyLoader.GetMethodDefinition(main.DeclaringType, "After");
+            var converter = manager.TypeConverters[main.DeclaringType];
+            converter.AddMethodToImplementation(after);
+            Assert.IsNotNull(converter.ImplementedMethod(after));
+            StringAssert.StartsWith(manager.TakeNewMethods(virtualMethods, new List<MethodDefinition>()), "type RealScript.StringInterpolation");
         }
     }
 }

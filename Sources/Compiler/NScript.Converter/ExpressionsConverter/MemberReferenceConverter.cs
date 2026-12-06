@@ -107,49 +107,11 @@ namespace NScript.Converter.ExpressionsConverter
             PropertyReference propertyReference = memberReference as PropertyReference;
             if (methodReference != null)
             {
-                if (methodReference.IsSame(converterKnownReferences.ArrayCloneMethod))
-                {
-                    memberReference = (T)(object)converterKnownReferences.ArrayImplCloneMethod;
-                }
-                else if (methodReference.IsSame(converterKnownReferences.ArrayContainsMethod))
-                {
-                    memberReference = (T)(object)converterKnownReferences.ArrayImplContainsMethod;
-                }
-                else if (methodReference.IsSame(converterKnownReferences.ArrayReverseMethod))
-                {
-                    memberReference = (T)(object)converterKnownReferences.ArrayImplReverseMethod;
-                }
-                else if (methodReference.IsSame(converterKnownReferences.ArrayIndexOf1Method))
-                {
-                    memberReference = (T)(object)converterKnownReferences.ArrayImplIndexOf1Method;
-                }
-                else if (methodReference.IsSame(converterKnownReferences.ArrayIndexOf2Method))
-                {
-                    memberReference = (T)(object)converterKnownReferences.ArrayImplIndexOf2Method;
-                }
-                else if (methodReference.IsSame(converterKnownReferences.ArrayGetEnumeratorMethod))
-                {
-                    memberReference = (T)(object)converterKnownReferences.ArrayImplGetEnumeratorMethod;
-                }
-                else if (methodReference.IsSame(converterKnownReferences.ArrayLengthGetter))
-                {
-                    memberReference = (T)(object)converterKnownReferences.ArrayImplLengthGetter;
-                }
-                else if (methodReference.IsSame(converterKnownReferences.ArraySetValue))
-                {
-                    memberReference = (T)(object)converterKnownReferences.ArrayImplSetValue;
-                }
-                else if (methodReference.IsSame(converterKnownReferences.ArrayGetValue))
-                {
-                    memberReference = (T)(object)converterKnownReferences.ArrayImplGetValue;
-                }
-                else
-                {
-                    throw new ApplicationException(
+                memberReference = (T)(object)(MemberReferenceConverter.MapArrayMethod(converterKnownReferences, methodReference)
+                    ?? throw new ApplicationException(
                         string.Format(
                             "Are we missing SystemArray method {0} to ArrayImpl mapping?",
-                            methodReference));
-                }
+                            methodReference)));
             }
             else if (propertyReference != null)
             {
@@ -158,6 +120,77 @@ namespace NScript.Converter.ExpressionsConverter
                     memberReference = (T)(object)converterKnownReferences.ArrayImplLengthProperty;
                 }
             }
+        }
+
+        /// <summary>
+        /// Gives the ArrayImpl method that runs an instance method of System.Array, which the array
+        /// itself carries (O6, O9). Leaves any other method, such as a static one, unchanged.
+        /// </summary>
+        /// <param name="context">The context.</param>
+        /// <param name="methodReference">The method called.</param>
+        /// <returns>true when the method was replaced.</returns>
+        public static bool TryMapArrayMethod(
+            ConverterContext context,
+            ref MethodReference methodReference)
+        {
+            if (!methodReference.DeclaringType.IsSame(context.ClrContext.KnownReferences.SystemArray))
+            {
+                return false;
+            }
+
+            var mapped = MemberReferenceConverter.MapArrayMethod(context.KnownReferences, methodReference);
+            if (mapped == null)
+            {
+                return false;
+            }
+
+            methodReference = mapped;
+            return true;
+        }
+
+        // The ArrayImpl method for a method of System.Array, or null when it has none.
+        private static MethodReference MapArrayMethod(
+            ConverterKnownReferences converterKnownReferences,
+            MethodReference methodReference)
+        {
+            if (methodReference.IsSame(converterKnownReferences.ArrayCloneMethod))
+            {
+                return converterKnownReferences.ArrayImplCloneMethod;
+            }
+            else if (methodReference.IsSame(converterKnownReferences.ArrayContainsMethod))
+            {
+                return converterKnownReferences.ArrayImplContainsMethod;
+            }
+            else if (methodReference.IsSame(converterKnownReferences.ArrayReverseMethod))
+            {
+                return converterKnownReferences.ArrayImplReverseMethod;
+            }
+            else if (methodReference.IsSame(converterKnownReferences.ArrayIndexOf1Method))
+            {
+                return converterKnownReferences.ArrayImplIndexOf1Method;
+            }
+            else if (methodReference.IsSame(converterKnownReferences.ArrayIndexOf2Method))
+            {
+                return converterKnownReferences.ArrayImplIndexOf2Method;
+            }
+            else if (methodReference.IsSame(converterKnownReferences.ArrayGetEnumeratorMethod))
+            {
+                return converterKnownReferences.ArrayImplGetEnumeratorMethod;
+            }
+            else if (methodReference.IsSame(converterKnownReferences.ArrayLengthGetter))
+            {
+                return converterKnownReferences.ArrayImplLengthGetter;
+            }
+            else if (methodReference.IsSame(converterKnownReferences.ArraySetValue))
+            {
+                return converterKnownReferences.ArrayImplSetValue;
+            }
+            else if (methodReference.IsSame(converterKnownReferences.ArrayGetValue))
+            {
+                return converterKnownReferences.ArrayImplGetValue;
+            }
+
+            return null;
         }
     }
 }

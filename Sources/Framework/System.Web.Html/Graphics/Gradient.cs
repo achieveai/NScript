@@ -11,7 +11,7 @@ namespace System.Web.Html.Graphics
     /// <summary>
     /// Definition for Gradient
     /// </summary>
-    [IgnoreNamespace]
+    [IgnoreNamespace, ScriptName("CanvasGradient")]
     public sealed class Gradient
     {
         private extern Gradient();

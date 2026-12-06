@@ -43,13 +43,20 @@ namespace NScript.CLR.AST
             Location location,
             TypeReference catchTypeReference,
             VariableReference catchVariableExpression,
-            ScopeBlock block)
+            ScopeBlock block,
+            Expression filter = null)
             : base(context, location)
         {
             this.catchType = catchTypeReference;
             this.catchVariable = catchVariableExpression;
             this.block = block;
+            this.Filter = filter;
         }
+
+        /// <summary>
+        /// Gets the `when` filter of a catch block, or null when it has none. It reads the variables of <see cref="Block"/>.
+        /// </summary>
+        public Expression Filter { get; private set; }
 
         /// <summary>
         /// Gets a value indicating whether this instance is catch block.
@@ -112,6 +119,7 @@ namespace NScript.CLR.AST
             }
 
             serializationInfo.AddValue("catchVar", this.CatchVariable);
+            serializationInfo.AddValue("filter", this.Filter);
             serializationInfo.AddValue("block", this.Block);
         }
 
@@ -121,6 +129,11 @@ namespace NScript.CLR.AST
         /// <param name="processor">The processor.</param>
         public override void ProcessThroughPipeline(IAstProcessor processor)
         {
+            if (this.Filter != null)
+            {
+                this.Filter = (Expression)processor.Process(this.Filter);
+            }
+
             this.block = (ScopeBlock)processor.Process(this.block);
         }
     }

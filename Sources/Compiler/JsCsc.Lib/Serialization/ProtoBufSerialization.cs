@@ -158,7 +158,12 @@ namespace JsCsc.Lib.Serialization
     public abstract class StatementSer
         : AstBase
     {
-        public bool NoUse_ { get; set; }
+        /// <summary>
+        /// Set on a <see cref="ForStatement"/> whose block holds the variables its condition declares,
+        /// new for each run of the loop (N20). Renamed from an unused slot, so the layout is unchanged
+        /// and older DLLs read false.
+        /// </summary>
+        public bool RunScoped { get; set; }
     }
 
     [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
@@ -1101,7 +1106,11 @@ namespace JsCsc.Lib.Serialization
     public class ThrowStatement
         : StatementSer
     {
-        public bool NoUse { get; set; }
+        /// <summary>
+        /// Set when this is not a throw but the `when` filter of the catch block it opens: <see cref="Expression"/>
+        /// is the filter (O2). Renamed from an unused slot, so the layout is unchanged and older DLLs read false.
+        /// </summary>
+        public bool IsExceptionFilter { get; set; }
 
         public ExpressionSer Expression { get; set; }
     }
@@ -1205,8 +1214,9 @@ namespace JsCsc.Lib.Serialization
     public class Pattern: AstBase
     {
         /// <summary>
-        /// Set on a <see cref="DeclarationPattern"/> that names its type (not <c>var</c>), and on every
-        /// <see cref="ConstantPattern"/> from the Stage 1 of PR #172 on (its constants may match a box).
+        /// Set on a <see cref="DeclarationPattern"/> that names its type (not <c>var</c>), on every
+        /// <see cref="ConstantPattern"/> from the Stage 1 of PR #172 on (its constants may match a box),
+        /// and on every <see cref="RelationalPattern"/> from PR #178 on (it compares only its own type).
         /// Renamed from an unused slot, so the layout is unchanged and older DLLs read false.
         /// </summary>
         public bool RejectsNull { get; set; }

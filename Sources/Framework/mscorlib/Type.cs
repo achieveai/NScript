@@ -132,6 +132,8 @@
         [Script(@"
             if (instance === null || typeof instance === 'undefined')
                 return false;
+            if (this === @{[mscorlib]System.Object})
+                return true;
             if (!this.@{[mscorlib]System.Type::IsInterface})
                 return instance instanceof this || (instance !== null && instance.constructor == this);
             else if (!instance.constructor.@{[mscorlib]System.Type::baseInterfaces})
@@ -203,6 +205,7 @@
             this.@{[mscorlib]System.Type::IsStruct} = true;
             this.@{[mscorlib]System.Type::FullName} = typeName;
             this.@{[mscorlib]System.Type::BaseType} = @{[mscorlib]System.ValueType};
+            if (this.prototype) this.prototype.constructor = this;
             if (this.prototype) this.prototype.toJSON = @{[mscorlib]System.Type::BoxToJson()};
             this.@{[mscorlib]System.Type::interfaces} = interfaces;
             if (!@{[mscorlib]System.Type::typeMapping}) { @{[mscorlib]System.Type::typeMapping} = {}; }
@@ -230,7 +233,9 @@
 
         [Script(@"
             this.@{[mscorlib]System.Type::IsEnum} = true;
+            this.@{[mscorlib]System.Type::IsStruct} = true;
             this.@{[mscorlib]System.Type::FullName} = typeName;
+            if (this.prototype) this.prototype.constructor = this;
             this.@{[mscorlib]System.Type::isFlagEnum} = isFlag;
             this.@{[mscorlib]System.Type::BaseType} = @{[mscorlib]System.Enum};
             var enumStrToValueMap = this.@{[mscorlib]System.Type::enumStrToValueMap};
@@ -265,9 +270,16 @@
             }")]
         private extern static object BoxTypeInstance(Type type, object instance);
 
-        // A constant pattern on a value that may hold a box: a raw JS value (JSON) or a box of the type.
-        [Script(@"return instance === value || instance instanceof type && instance.@{[mscorlib]System.ValueType::boxedValue} === value;")]
-        private extern static bool MatchesConstant(Type type, object instance, object value);
+        // What a constant or relational pattern compares, on a value that may hold a box: a raw JS
+        // value of the constant's JS type (as JSON gives), the value in a box of the type, or undefined.
+        [Script(@"return typeof instance === typeof value ? instance
+                : instance instanceof type ? instance.@{[mscorlib]System.ValueType::boxedValue} : undefined;")]
+        private extern static object MatchValue(Type type, object instance, object value);
+
+        // What an untyped constant (a library compiled before PR #172) compares: the value, or the
+        // number in an enum box, as enums were bare numbers then.
+        [Script(@"return instance instanceof @{[mscorlib]System.Enum} ? instance.@{[mscorlib]System.ValueType::boxedValue} : instance;")]
+        private extern static object LegacyValue(object instance);
 
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsNullable} && instance === null) {
@@ -285,8 +297,10 @@
             else return function() { return null; };")]
         private extern static object GetDefaultConstructor(Type type);
 
+        // An enum is a bare number at run time, so its default is 0 (O10).
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsStruct}) return type.@{[mscorlib]System.Type::GetDefaultValue()}();
+            if (type.@{[mscorlib]System.Type::IsEnum}) return 0;
             return null;")]
         private extern static object GetDefaultValueStatic(Type type);
 

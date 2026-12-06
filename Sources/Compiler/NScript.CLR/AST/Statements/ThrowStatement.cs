@@ -12,6 +12,9 @@
             Expression = expressionOpt;
         }
 
+        /// <summary>
+        /// The value thrown, or null for `throw;`, which throws again what the nearest catch caught.
+        /// </summary>
         public Expression Expression { get; }
     }
 }

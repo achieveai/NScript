@@ -272,6 +272,15 @@ function ArrayG(T, _callStatiConstructor) {
   IList$1_$T$_ = ILista(T, _callStatiConstructor);
   ICollection$1_$T$_ = ICollectiona(T, _callStatiConstructor);
   IEnumerable$1_$T$_ = IEnumerablea(T, _callStatiConstructor);
+  ArrayG$1_$T$_.isNumber = function ArrayG$1__IsNumber(value) {
+    return typeof value === "number";
+  };
+  ArrayG$1_$T$_.holdsNumber = function ArrayG$1__HoldsNumber(value) {
+    return typeof value.boxedValue === "number";
+  };
+  ArrayG$1_$T$_.boxedValue = function ArrayG$1__BoxedValue(value) {
+    return value.boxedValue;
+  };
   ArrayG$1_$T$_.__ctora = function System_ArrayG$1_factory(size) {
     var this_;
     this_ = new ArrayG$1_$T$_();
@@ -333,14 +342,31 @@ function ArrayG(T, _callStatiConstructor) {
     return this.indexOf(item) >= 0;
   };
   ptyp_.indexOf = function ArrayG$1__IndexOf(item) {
-    if (!T.isInstanceOfType(item))
-      return -1;
-    return NativeArray$1__IndexOf(this.innerArray, Type__UnBoxTypeInstance(T, item), 0);
+    return this.indexOfa(item, 0);
   };
   ptyp_.indexOfa = function ArrayG$1__IndexOfa(item, startIndex) {
+    var array, i, element;
+    array = this.innerArray;
+    if (startIndex < 0)
+      startIndex = 0;
+    if (item == null) {
+      if (T.isStruct)
+        return -1;
+      for (i = startIndex; i < array.length; i++)
+        if (Type__BoxTypeInstance(T, array[i]) == null)
+          return i;
+      return -1;
+    }
     if (!T.isInstanceOfType(item))
       return -1;
-    return NativeArray$1__IndexOf(this.innerArray, Type__UnBoxTypeInstance(T, item), startIndex);
+    if (T.isStruct)
+      return NativeArray$1__IndexOf(array, Type__UnBoxTypeInstance(T, item), startIndex);
+    for (i = startIndex; i < array.length; i++) {
+      element = Type__BoxTypeInstance(T, array[i]);
+      if (Object__ReferenceEquals(element, item) || ValueType.isInstanceOfType(element) && element.V_Equals(item))
+        return i;
+    }
+    return -1;
   };
   ptyp_.reverse = function ArrayG$1__Reverse() {
     this.innerArray.reverse();
@@ -352,7 +378,14 @@ function ArrayG(T, _callStatiConstructor) {
     return Type__BoxTypeInstance(T, this.get_item(index));
   };
   ptyp_.setValue = function ArrayG$1__SetValue(index, value) {
-    this.set_item(index, Type__UnBoxTypeInstance(T, value));
+    if (value == null)
+      this.set_item(index, Type__GetDefaultValueStatic(T));
+    else if (T.isInstanceOfType(value))
+      this.set_item(index, Type__UnBoxTypeInstance(T, value));
+    else if (!T.isEnum && ArrayG$1_$T$_.isNumber(Type__GetDefaultValueStatic(T)) && ValueType.isInstanceOfType(value) && ArrayG$1_$T$_.holdsNumber(value))
+      this.set_item(index, ArrayG$1_$T$_.boxedValue(value));
+    else
+      throw InvalidCastException_factorya();
   };
   ptyp_.indexOfb = function ArrayG$1__IndexOfb(item) {
     return NativeArray$1__IndexOf(this.innerArray, item, 0);

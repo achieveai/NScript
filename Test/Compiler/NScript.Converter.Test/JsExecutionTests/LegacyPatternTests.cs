@@ -33,18 +33,35 @@
         /// <summary>
         /// A Stage 1 older than PR #172 left RejectsNull false on a constant pattern. Such a constant keeps
         /// that compiler's === (a box never matches it), so a boxed int 1 matches neither 1 nor E.One; an int or a string still matches.
+        /// An enum box, which was a bare number then, still matches its constant in `is`, an arm, a label and a relational.
         /// </summary>
         [TestCategory("CI")]
         [TestMethod]
         public void OldDll_ConstantWithNoTypeMark_ComparesStrictly()
         {
             JsExecutionHelper.ExecuteScript(
-                "legacyconst:nnnyy",
+                "legacyconst:nnnyy yyyy",
                 ConvertLegacy("LegacyConstantTests", method => Visit(method, ClearTyped)));
         }
 
-        // Writes realScript.debug.dll with its Lang9PatternExecutionTests.cs methods made legacy, and converts Main of the type.
-        private static string ConvertLegacy(string typeName, Func<object, int> makeLegacy)
+        /// <summary>
+        /// A Stage 1 older than O2 dropped a catch block's `when` filter and wrote no filter statement
+        /// (ThrowStatement.IsExceptionFilter reads false). Such a block still converts, with no filter.
+        /// </summary>
+        [TestCategory("CI")]
+        [TestMethod]
+        public void OldDll_CatchWithNoFilterStatement_RunsWithoutFilter()
+        {
+            JsExecutionHelper.ExecuteScript(
+                "legacyfilter:x",
+                ConvertLegacy("LegacyCatchFilterTests", method => Visit(method, DropExceptionFilter), "CatchClauseTests.cs"));
+        }
+
+        // Writes realScript.debug.dll with the methods of fileName made legacy, and converts Main of the type.
+        private static string ConvertLegacy(
+            string typeName,
+            Func<object, int> makeLegacy,
+            string fileName = "Lang9PatternExecutionTests.cs")
         {
             TestAssemblyLoader.LoadAssemblies();
             string fixtures = TestResources.FixtureDirectory;
@@ -64,7 +81,7 @@
                 }
 
                 int changed = ast.Methods
-                    .Where(method => method.FileName.EndsWith("Lang9PatternExecutionTests.cs", StringComparison.OrdinalIgnoreCase))
+                    .Where(method => method.FileName.EndsWith(fileName, StringComparison.OrdinalIgnoreCase))
                     .Sum(makeLegacy);
                 Assert.IsTrue(changed > 0, "nothing found to make legacy");
 
@@ -98,7 +115,7 @@
             return 0;
         }
 
-        // Clears RejectsNull on a constant pattern, as a library compiled before PR #172 reads it.
+        // Clears RejectsNull on a constant or relational pattern, as a library compiled before PR #172 reads it.
         private static int ClearTyped(object node)
         {
             if (node is ConstantPattern { RejectsNull: true } pattern)
@@ -111,6 +128,30 @@
                     pattern.ConstantExpression = cast.Expression;
                 }
 
+                return 1;
+            }
+
+            if (node is RelationalPattern { RejectsNull: true } relational)
+            {
+                relational.RejectsNull = false;
+                if (relational.ConstantExpression is TypeCastExpression relationalCast)
+                {
+                    relational.ConstantExpression = relationalCast.Expression;
+                }
+
+                return 1;
+            }
+
+            return 0;
+        }
+
+        // Removes the filter statement that opens a catch block, as a Stage 1 older than O2 never wrote it.
+        private static int DropExceptionFilter(object node)
+        {
+            if (node is ExplicitBlockSer { Statements: { Count: > 0 } statements }
+                && statements[0] is ThrowStatement { IsExceptionFilter: true })
+            {
+                statements.RemoveAt(0);
                 return 1;
             }
 

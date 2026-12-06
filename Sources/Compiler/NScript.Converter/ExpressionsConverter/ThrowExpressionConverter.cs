@@ -40,6 +40,11 @@ namespace NScript.Converter.ExpressionsConverter
             IMethodScopeConverter methodScopeConverter,
             CLR.AST.ThrowStatement throwStatement)
         {
+            if (throwStatement.Expression == null)
+            {
+                return StatementsConverter.TryCatchFinallyConverter.CreateRethrow(methodScopeConverter, throwStatement.Location);
+            }
+
             return new JST.ThrowStatement(
                 throwStatement.Location,
                 methodScopeConverter.Scope,

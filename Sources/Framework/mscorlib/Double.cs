@@ -11,6 +11,10 @@
         public const double PositiveInfinity = 1.0 / 0.0;
         public const double NegativeInfinity = -1.0 / 0.0;
 
+        // `x is double.NaN` calls this; a miss in a pattern passes undefined, which is not NaN.
+        [Script("return d !== d;")]
+        public extern static bool IsNaN(double d);
+
         [Script("return this.toString(radix);")]
         public extern string ToString(int radix);
 
