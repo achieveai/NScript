@@ -868,8 +868,7 @@ namespace RealScript
             Console.WriteLine("box label true " + BoxS4(1) + " " + BoxS4("1") + " " + BoxS4(true));
             Console.WriteLine("box label char " + BoxS6('a') + " " + BoxS6(97));
             Console.WriteLine("box arm and is " + BoxX(5) + " " + BoxI(5));
-            // Not 1, nor `is 1`. Shade.Green written as a constant is boxed as an int, so a switch arm and `is`
-            // miss it (.NET: G/G/G/G/-); case labels still match it (limitations.md).
+            // Not 1, nor `is 1`. Shade.Green boxed from a constant is a Shade box, as in .NET (N27).
             object[] values = { 5, "5", true, 5L, Shade.Green, 'a', 97, 1.5 };
             foreach (var value in values)
             {

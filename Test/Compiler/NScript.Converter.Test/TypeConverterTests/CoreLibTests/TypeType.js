@@ -62,6 +62,8 @@ function Type__RegisterStructType(this_, typeName, interfaces) {
   this_.fullName = typeName;
   this_.baseType = ValueType;
   if (this_.prototype)
+    this_.prototype.constructor = this_;
+  if (this_.prototype)
     this_.prototype.toJSON = Type__BoxToJson;
   this_.interfaces = interfaces;
   if (!Type__typeMapping)
@@ -80,7 +82,10 @@ function Type__RegisterInterface(this_, typeName) {
 function Type__RegisterEnum(this_, typeName, isFlag) {
   var enumStrToValueMap, valueToStr, lowerStrToValue, keys, i, key;
   this_.isEnum = true;
+  this_.isStruct = true;
   this_.fullName = typeName;
+  if (this_.prototype)
+    this_.prototype.constructor = this_;
   this_.isFlagEnum = isFlag;
   this_.baseType = Enum;
   enumStrToValueMap = this_.enumStrToValueMap;

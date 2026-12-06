@@ -203,6 +203,7 @@
             this.@{[mscorlib]System.Type::IsStruct} = true;
             this.@{[mscorlib]System.Type::FullName} = typeName;
             this.@{[mscorlib]System.Type::BaseType} = @{[mscorlib]System.ValueType};
+            if (this.prototype) this.prototype.constructor = this;
             if (this.prototype) this.prototype.toJSON = @{[mscorlib]System.Type::BoxToJson()};
             this.@{[mscorlib]System.Type::interfaces} = interfaces;
             if (!@{[mscorlib]System.Type::typeMapping}) { @{[mscorlib]System.Type::typeMapping} = {}; }
@@ -230,7 +231,9 @@
 
         [Script(@"
             this.@{[mscorlib]System.Type::IsEnum} = true;
+            this.@{[mscorlib]System.Type::IsStruct} = true;
             this.@{[mscorlib]System.Type::FullName} = typeName;
+            if (this.prototype) this.prototype.constructor = this;
             this.@{[mscorlib]System.Type::isFlagEnum} = isFlag;
             this.@{[mscorlib]System.Type::BaseType} = @{[mscorlib]System.Enum};
             var enumStrToValueMap = this.@{[mscorlib]System.Type::enumStrToValueMap};

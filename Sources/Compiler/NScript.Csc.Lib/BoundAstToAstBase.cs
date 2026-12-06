@@ -1126,6 +1126,12 @@
                 ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(type) }
                 : constant;
 
+        // An enum constant is written as its number; a cast keeps its enum type, so it boxes as the enum (N27).
+        private static ExpressionSer KeepEnumType(BoundExpression value, ExpressionSer constant, SerializationContext arg)
+            => value.ConstantValueOpt != null && value.Type is { } type && type.IsEnumType()
+                ? new TypeCastExpression { Expression = constant, Type = arg.SymbolSerializer.GetTypeSpecId(type) }
+                : constant;
+
         public override AstBase VisitConstructorMethodBody(BoundConstructorMethodBody node, SerializationContext arg) => throw new NotImplementedException();
 
         public override AstBase VisitContinueStatement(BoundContinueStatement node, SerializationContext arg)
@@ -1148,7 +1154,7 @@
 
                 case ConversionKind.Boxing:
                     return new BoxCastExpression
-                    { Expression = (ExpressionSer)Visit(node.Operand, arg) };
+                    { Expression = KeepEnumType(node.Operand, (ExpressionSer)Visit(node.Operand, arg), arg) };
 
                 case ConversionKind.ImplicitReference:
                     return Visit(node.Operand, arg);
