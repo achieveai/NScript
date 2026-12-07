@@ -5,3 +5,7 @@ is comparer yyn
 is array yynyynnny
 is other ynyn
 cast yy-
+as array yyyy
+cycle nny
+imported ynyn ynyn n
+struct boxes ynynyyn 1s

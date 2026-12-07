@@ -77,12 +77,14 @@ function Array__GetConversion(from, to) {
     return 0;
   if (Array__IsVariantReferenceCopy(from, to))
     return 0;
+  if (to === Array && !Object__IsNullOrUndefined(from) && !Object__IsNullOrUndefined(Array__GetElementType(from)))
+    return 0;
   source = Array__GetCheckedType(from);
   target = Array__GetCheckedType(to);
   if (target === null)
     return source !== null && !Object__IsNullOrUndefined(to) ? 1 : -1;
   if (source === null)
-    return to === Object ? 0 : -1;
+    return to !== Object ? -1 : !Object__IsNullOrUndefined(from) && from.isStruct ? 1 : 0;
   isValue = source.isStruct || source.isEnum;
   toValue = target.isStruct || target.isEnum;
   if (isValue && toValue)
@@ -119,8 +121,11 @@ function Array__ConvertElements(sourceArray, sourceIndex, destinationArray, dest
     value = src[sourceIndex + i];
     if (value === null || typeof value === "undefined")
       fits = target ? !unbox || target !== to : !to.isStruct;
-    else if (!target)
-      fits = Object.getPrototypeOf(value) === to.prototype;
+    else if (!target) {
+      fits = to === Array ? value instanceof ArrayImpl : to === Function ? typeof value === "function" && !!(value.typeId || value.fullName) : Object.getPrototypeOf(value) === to.prototype;
+      if (fits && to.isStruct)
+        value = value.boxedValue;
+    }
     else if (box) {
       fits = true;
       value = Type__BoxTypeInstance(from, value);

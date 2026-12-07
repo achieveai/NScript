@@ -7,6 +7,7 @@
 namespace NScript.Converter.StatementsConverter
 {
     using System.Collections.Generic;
+    using System.Linq;
     using NScript.CLR.AST;
     using NScript.Converter.ExpressionsConverter;
     using NScript.Converter.TypeSystemConverter;
@@ -278,11 +279,24 @@ namespace NScript.Converter.StatementsConverter
         }
 
         // The arguments of an enumerator call: none, or the interface type if it is doubled (a class
-        // implements IAsyncEnumerable<A> and IAsyncEnumerable<B>, say).
+        // implements IAsyncEnumerable<A> and IAsyncEnumerable<B>, say). The type goes after every
+        // parameter, so a doubled call passes their defaults first (GetAsyncEnumerator's token).
         private static List<JST.Expression> InterfaceArguments(IMethodScopeConverter converter, MethodReference method)
         {
             var rv = new List<JST.Expression>();
             MethodCallExpressionConverter.AddInterfaceArgument(rv, method, converter.Scope, converter, converter.RuntimeManager);
+            if (rv.Count > 0)
+            {
+                rv.InsertRange(
+                    0,
+                    method.Parameters.Select(
+                        p => DefaultValueConverter.GetDefaultValue(
+                            converter,
+                            converter.RuntimeManager,
+                            converter.Scope,
+                            p.ParameterType)));
+            }
+
             return rv;
         }
 

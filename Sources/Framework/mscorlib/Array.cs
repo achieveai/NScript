@@ -135,13 +135,18 @@
             if (Array.IsVariantReferenceCopy(from, to))
             { return 0; }
 
+            // Any array goes into Array[].
+            if (to == typeof(Array) && !object.IsNullOrUndefined(from) && !object.IsNullOrUndefined(Array.GetElementType(from)))
+            { return 0; }
+
             Type source = Array.GetCheckedType(from);
             Type target = Array.GetCheckedType(to);
             if (target == null)
             { return source != null && !object.IsNullOrUndefined(to) ? 1 : -1; }
 
+            // A closed generic struct is boxed into object[] (#175).
             if (source == null)
-            { return to == typeof(object) ? 0 : -1; }
+            { return to != typeof(object) ? -1 : !object.IsNullOrUndefined(from) && from.IsStruct ? 1 : 0; }
 
             bool isValue = source.IsStruct || source.IsEnum;
             bool toValue = target.IsStruct || target.IsEnum;
@@ -196,7 +201,10 @@
         // False at the first element that does not fit; as in .NET, the ones before it are copied.
         // An enum in an object is a box of its enum (N27), not of its number type.
         // A box does not know its struct type, so its interfaces are found by the struct types it is an instance of.
-        // Into a type that cannot be checked, only null (not into a struct) or an element whose prototype is its own fits.
+        // Into a type that cannot be checked, only null (not into a struct) or an element whose prototype is its own fits,
+        // unboxed into a struct (#175). Array, Type share their JS constructor with any JS array or function: only an array
+        // of this runtime, or a type with a TypeId or a FullName, fits. An imported type the program did not register has
+        // neither, so it does not copy into Type[], unlike .NET.
         [Script(@"
             var src = sourceArray.@{[mscorlib]System.ArrayG`1::innerArray},
                 dst = destinationArray.@{[mscorlib]System.ArrayG`1::innerArray},
@@ -209,8 +217,14 @@
                 value = src[sourceIndex + i];
                 if (value === null || typeof value === 'undefined')
                     fits = target ? !unbox || target !== to : !to.@{[mscorlib]System.Type::IsStruct};
-                else if (!target)
-                    fits = @:Object.getPrototypeOf(value) === to.prototype;
+                else if (!target) {
+                    fits = to === @:Array ? value instanceof @{[mscorlib]System.ArrayImpl}
+                        : to === @:Function ? typeof value === 'function'
+                            && !!(value.@{[mscorlib]System.Type::TypeId} || value.@{[mscorlib]System.Type::FullName})
+                        : @:Object.getPrototypeOf(value) === to.prototype;
+                    if (fits && to.@{[mscorlib]System.Type::IsStruct})
+                        value = value.@{[mscorlib]System.ValueType::boxedValue};
+                }
                 else if (box) {
                     fits = true;
                     value = @{[mscorlib]System.Type::BoxTypeInstance([mscorlib]System.Type, [mscorlib]System.Object)}(from, value);

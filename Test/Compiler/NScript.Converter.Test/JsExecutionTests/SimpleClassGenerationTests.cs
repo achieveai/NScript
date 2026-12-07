@@ -29,6 +29,23 @@ namespace NScript.Converter.Test.JsExecutionTests
             TestAssemblyLoader.LoadAssemblies();
         }
 
+        /// <summary>
+        /// A live patch bundle binds delegates late (Delegate.CreateLateBound). Through a variant view
+        /// of a doubled interface, the bound slot is missing and the late bind finds it by variance.
+        /// </summary>
+        [TestCategory("CI")]
+        [TestMethod]
+        public void DoubledInterfacesBindLateInALivePatchBundle()
+        {
+            string script = JsExecutionHelper.GetScript(
+                TestAssemblyLoader.McsContext,
+                TestAssemblyLoader.GetMethodDefinition("DoubledInterfaceTests", "Main", true, true),
+                true,
+                livePatchHook: true);
+            Assert.IsTrue(script.Contains("CreateLateBound"), "the delegates bind late");
+            JsExecutionHelper.ExecuteScript("DoubledInterfaceTests", script);
+        }
+
         [TestCategory("CI")]
         [DataTestMethod]
         [TestMethod]
@@ -76,6 +93,8 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow(TestType.Debug, "VarianceTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "DoubledInterfaceTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "DoubledInterfaceTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "DoubledAsyncEnumerableTests", "Main", false, true, false)]
+        [DataRow(TestType.Debug, "DoubledAsyncEnumerableTests", "Main", false, true, true)]
         [DataRow(TestType.Debug, "CatchClauseTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "CatchClauseTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "PatternBoxTests", "Main", false, false, false)]

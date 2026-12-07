@@ -1,4 +1,4 @@
-//-----------------------------------------------------------------------
+﻿//-----------------------------------------------------------------------
 // <copyright file="DoubledInterfaceTests.cs" company="">
 //     Copyright (c) . All rights reserved.
 // </copyright>
@@ -7,6 +7,8 @@
 namespace RealScript
 {
     using System;
+    using System.Collections.Generic;
+    using System.Threading;
 
     /// <summary>
     /// A class that implements one generic interface with two sets of type arguments (#175). An interface
@@ -77,6 +79,18 @@ namespace RealScript
             public Cat Get() => new Cat();
         }
 
+        // Only the runtime builds the TypeId of an array or imported type argument.
+        public class ArrayPairs : IPair<string[]>, IPair<Uint8Array>
+        {
+            public string Add(string[] item) => "strings:" + item.Length;
+
+            public string Add(Uint8Array item) => "bytes:" + item.Length;
+
+            string IPair<string[]>.Count(params string[][] items) => "strings#" + items.Length;
+
+            string IPair<Uint8Array>.Count(params Uint8Array[] items) => "bytes#" + items.Length;
+        }
+
         public static void Main()
         {
             var both = new Both();
@@ -93,7 +107,8 @@ namespace RealScript
             object boxed = (object)both;
             Console.WriteLine(
                 "cast " + ((IPair<string>)boxed).Add("c") + " " + ((IPair<int>)boxed).Add(3)
-                + " " + (boxed is IPair<string> s && s.Add("p") == "string:p" ? "y" : "n"));
+                + " " + (boxed is IPair<string> s && s.Add("p") == "string:p" ? "y" : "n")
+                + (new BaseInt() is IPair<string> notString ? notString.Add("x") : "n"));
 
             var derived = new DerivedString();
             IPair<int> derivedInt = derived;
@@ -115,6 +130,15 @@ namespace RealScript
             Func<string, string> add = asString.Add;
             Console.WriteLine("delegates " + fromBoth().Name + " " + fromOne().Name + " " + fromText() + " " + add("d"));
 
+            var arrayPairs = new ArrayPairs();
+            IPair<string[]> strings = arrayPairs;
+            IPair<Uint8Array> bytes = arrayPairs;
+            Func<string[], string> addStrings = strings.Add;
+            Func<Uint8Array, string> addBytes = bytes.Add;
+            Console.WriteLine(
+                "arrays " + strings.Add(new string[2]) + " " + bytes.Add(new Uint8Array(3)) + " " + strings.Count(new string[1])
+                + " " + addStrings(new string[4]) + " " + addBytes(new Uint8Array(5)) + " " + CallPair(bytes, new Uint8Array(6)));
+
             object round = asString;
             Console.WriteLine(
                 "identity " + (ReferenceEquals(round, both) ? "y" : "n") + (round is Both ? "y" : "n")
@@ -128,5 +152,51 @@ namespace RealScript
         private static string CallPair<T>(IPair<T> pair, T value) => pair.Add(value);
 
         private static string CountPair<T>(IPair<T> pair, T value) => pair.Count(value, value, value);
+    }
+
+    /// <summary>
+    /// An await foreach over a doubled IAsyncEnumerable passes GetAsyncEnumerator's token before the
+    /// interface type (#175). Expected values are .NET 8's.
+    /// </summary>
+    public static class DoubledAsyncEnumerableTests
+    {
+        public class Both : IAsyncEnumerable<int>, IAsyncEnumerable<string>
+        {
+            IAsyncEnumerator<int> IAsyncEnumerable<int>.GetAsyncEnumerator(CancellationToken token)
+                => Ints().GetAsyncEnumerator(token);
+
+            IAsyncEnumerator<string> IAsyncEnumerable<string>.GetAsyncEnumerator(CancellationToken token)
+                => Strings().GetAsyncEnumerator(token);
+
+            private static async IAsyncEnumerable<int> Ints()
+            {
+                yield return 1;
+                yield return 2;
+            }
+
+            private static async IAsyncEnumerable<string> Strings()
+            {
+                yield return "a";
+                yield return "b";
+            }
+        }
+
+        public static async void Main()
+        {
+            IAsyncEnumerable<string> strings = new Both();
+            IAsyncEnumerable<int> ints = new Both();
+            var text = "";
+            await foreach (var item in strings)
+            {
+                text += item;
+            }
+
+            await foreach (var item in ints)
+            {
+                text += item;
+            }
+
+            Console.WriteLine("await foreach " + text);
+        }
     }
 }

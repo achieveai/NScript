@@ -1,4 +1,4 @@
-//-----------------------------------------------------------------------
+﻿//-----------------------------------------------------------------------
 // <copyright file="VarianceTests.cs" company="">
 //     Copyright (c) . All rights reserved.
 // </copyright>
@@ -43,6 +43,15 @@ namespace RealScript
             public bool Equals(Animal a, Animal b) => a.Name == b.Name;
 
             public int GetHashCode(Animal a) => 1;
+        }
+
+        public interface IContra<in T>
+        {
+        }
+
+        // C : I<I<C>> with I contravariant: C to I<C> asks C to I<C> again. The CLR answers no.
+        public class SelfContra : IContra<IContra<SelfContra>>
+        {
         }
 
         public static void Main()
@@ -96,7 +105,45 @@ namespace RealScript
             }
 
             Console.WriteLine("cast " + cast);
+
+            object text = "s";
+            Console.WriteLine(
+                "as array " + Y((array as object[]) != null) + Y((new string[1] as object) as object[] != null)
+                + Y((intArray as object[]) == null) + Y((text as object[]) == null));
+
+            object self = new SelfContra();
+            Console.WriteLine(
+                "cycle " + Y(self is IContra<SelfContra>) + Y(self is IContra<SelfContra>)
+                + Y(self is IContra<IContra<SelfContra>>));
+
+            // Two imported types: their array types have one FullName, ArrayG`1<null>; the cache tells
+            // them apart by the type object. Not .NET: these types exist only in JS.
+            object bytes = new Generic.List<Uint8Array[]>();
+            object signed = new Generic.List<Int8Array[]>();
+            Console.WriteLine(
+                "imported " + ImportedChecks(bytes, signed) + " " + ImportedChecks(bytes, signed)
+                + " " + Y((object)new Uint8Array[1] is Int8Array[]));
+
+            // Two closed types of one generic struct: each box knows its own.
+            var intValue = new Holder<int> { Value = 1 };
+            object intBox = intValue;
+            object stringBox = new Holder<string> { Value = "s" };
+            Console.WriteLine(
+                "struct boxes " + Y(intBox is Holder<int>) + Y(intBox is Holder<string>) + Y(stringBox is Holder<string>)
+                + Y(stringBox is Holder<int>) + Y(intBox.GetType() == typeof(Holder<int>))
+                + Y(intBox.GetType() != stringBox.GetType()) + Y(ReferenceEquals(intBox, (object)intValue))
+                + " " + ((Holder<int>)intBox).Value + ((Holder<string>)stringBox).Value);
         }
+
+        public struct Holder<T>
+        {
+            public T Value;
+        }
+
+        // The second call hits the cache.
+        private static string ImportedChecks(object bytes, object signed)
+            => Y(bytes is IEnumerable<Uint8Array[]>) + Y(bytes is IEnumerable<Int8Array[]>)
+                + Y(signed is IEnumerable<Int8Array[]>) + Y(signed is IEnumerable<Uint8Array[]>);
 
         private static T First<T>(IEnumerable<T> items)
         {

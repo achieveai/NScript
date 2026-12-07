@@ -456,13 +456,18 @@ namespace NScript.Converter.TypeSystemConverter
                                         continue;
                                     }
 
+                                    // An array type argument, as in IPair<string[]>, depends on its runtime
+                                    // type, ArrayG<string>.
                                     var dependentTypeReference = dependent.FixGenericTypeArguments(
                                         typeReference.GetGenericArguments(),
                                         null);
+                                    dependentTypeReference = Context.KnownReferences.FixArrayType(dependentTypeReference)
+                                        ?? dependentTypeReference;
 
                                     // We only need to initialize generic classes here. All the other types should
                                     // be initialized anyways.
                                     if (!(dependentTypeReference is TypeSpecification)
+                                        || !typesDefinitionsUsed.ContainsKey(dependentTypeReference.Resolve())
                                         || typeReferencesRegistered.Contains(dependentTypeReference))
                                     {
                                         continue;
@@ -1018,8 +1023,9 @@ namespace NScript.Converter.TypeSystemConverter
 
         /// <summary>
         /// The slot of an interface method for one instantiation of its interface, such as
-        /// IPair&lt;string&gt;.Add: the method's name, "_" and the closed interface's type id (built at run
-        /// time in generic code). Only a doubled interface has these slots. A call to such an interface
+        /// IPair&lt;string&gt;.Add: the method's name, "_" and the closed interface's TypeId, read from the
+        /// type at run time. Only the runtime builds the id of an array or imported type argument, as in
+        /// IPair&lt;string[]&gt; or IPair&lt;Uint8Array&gt;, the way dispatch and delegates read it. Only a doubled interface has these slots. A call to such an interface
         /// goes to the slot ResolveVirtualMethod names, which dispatches here by the interface type the
         /// call passes last (Type.InterfaceDispatcher).
         /// </summary>
@@ -1043,10 +1049,11 @@ namespace NScript.Converter.TypeSystemConverter
                 scope,
                 BinaryOperator.Plus,
                 this.VirtualMethodPrefixCore(methodReference, scope),
-                GetTypeId(
-                    methodReference.DeclaringType,
+                new IndexExpression(
+                    null,
                     scope,
-                    typeResolver));
+                    IdentifierExpression.Create(null, scope, typeResolver(methodReference.DeclaringType)),
+                    new IdentifierExpression(JSBaseObjectScopeManager.TypeId, scope)));
 
         /// <summary>
         /// The name of an interface method's slot before its interface's type id, as a string.

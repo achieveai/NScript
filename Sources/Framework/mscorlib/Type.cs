@@ -23,6 +23,16 @@
         [Implement]
         private static int importedKeyCount;
 
+        /// <summary>
+        /// Set when a variance check met a pair it was already checking, until the outermost check
+        /// ends (variantDepth); see CachedVariantMatch.
+        /// </summary>
+        [Implement]
+        private static bool variantCycle;
+
+        [Implement]
+        private static int variantDepth;
+
         [Implement]
         public readonly bool IsDelegate;
 
@@ -159,6 +169,7 @@
         public extern bool IsAssignableFrom(Type type);
 
         [Script(@"
+            var hit;
             if (instance === null || typeof instance === 'undefined')
                 return false;
             if (this === @{[mscorlib]System.Object})
@@ -172,8 +183,12 @@
             else if (!instance.constructor.@{[mscorlib]System.Type::baseInterfaces})
                 @{[mscorlib]System.Type::InitializeBaseInterfaces([mscorlib]System.Type)}(instance.constructor);
 
-            if (instance.constructor.@{[mscorlib]System.Type::baseInterfaces}
-                && instance.constructor.@{[mscorlib]System.Type::baseInterfaces}[this.@{[mscorlib]System.Type::FullName}])
+            // A name hit counts if it is this type, or another bundle's (its own closure). In one bundle,
+            // two instantiations can share a name: an imported type argument has no FullName.
+            hit = instance.constructor.@{[mscorlib]System.Type::baseInterfaces}
+                && instance.constructor.@{[mscorlib]System.Type::baseInterfaces}[this.@{[mscorlib]System.Type::FullName}];
+            if (hit && (hit === this || !this.@{[mscorlib]System.Type::genericClosure}
+                    || hit.@{[mscorlib]System.Type::genericClosure} !== this.@{[mscorlib]System.Type::genericClosure}))
                 return true;
             return !!this.@{[mscorlib]System.Type::genericClosure}
                 && @{[mscorlib]System.Type::CachedVariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(this, instance.constructor);
@@ -183,7 +198,10 @@
 
         /// <summary>
         /// VariantMatch, kept on the source type by the target type, so a repeated cast costs one
-        /// lookup.
+        /// lookup. The cache lives as long as its types, which a program never unloads: one entry
+        /// per pair of types it checked, as the CLR's cast cache keeps. A pair met again while it is
+        /// checked (class C : I&lt;I&lt;C&gt;&gt; with interface I&lt;in T&gt;, cast to I&lt;C&gt;) is
+        /// false there, as in the CLR; a false that leaned on such a pair is not kept.
         /// </summary>
         [Script(@"
             var cache, rv;
@@ -193,8 +211,19 @@
             if (!cache)
                 source.@{[mscorlib]System.Type::variantMatches} = cache = new @:Map();
             rv = cache.get(target);
-            if (typeof rv === 'undefined')
-                cache.set(target, rv = @{[mscorlib]System.Type::VariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(target, source));
+            if (rv === null) {
+                @{[mscorlib]System.Type::variantCycle} = true;
+                return false;
+            }
+            if (typeof rv === 'undefined') {
+                cache.set(target, null);
+                ++@{[mscorlib]System.Type::variantDepth};
+                rv = @{[mscorlib]System.Type::VariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(target, source);
+                --@{[mscorlib]System.Type::variantDepth};
+                cache.set(target, rv || !@{[mscorlib]System.Type::variantCycle} ? rv : undefined);
+                if (!@{[mscorlib]System.Type::variantDepth})
+                    @{[mscorlib]System.Type::variantCycle} = false;
+            }
             return rv;
             ")]
         private static extern bool CachedVariantMatch(Type target, Type source);
@@ -335,7 +364,8 @@
             var name = prefix + iface.@{[mscorlib]System.Type::TypeId};
             if (!@{[mscorlib]System.Type::closedSlots})
                 @{[mscorlib]System.Type::closedSlots} = {};
-            @{[mscorlib]System.Type::closedSlots}[name] = [prefix, iface];
+            if (!@{[mscorlib]System.Type::closedSlots}[name])
+                @{[mscorlib]System.Type::closedSlots}[name] = [prefix, iface];
             return name;
             ")]
         internal static extern string ClosedSlotName(string prefix, Type iface);

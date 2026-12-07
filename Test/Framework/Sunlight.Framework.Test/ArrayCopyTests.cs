@@ -1,4 +1,4 @@
-//-----------------------------------------------------------------------
+﻿//-----------------------------------------------------------------------
 // <copyright file="ArrayCopyTests.cs" company="">
 //     Copyright (c) . All rights reserved.
 // </copyright>
@@ -43,6 +43,13 @@ namespace Sunlight.Framework.Test
             public int X;
         }
 
+        private struct Pair<T>
+        {
+            public T Value;
+
+            public int Count;
+        }
+
         private class Shape
         {
         }
@@ -75,6 +82,12 @@ namespace Sunlight.Framework.Test
 
         [Script("return new @:Array(2);")]
         private static extern NativeArray<Shape> Holes();
+
+        [Script("return [1, 2];")]
+        private static extern object NativeJsArray();
+
+        [Script("return function () {};")]
+        private static extern object JsFunction();
 
         [Script("var copy = @:Object.create(array); copy.constructor = @:Object; return copy;")]
         private static extern Array WithoutElementType(Array array);
@@ -599,7 +612,9 @@ namespace Sunlight.Framework.Test
             Array.Copy(new Action[] { action }, actions, 1);
             assert.IsTrue(actions[0] == action, "a delegate to its own type");
             assert.Equal(Thrown(() => Array.Copy(new object[] { action }, new Action[1], 1)).Substring(0, 5), "cast ", "a delegate held as an object (.NET copies it)");
-            Mismatch(assert, "an array to Array[] (.NET copies it)", new int[][] { new int[] { 1 } }, new Array[1]);
+            var arrays = new Array[1];
+            Array.Copy(new int[][] { new int[] { 1, 2 } }, arrays, 1);
+            assert.Equal(arrays[0].Length, 2, "an array to Array[]");
             var bytes = new Uint8Array[1];
             Array.Copy(new object[] { new Uint8Array(3) }, bytes, 1);
             assert.Equal(bytes[0].Length, 3, "an imported type held as an object, to its own type");
@@ -625,6 +640,37 @@ namespace Sunlight.Framework.Test
             var objects = new object[1];
             Array.Copy(new Element[] { element }, objects, 1);
             assert.IsTrue(objects[0] == element, "an element as an object");
+        }
+
+        // #175: the four copies its review listed copy as .NET 8 does.
+        [Test]
+        public static void CopiesGenericStructsTypesAndArrays(Assert assert)
+        {
+            var objects = new object[1];
+            Array.Copy(new Pair<int>[] { new Pair<int> { Value = 5, Count = 1 } }, objects, 1);
+            assert.IsTrue(objects[0] is Pair<int>, "a closed generic struct is boxed into object[]");
+            assert.IsTrue(!(objects[0] is Pair<string>), "as its own closed type");
+            assert.Equal(((Pair<int>)objects[0]).Value + "," + ((Pair<int>)objects[0]).Count, "5,1", "its fields");
+
+            var pairs = new Pair<int>[1];
+            Array.Copy(new object[] { new Pair<int> { Value = 6, Count = 2 } }, pairs, 1);
+            assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "a boxed generic struct is unboxed into its array");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { new Pair<string> { Value = "s" } }, pairs, 1)).Substring(0, 5), "cast ", "a box of another closed type");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { null }, pairs, 1)).Substring(0, 5), "cast ", "null to a generic struct");
+            assert.Equal(pairs[0].Value, 6, "a failed cast writes nothing");
+
+            var types = new Type[1];
+            assert.Equal(Thrown(() => Array.Copy(new object[] { JsFunction() }, types, 1)).Substring(0, 5), "cast ", "a JS function is no Type");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { (Func<int>)(() => 1) }, types, 1)).Substring(0, 5), "cast ", "a delegate is no Type");
+            assert.IsTrue(types[0] == null, "neither is written");
+            Array.Copy(new object[] { typeof(Pair<int>) }, types, 1);
+            assert.IsTrue(types[0] == typeof(Pair<int>), "a closed generic type is a Type");
+
+            var arrays = new Array[1];
+            assert.Equal(Thrown(() => Array.Copy(new object[] { NativeJsArray() }, arrays, 1)).Substring(0, 5), "cast ", "a native JS array is no Array");
+            assert.IsTrue(arrays[0] == null, "it is not written");
+            Array.Copy(new object[] { new string[3] }, arrays, 1);
+            assert.Equal(arrays[0].Length, 3, "an array held as an object");
         }
 
         [Test]

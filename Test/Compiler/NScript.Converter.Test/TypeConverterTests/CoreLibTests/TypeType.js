@@ -2,6 +2,8 @@ Function.typeId = "b";
 Type__typeMapping = null;
 Type__importedKeys = null;
 Type__importedKeyCount = 0;
+Type__variantCycle = false;
+Type__variantDepth = 0;
 Type__closedSlots = null;
 function Type__GetType(typeName) {
   return Type__CastType(Function, Type__typeMapping[typeName]);
@@ -23,8 +25,19 @@ function Type__CachedVariantMatch(target, source) {
   if (!cache)
     source.variantMatches = cache = new Map();
   rv = cache.get(target);
-  if (typeof rv === "undefined")
-    cache.set(target, rv = Type__VariantMatch(target, source));
+  if (rv === null) {
+    Type__variantCycle = true;
+    return false;
+  }
+  if (typeof rv === "undefined") {
+    cache.set(target, null);
+    ++Type__variantDepth;
+    rv = Type__VariantMatch(target, source);
+    --Type__variantDepth;
+    cache.set(target, rv || !Type__variantCycle ? rv : undefined);
+    if (!Type__variantDepth)
+      Type__variantCycle = false;
+  }
   return rv;
 }
 function Type__IsReferenceAssignable(target, source) {
@@ -114,7 +127,8 @@ function Type__ClosedSlotName(prefix, iface) {
   name = prefix + iface.typeId;
   if (!Type__closedSlots)
     Type__closedSlots = { };
-  Type__closedSlots[name] = [prefix, iface];
+  if (!Type__closedSlots[name])
+    Type__closedSlots[name] = [prefix, iface];
   return name;
 }
 function Type__ResolveSlotName(instance, name) {
@@ -308,6 +322,7 @@ ptyp_.genericVariance = null;
 ptyp_.variantMatches = null;
 ptyp_.dispatchSlots = null;
 ptyp_.isInstanceOfType = function Type__IsInstanceOfType(instance) {
+  var hit;
   if (instance === null || typeof instance === "undefined")
     return false;
   if (this === Object)
@@ -319,7 +334,8 @@ ptyp_.isInstanceOfType = function Type__IsInstanceOfType(instance) {
   }
   else if (!instance.constructor.baseInterfaces)
     Type__InitializeBaseInterfaces(instance.constructor);
-  if (instance.constructor.baseInterfaces && instance.constructor.baseInterfaces[this.fullName])
+  hit = instance.constructor.baseInterfaces && instance.constructor.baseInterfaces[this.fullName];
+  if (hit && (hit === this || !this.genericClosure || hit.genericClosure !== this.genericClosure))
     return true;
   return !!this.genericClosure && Type__CachedVariantMatch(this, instance.constructor);
 };
