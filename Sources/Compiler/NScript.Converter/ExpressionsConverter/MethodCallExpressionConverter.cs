@@ -342,6 +342,36 @@ namespace NScript.Converter.ExpressionsConverter
         /// <param name="resolver">The resolver.</param>
         /// <param name="runtimeManager">The runtime manager.</param>
         /// <returns>Method call expression.</returns>
+        /// <summary>
+        /// A call to a method of a doubled interface (RuntimeScopeManager.IsDoubledInterface) passes the
+        /// interface type last, so a class that implements it twice can run the method of the one called
+        /// (Type.InterfaceDispatcher). In generic code it is the run-time I&lt;T&gt;.
+        /// </summary>
+        /// <param name="arguments">The JS arguments of the call, to append to.</param>
+        /// <param name="methodReference">The called method.</param>
+        /// <param name="scope">The scope of the call.</param>
+        /// <param name="resolver">The resolver.</param>
+        /// <param name="runtimeManager">The runtime manager.</param>
+        public static void AddInterfaceArgument(
+            IList<JST.Expression> arguments,
+            MethodReference methodReference,
+            JST.IdentifierScope scope,
+            IResolver resolver,
+            RuntimeScopeManager runtimeManager)
+        {
+            TypeDefinition declaringType = methodReference.DeclaringType.Resolve();
+            if (declaringType != null
+                && declaringType.IsInterface
+                && runtimeManager.IsDoubledInterface(declaringType))
+            {
+                arguments.Add(
+                    JST.IdentifierExpression.Create(
+                        null,
+                        scope,
+                        resolver.Resolve(methodReference.DeclaringType)));
+            }
+        }
+
         public static JST.Expression CreateMethodCallExpression(
             MethodCallContext callContext,
             IList<JST.Expression> arguments,
@@ -389,6 +419,16 @@ namespace NScript.Converter.ExpressionsConverter
                 if (arguments != null)
                 {
                     genericArguments.AddRange(arguments);
+                }
+
+                if (callContext.IsVirtual)
+                {
+                    MethodCallExpressionConverter.AddInterfaceArgument(
+                        genericArguments,
+                        methodReference,
+                        callContext.Scope,
+                        resolver,
+                        runtimeManager);
                 }
 
                 // Converter to instance method call.

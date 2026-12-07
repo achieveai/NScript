@@ -72,17 +72,17 @@ function List(T, _callStatiConstructor) {
     throw new Error("Not Implemented");
   };
   ptyp_.__ctor = function List$1____ctor() { };
-  ptyp_["V_get_Item_" + IList$1_$T$_.typeId] = ptyp_.get_item;
-  ptyp_["V_set_Item_" + IList$1_$T$_.typeId] = ptyp_.set_item;
-  ptyp_["V_get_Count_" + IList$1_$T$_.typeId] = ptyp_.get_count;
-  ptyp_["V_set_Count_" + IList$1_$T$_.typeId] = ptyp_.set_count;
-  ptyp_["V_Add_" + IList$1_$T$_.typeId] = function(arg0) {
+  ptyp_.V_get_Item_d = ptyp_.get_item;
+  ptyp_.V_set_Item_d = ptyp_.set_item;
+  ptyp_.V_get_Count_d = ptyp_.get_count;
+  ptyp_.V_set_Count_d = ptyp_.set_count;
+  ptyp_.V_Add_d = function(arg0) {
     return this.V_Add(arg0);
   };
-  ptyp_["V_RemoveAt_" + IList$1_$T$_.typeId] = function(arg0) {
+  ptyp_.V_RemoveAt_d = function(arg0) {
     return this.V_RemoveAt(arg0);
   };
-  ptyp_["V_InsertAt_" + IList$1_$T$_.typeId] = function(arg0, arg1) {
+  ptyp_.V_InsertAt_d = function(arg0, arg1) {
     return this.V_InsertAt(arg0, arg1);
   };
   ptyp_.V_Add = ptyp_.add;
@@ -92,7 +92,7 @@ function List(T, _callStatiConstructor) {
   return List$1_$T$_;
 }
 function GenericSamplesList() { }
-GenericSamplesList.typeId = "d";
+GenericSamplesList.typeId = "e";
 function GenericSamplesList_factory(count) {
   var this_;
   this_ = new GenericSamplesList();
@@ -115,7 +115,7 @@ ptyp_.V_RemoveAt = ptyp_.removeAta;
 ptyp_.V_InsertAt = ptyp_.insertAta;
 Type__RegisterReferenceType(GenericSamplesList, "RealScript.GenericSamplesList", List_$GenericSamples$_, []);
 function TestGeneric() { }
-TestGeneric.typeId = "e";
+TestGeneric.typeId = "f";
 function TestGeneric_factory() {
   var this_;
   this_ = new TestGeneric();

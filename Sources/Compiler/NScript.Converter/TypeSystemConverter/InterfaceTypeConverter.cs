@@ -8,6 +8,7 @@ namespace NScript.Converter.TypeSystemConverter
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using NScript.JST;
     using Mono.Cecil;
 
@@ -31,11 +32,34 @@ namespace NScript.Converter.TypeSystemConverter
         }
 
         /// <summary>
+        /// The variance of each type parameter ("o" out, "i" in, "n" invariant), or null when none
+        /// is variant. Type.IsInstanceOfType reads it to match IEnumerable&lt;Cat&gt; as IEnumerable&lt;Animal&gt;.
+        /// </summary>
+        private string Variance
+        {
+            get
+            {
+                var parameters = this.TypeDefinition.GenericParameters;
+                if (!parameters.Any(p => p.IsCovariant || p.IsContravariant))
+                {
+                    return null;
+                }
+
+                return string.Concat(parameters.Select(p => p.IsCovariant ? "o" : p.IsContravariant ? "i" : "n"));
+            }
+        }
+
+        /// <summary>
         /// Gets the type registration method.
         /// </summary>
         protected override MethodReference TypeRegistrationMethod
         {
-            get { return this.Context.KnownReferences.RegisterIntefaceMethod; }
+            get
+            {
+                return this.Variance == null
+                    ? this.Context.KnownReferences.RegisterIntefaceMethod
+                    : this.Context.KnownReferences.RegisterVariantInterfaceMethod;
+            }
         }
 
         /// <summary>
@@ -90,7 +114,9 @@ namespace NScript.Converter.TypeSystemConverter
             Expression parentTypeExpression,
             List<Expression> interfaces)
         {
-            return new Expression[] { typeNameExpression };
+            return this.Variance == null
+                ? new Expression[] { typeNameExpression }
+                : new Expression[] { typeNameExpression, new StringLiteralExpression(this.Scope, this.Variance) };
         }
     }
 }

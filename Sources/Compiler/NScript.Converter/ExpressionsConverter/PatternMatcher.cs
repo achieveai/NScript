@@ -277,7 +277,7 @@ namespace NScript.Converter.ExpressionsConverter
             => JST.IdentifierExpression.Create(
                 null,
                 converter.Scope,
-                type.IsGenericParameter ? converter.Resolve(type) : converter.Resolve(type.Resolve()));
+                converter.Resolve(type));
 
         private static JST.Expression CallStatic(
             IMethodScopeConverter converter,

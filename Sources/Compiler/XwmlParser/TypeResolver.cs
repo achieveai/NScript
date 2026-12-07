@@ -351,29 +351,7 @@ namespace XwmlParser
         public Expression ResolveVirtualMethod(
             MethodReference methodReference,
             IdentifierScope scope)
-        {
-            return this.ResolveVirtualMethod(
-                methodReference,
-                scope,
-                this.Resolve);
-        }
-
-        /// <summary>
-        /// Resolves the virtual method.
-        /// </summary>
-        /// <param name="methodReference">The method reference.</param>
-        /// <param name="scope">The scope.</param>
-        /// <returns>Expression to get slot for this virtual function.</returns>
-        public Expression ResolveVirtualMethod(
-            MethodReference methodReference,
-            IdentifierScope scope,
-            Func<TypeReference, IList<IIdentifier>> typeResolver)
-        {
-            return this.runtimeManager.ResolveVirtualMethod(
-                methodReference,
-                scope,
-                typeResolver);
-        }
+            => this.runtimeManager.ResolveVirtualMethod(methodReference, scope);
 
         /// <summary>
         /// Resolves the specified type reference base.

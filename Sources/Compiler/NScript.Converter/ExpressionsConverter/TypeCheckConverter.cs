@@ -101,8 +101,10 @@ namespace NScript.Converter.ExpressionsConverter
 
             // There is no point to check JSON Type or imported type for typeCheck. The reason being
             // type checks do not always work. The problem is that the type would only work for current type
-            // and not base types.
+            // and not base types. An array type resolves to its element type: `x is object[]` is still a
+            // check (an int[] is not an object[]), though a cast to it stays unchecked, as it always was.
             if (expressionTypeDefinition != null
+                && (!expression.Type.IsArray || expression.CheckType == TypeCheckType.CastType)
                 && (converter.RuntimeManager.Context.IsJsonType(expressionTypeDefinition)
                     || converter.RuntimeManager.Context.IsPsudoType(expressionTypeDefinition)
                     || expressionTypeDefinition.IsSameDefinition(converter.ClrKnownReferences.Object)))

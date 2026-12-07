@@ -257,13 +257,21 @@ namespace Sunlight.Framework.Test
             assert.Equal(lists[0].Count, 0, "a list of such an element type to its own type");
         }
 
-        // PR #172: an array of arrays takes only its own type, as Array.Copy cannot check an array type; it goes into object[] as it is.
+        // PR #172: an array of arrays takes its own type; it goes into object[] as it is. #175: it also goes into an array
+        // of arrays whose element type its own converts to by reference, as in .NET. Array.Copy still cannot check one
+        // array at a time, so object[][] to string[][] is refused (.NET copies it when each element is a string[]).
         [Test]
         public static void CopiesArraysOfArrays(Assert assert)
         {
-            Mismatch(assert, "string[][] to object[][] (.NET copies it)", new string[][] { new string[] { "a" } }, new object[1][]);
+            var inner = new string[] { "a" };
+            var objectArrays = new object[1][];
+            Array.Copy(new string[][] { inner }, objectArrays, 1);
+            assert.IsTrue(objectArrays[0] == inner, "string[][] to object[][], as in .NET");
+            var circles = new Circle[] { new Circle() };
+            var shapes = new Shape[1][];
+            Array.Copy(new Circle[][] { circles }, shapes, 1);
+            assert.IsTrue(shapes[0] == circles, "Circle[][] to Shape[][], as in .NET");
             Mismatch(assert, "object[][] to string[][]", new object[][] { new string[] { "a" } }, new string[1][]);
-            Mismatch(assert, "Circle[][] to Shape[][]", new Circle[][] { new Circle[1] }, new Shape[1][]);
             var unsigned = new uint[1][];
             Mismatch(assert, "int[][] to uint[][] (the inner int[] would be read as signed)", new int[][] { new int[] { -1 } }, unsigned);
             assert.IsTrue(unsigned[0] == null, "int[][] to uint[][] writes nothing");
@@ -278,19 +286,29 @@ namespace Sunlight.Framework.Test
 
         // PR #172: an element type Array.Copy cannot check (a generic or array type, an imported type, a delegate)
         // takes only itself, or an element whose prototype is its own; it goes as it is into object[]. Nothing unproven is written.
+        // #175: a generic or array element type also goes where it converts by reference, variance included, as in .NET.
         [Test]
         public static void RefusesWhatItCannotProve(Assert assert)
         {
             var tables = new IList<TableElement>[1];
             Mismatch(assert, "List<TextAreaElement>[] to IList<TableElement>[]", new List<TextAreaElement>[] { new List<TextAreaElement>() }, tables);
             assert.IsTrue(tables[0] == null, "the list of another element type is not written");
+            var words = new string[] { "a" };
+            var wordLists = new IList<object>[1];
+            Array.Copy(new string[][] { words }, wordLists, 1);
+            assert.IsTrue(wordLists[0] == words, "string[][] to IList<object>[], as in .NET");
             var objectLists = new IList<object>[1];
-            Mismatch(assert, "string[][] to IList<object>[]", new string[][] { new string[] { "a" } }, objectLists);
             Mismatch(assert, "IEnumerable<string>[] to IList<object>[]", new IEnumerable<string>[] { new List<string>() }, objectLists);
             assert.Equal(Thrown(() => Array.Copy(new object[] { new string[] { "a" } }, objectLists, 1)).Substring(0, 5), "cast ", "object[] holding a string[] to IList<object>[]");
             assert.IsTrue(objectLists[0] == null, "nothing is written into IList<object>[]");
-            Mismatch(assert, "List<string>[] to IEnumerable<string>[] (.NET copies it)", new List<string>[] { new List<string>() }, new IEnumerable<string>[1]);
+            var strings = new List<string>();
             var sequences = new IEnumerable<string>[1];
+            Array.Copy(new List<string>[] { strings }, sequences, 1);
+            assert.IsTrue(sequences[0] == strings, "List<string>[] to IEnumerable<string>[], as in .NET");
+            var objectSequences = new IEnumerable<object>[1];
+            Array.Copy(new List<string>[] { strings }, objectSequences, 1);
+            assert.IsTrue(objectSequences[0] == strings, "List<string>[] to IEnumerable<object>[], as in .NET");
+            sequences = new IEnumerable<string>[1];
             assert.Equal(Thrown(() => Array.Copy(new object[] { new object() }, sequences, 1)).Substring(0, 5), "cast ", "object[] to IEnumerable<string>[]");
             assert.IsTrue(sequences[0] == null, "the plain object is not written");
             var shorts = new ushort[1][];
@@ -306,9 +324,9 @@ namespace Sunlight.Framework.Test
             var heldLists = new List<string>[1];
             Array.Copy(new object[] { list }, heldLists, 1);
             assert.IsTrue(heldLists[0] == list, "an object[] that holds a List<string>, to List<string>[]");
-            var words = new string[1][];
-            Array.Copy(new string[][] { new string[] { "a" } }, words, 1);
-            assert.Equal(words[0][0], "a", "string[][] to its own type");
+            var wordArrays = new string[1][];
+            Array.Copy(new string[][] { new string[] { "a" } }, wordArrays, 1);
+            assert.Equal(wordArrays[0][0], "a", "string[][] to its own type");
             var objects = new object[2];
             Array.Copy(new string[][] { new string[] { "a" }, null }, objects, 2);
             assert.IsTrue(objects[0] is string[], "string[][] to object[]");

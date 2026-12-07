@@ -75,6 +75,8 @@ function Array__GetConversion(from, to) {
   var source, target, isValue, toValue;
   if (from === to && !Object__IsNullOrUndefined(from))
     return 0;
+  if (Array__IsVariantReferenceCopy(from, to))
+    return 0;
   source = Array__GetCheckedType(from);
   target = Array__GetCheckedType(to);
   if (target === null)
@@ -95,6 +97,9 @@ function Array__GetNumberConversion(from, to) {
   if (b > 64 ? a <= b : a === 0 || b === 0 ? a <= 64 && b <= 64 : a < 0 ? b <= a : b < 0 ? -b > a : b >= a)
     return b === 65 && a !== 65 ? 2 : 0;
   return a === -b && from !== Char && to !== Char ? 2 : -1;
+}
+function Array__IsVariantReferenceCopy(from, to) {
+  return !!from && !!to && !from.isStruct && !to.isStruct && !!(from.genericClosure || to.genericClosure) && Type__IsReferenceAssignable(to, from);
 }
 function Array__IsBaseOf(baseType, type) {
   if (baseType === Object)
@@ -429,14 +434,14 @@ function ArrayG(T, _callStatiConstructor) {
   ptyp_.system__Collections__Generic__IEnumerable_$T$___GetEnumerator = function ArrayG$1__System__Collections__Generic__IEnumerable_$T$___GetEnumerator() {
     return Enumerator_$T$_.__ctor(this);
   };
-  ptyp_["V_get_IsReadOnly_" + ICollection$1_$T$_.typeId] = ptyp_.system__Collections__Generic__ICollection_$T$___get_IsReadOnly;
-  ptyp_["V_get_Count_" + ICollection$1_$T$_.typeId] = ptyp_.system__Collections__Generic__ICollection_$T$___get_Count;
-  ptyp_["V_Insert_" + IList$1_$T$_.typeId] = ptyp_.system__Collections__Generic__IList_$T$___Insert;
-  ptyp_["V_RemoveAt_" + IList$1_$T$_.typeId] = ptyp_.system__Collections__Generic__IList_$T$___RemoveAt;
-  ptyp_["V_Add_" + ICollection$1_$T$_.typeId] = ptyp_.system__Collections__Generic__ICollection_$T$___Add;
-  ptyp_["V_Clear_" + ICollection$1_$T$_.typeId] = ptyp_.system__Collections__Generic__ICollection_$T$___Clear;
-  ptyp_["V_Remove_" + ICollection$1_$T$_.typeId] = ptyp_.system__Collections__Generic__ICollection_$T$___Remove;
-  ptyp_["V_GetEnumerator_" + IEnumerable$1_$T$_.typeId] = ptyp_.system__Collections__Generic__IEnumerable_$T$___GetEnumerator;
+  ptyp_.V_get_IsReadOnly_h = ptyp_.system__Collections__Generic__ICollection_$T$___get_IsReadOnly;
+  ptyp_.V_get_Count_h = ptyp_.system__Collections__Generic__ICollection_$T$___get_Count;
+  ptyp_.V_Insert_i = ptyp_.system__Collections__Generic__IList_$T$___Insert;
+  ptyp_.V_RemoveAt_i = ptyp_.system__Collections__Generic__IList_$T$___RemoveAt;
+  ptyp_.V_Add_h = ptyp_.system__Collections__Generic__ICollection_$T$___Add;
+  ptyp_.V_Clear_h = ptyp_.system__Collections__Generic__ICollection_$T$___Clear;
+  ptyp_.V_Remove_h = ptyp_.system__Collections__Generic__ICollection_$T$___Remove;
+  ptyp_.V_GetEnumerator_j = ptyp_.system__Collections__Generic__IEnumerable_$T$___GetEnumerator;
   ptyp_.gl = ptyp_.get_length;
   ptyp_.cl = ptyp_.clone;
   ptyp_.cons = ptyp_.contains;
@@ -447,11 +452,11 @@ function ArrayG(T, _callStatiConstructor) {
   ptyp_.gv = ptyp_.getValue;
   ptyp_.sv = ptyp_.setValue;
   ptyp_.cpt = ptyp_.copyToa;
-  ptyp_["V_get_Item_" + IList$1_$T$_.typeId] = ptyp_.get_item;
-  ptyp_["V_set_Item_" + IList$1_$T$_.typeId] = ptyp_.set_item;
-  ptyp_["V_IndexOf_" + IList$1_$T$_.typeId] = ptyp_.indexOfb;
-  ptyp_["V_Contains_" + ICollection$1_$T$_.typeId] = ptyp_.containsa;
-  ptyp_["V_CopyTo_" + ICollection$1_$T$_.typeId] = ptyp_.copyTo;
+  ptyp_.V_get_Item_i = ptyp_.get_item;
+  ptyp_.V_set_Item_i = ptyp_.set_item;
+  ptyp_.V_IndexOf_i = ptyp_.indexOfb;
+  ptyp_.V_Contains_h = ptyp_.containsa;
+  ptyp_.V_CopyTo_h = ptyp_.copyTo;
   Type__RegisterReferenceType(ArrayG$1_$T$_, "System.ArrayG`1<" + T.fullName + ">", ArrayImpl, [IList$1_$T$_, IList, ICollection, IEnumerable, ICollection$1_$T$_, IEnumerable$1_$T$_]);
   ArrayG$1_$T$_._tri = function() {
     if (__initTracker)

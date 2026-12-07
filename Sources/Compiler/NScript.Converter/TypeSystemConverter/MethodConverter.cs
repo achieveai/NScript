@@ -777,8 +777,7 @@ namespace NScript.Converter.TypeSystemConverter
             MethodReference methodReference,
             IdentifierScope scope) => typeConverter.ResolveVirtualMethod(
                 methodReference,
-                scope,
-                Resolve);
+                scope);
 
         /// <summary>
         /// Resolves the name of the method slot.
@@ -794,6 +793,25 @@ namespace NScript.Converter.TypeSystemConverter
         {
             if (isVirtual)
             {
+                // A delegate to a doubled interface's method binds its instantiation's slot, as its calls
+                // pass no interface type to dispatch on. Type.ClosedSlotName names it, so Delegate.Create
+                // finds the slot of a variant instantiation on an instance that lacks this one.
+                TypeDefinition declaringType = methodReference.DeclaringType.Resolve();
+                if (declaringType != null
+                    && declaringType.IsInterface
+                    && this.RuntimeManager.IsDoubledInterface(declaringType))
+                {
+                    return ExpressionsConverter.MethodCallExpressionConverter.CreateMethodCallExpression(
+                        new ExpressionsConverter.MethodCallContext(this.KnownReferences.ClosedSlotNameMethod, null, scope),
+                        new JST.Expression[]
+                        {
+                            this.RuntimeManager.VirtualMethodPrefix(methodReference, scope),
+                            JST.IdentifierExpression.Create(null, scope, this.Resolve(methodReference.DeclaringType)),
+                        },
+                        this,
+                        this.RuntimeManager);
+                }
+
                 var rv = ResolveVirtualMethod(
                     methodReference,
                     scope);

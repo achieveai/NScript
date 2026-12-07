@@ -1,0 +1,7 @@
+call cat cat cat yy
+is list yynnny
+is ints yn
+is comparer yyn
+is array yynyynnny
+is other ynyn
+cast yy-

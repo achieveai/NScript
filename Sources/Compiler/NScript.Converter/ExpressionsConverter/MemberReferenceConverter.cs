@@ -82,6 +82,25 @@ namespace NScript.Converter.ExpressionsConverter
                 methodConverter.RuntimeManager.Context,
                 ref methodReference);
 
+            // A doubled interface's method, taken as a delegate, is its exact instantiation's slot: the
+            // delegate's calls pass no interface type for the class to dispatch on.
+            TypeDefinition declaringType = methodReference.DeclaringType.Resolve();
+            if (declaringType != null
+                && declaringType.IsInterface
+                && methodConverter.RuntimeManager.IsDoubledInterface(declaringType))
+            {
+                return new JST.IndexExpression(
+                    virtualMethodReference.Location,
+                    methodConverter.Scope,
+                    ExpressionConverterBase.Convert(
+                        methodConverter,
+                        virtualMethodReference.LeftExpression),
+                    methodConverter.RuntimeManager.ResolveClosedVirtualMethod(
+                        (MethodReference)methodReference,
+                        methodConverter.Scope,
+                        methodConverter.Resolve));
+            }
+
             return new JST.IndexExpression(
                 virtualMethodReference.Location,
                 methodConverter.Scope,

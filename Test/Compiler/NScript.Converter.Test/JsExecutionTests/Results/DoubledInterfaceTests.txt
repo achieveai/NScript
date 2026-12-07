@@ -1,0 +1,7 @@
+implicit int:1 string:x int#2 string#1 string#0
+generic string:g int:5 string:q int#3
+cast string:c int:3 y
+hierarchy base:1 derived:y base#1 derived#2
+variant cat text cat
+delegates cat cat text string:d
+identity yyy

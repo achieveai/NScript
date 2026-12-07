@@ -248,7 +248,7 @@ namespace NScript.Converter.StatementsConverter
                     converter.ResolveVirtualMethod(
                         getCurrentFunc,
                         converter.Scope)),
-                new List<JST.Expression>());
+                ForLoopConverter.InterfaceArguments(converter, getCurrentFunc));
 
             // Here we can check if genericParameter is restricted to referenceTypes
             // but for now not needed.
@@ -274,6 +274,15 @@ namespace NScript.Converter.StatementsConverter
                     converter.RuntimeManager);
             }
 
+            return rv;
+        }
+
+        // The arguments of an enumerator call: none, or the interface type if it is doubled (a class
+        // implements IAsyncEnumerable<A> and IAsyncEnumerable<B>, say).
+        private static List<JST.Expression> InterfaceArguments(IMethodScopeConverter converter, MethodReference method)
+        {
+            var rv = new List<JST.Expression>();
+            MethodCallExpressionConverter.AddInterfaceArgument(rv, method, converter.Scope, converter, converter.RuntimeManager);
             return rv;
         }
 
@@ -339,7 +348,7 @@ namespace NScript.Converter.StatementsConverter
                             converter.ResolveVirtualMethod(
                                 method,
                                 converter.Scope)),
-                        new List<JST.Expression>())));
+                        ForLoopConverter.InterfaceArguments(converter, method))));
 
             if (collectionAssignmentStatement == null)
             {
@@ -383,7 +392,7 @@ namespace NScript.Converter.StatementsConverter
                     converter.ResolveVirtualMethod(
                         method,
                         converter.Scope)),
-                new List<JST.Expression>());
+                ForLoopConverter.InterfaceArguments(converter, method));
 
             if (forEachLoop.IsAsync)
             {

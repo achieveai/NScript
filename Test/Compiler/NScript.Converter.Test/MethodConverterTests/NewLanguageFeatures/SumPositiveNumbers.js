@@ -7,7 +7,7 @@
       case Type__MatchValue(Int32, stmtTemp1a, 0) === 0:
       case Type__MatchValue(Int32, stmtTemp1a, 10) === 10:
       break;
-      case(childSequence = Type__AsType(IEnumerable, stmtTemp1a)) != null: {
+      case(childSequence = Type__AsType(IEnumerable_$Int32$_, stmtTemp1a)) != null: {
         for (stmtTemp1b = childSequence.V_GetEnumerator_b(); stmtTemp1b.V_MoveNext_c(); ) {
           item = Type__UnBoxTypeInstance(Int32, stmtTemp1b.V_get_Current_c());
           sum += item > 0 ? item : 0;

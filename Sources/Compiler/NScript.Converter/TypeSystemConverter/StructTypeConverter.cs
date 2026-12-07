@@ -148,11 +148,7 @@ namespace NScript.Converter.TypeSystemConverter
                     continue;
                 }
 
-                rv.Add(
-                    this.MapToVirtual(
-                        prototype,
-                        kvPair.Key,
-                        methodDef));
+                this.MapToVirtual(rv, prototype, kvPair.Key, methodDef);
             }
 
             foreach (var method in this.TypeDefinition.Methods)
@@ -169,7 +165,7 @@ namespace NScript.Converter.TypeSystemConverter
                     {
                         if (!interfaceToOverrideMap.ContainsKey(virtualBase))
                         {
-                            rv.Add(this.MapToVirtual(prototype, virtualBase, method));
+                            this.MapToVirtual(rv, prototype, virtualBase, method);
                         }
                     }
                 }
@@ -270,22 +266,11 @@ namespace NScript.Converter.TypeSystemConverter
         /// <param name="prototype">The prototype.</param>
         /// <param name="virtualBase">The virtual base.</param>
         /// <param name="method">The method.</param>
-        private ExpressionStatement MapToVirtual(
+        private void MapToVirtual(
+            List<ExpressionStatement> statements,
             Expression prototype,
             MethodReference virtualBase,
             MethodDefinition method)
-        {
-            return
-                ExpressionStatement.CreateAssignmentExpression(
-                    new IndexExpression(
-                        null,
-                        this.Scope,
-                        prototype,
-                        this.ResolveVirtualMethod(
-                            virtualBase,
-                            this.Scope,
-                            this.Resolve)),
-                    this.MapClassVirtual(prototype, virtualBase, method));
-        }
+            => this.AddInterfaceSlot(statements, prototype, virtualBase, this.MapClassVirtual(prototype, virtualBase, method));
     }
 }

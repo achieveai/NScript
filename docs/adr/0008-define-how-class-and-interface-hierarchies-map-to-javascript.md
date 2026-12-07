@@ -116,6 +116,12 @@ The existing dependency ordering in [Sources/Compiler/NScript.Converter/Dependen
 - imported or pseudo-interface variants are not expanded by this ADR; current converter behavior still rejects unsupported imported-interface cases
 - this ADR does not define virtual dispatch slot mapping in detail; that belongs in a later ADR focused on virtual and interface method dispatch
 
+### Amendment — 2026-12-06: interface slots, variance and doubled interfaces (#175)
+
+- An interface method's slot is named after the interface's generic definition, not its type arguments: `IEnumerable<Cat>` and `IEnumerable<Animal>` share one `V_GetEnumerator_` slot, suffixed with the type id of ``IEnumerable`1``. The name is a constant, so generic code no longer builds it at run time from a type argument's `typeId`. Variance only relates reference type arguments, so one JS function serves every variant view.
+- `is`, `as`, casts and `Array.Copy` follow `out`/`in` variance (`RegisterVariantInterface` records it per type parameter) and array covariance. A match found by variance is cached on the source type, keyed by the target type object. An interface is matched by identity there, not by name: imported types may share one.
+- A class that, with its base classes, implements one generic interface with two sets of type arguments (`C : IPair<int>, IPair<string>`) makes that interface "doubled". Every class that implements a doubled interface also writes a slot per instantiation (the definition's slot name, `_`, and the closed interface's `typeId`). A call to a doubled interface's method passes the interface type as an extra last argument. On a class that is itself doubled, the definition slot is `Type.InterfaceDispatcher`: it runs the exact instantiation's slot, else the first one that matches by variance. A delegate to such a method binds the exact slot. Other interfaces pay nothing.
+
 ## Consequences
 
 Positive:

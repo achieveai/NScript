@@ -132,6 +132,9 @@
             if (from == to && !object.IsNullOrUndefined(from))
             { return 0; }
 
+            if (Array.IsVariantReferenceCopy(from, to))
+            { return 0; }
+
             Type source = Array.GetCheckedType(from);
             Type target = Array.GetCheckedType(to);
             if (target == null)
@@ -165,6 +168,16 @@
             return a === -b && from !== @{[mscorlib]System.Char} && to !== @{[mscorlib]System.Char} ? 2 : -1;
             ")]
         private extern static int GetNumberConversion(Type from, Type to);
+
+        // A closed generic type or an array type, which GetCheckedType cannot check one element at a time, copies as it
+        // is when its element type converts to the destination's by a reference conversion, variance included (#175):
+        // List<string>[] into IEnumerable<object>[], string[][] into object[][]. A struct never does.
+        [Script(@"
+            return !!from && !!to && !from.@{[mscorlib]System.Type::IsStruct} && !to.@{[mscorlib]System.Type::IsStruct}
+                && !!(from.@{[mscorlib]System.Type::genericClosure} || to.@{[mscorlib]System.Type::genericClosure})
+                && @{[mscorlib]System.Type::IsReferenceAssignable([mscorlib]System.Type, [mscorlib]System.Type)}(to, from);
+            ")]
+        private extern static bool IsVariantReferenceCopy(Type from, Type to);
 
         // Object is the base of every type. An interface is matched by identity, not only by its name.
         [Script(@"
