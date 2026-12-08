@@ -528,8 +528,6 @@
     <EmbeddedResource Include="JsExecutionTests\Results\TestInitializer.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\TestDelegates.txt" />
     <EmbeddedResource Include="MethodConverterTests\GenericTests\GenericStructBoxing.js" />
-    <EmbeddedResource Include="MethodConverterTests\GenericTests\GenericInterfacePropertyCall.js" />
-    <EmbeddedResource Include="MethodConverterTests\GenericTests\GenericInterfacePropertyCallRetail.js" />
     <EmbeddedResource Include="MethodConverterTests\StructClassMethods\StructPropertyInvoke.js" />
     <EmbeddedResource Include="JsExecutionTests\Results\TestGenerics.txt" />
     <EmbeddedResource Include="MethodConverterTests\ForLoopConverters\ForLoopWithContinueMcs.js" />

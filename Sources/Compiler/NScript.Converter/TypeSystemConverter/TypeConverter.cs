@@ -1340,9 +1340,10 @@ namespace NScript.Converter.TypeSystemConverter
                 }
             }
 
-            // Now let's initialize the id of this type as well.
-            if (!this.typeDefinition.IsStatic()
-                && !this.context.IsPsudoType(this.TypeDefinition))
+            // Now let's initialize the id of this type as well. System.Array has ArrayImpl's.
+            if (!this.HasNoRuntimeType
+                && !this.context.IsPsudoType(this.TypeDefinition)
+                && !this.RuntimeManager.IsSystemArray(this.typeDefinition))
             {
                 statements.Add(this.InitializeTypeId());
             }
@@ -1558,11 +1559,19 @@ namespace NScript.Converter.TypeSystemConverter
         }
 
         /// <summary>
+        /// A static class has no type id or registration, unless typeof gives it (and it is not
+        /// generic): then the runtime knows its function as a type (#175).
+        /// </summary>
+        private bool HasNoRuntimeType
+            => this.typeDefinition.IsStatic()
+                && (this.IsGenericLike || !this.RuntimeManager.IsStaticTypeUsedAsValue(this.typeDefinition));
+
+        /// <summary>
         /// Touches the register reqs.
         /// </summary>
         private void TouchRegisterReqs()
         {
-            if (this.typeDefinition.IsStatic())
+            if (this.HasNoRuntimeType)
             { return; }
 
             this.RuntimeManager.Resolve(this.TypeRegistrationMethod);
@@ -2169,8 +2178,9 @@ namespace NScript.Converter.TypeSystemConverter
         /// </returns>
         private Statement RegisterType()
         {
-            if (this.TypeDefinition.IsStatic()
-                || this.Context.IsPsudoType(this.TypeDefinition))
+            if (this.HasNoRuntimeType
+                || this.Context.IsPsudoType(this.TypeDefinition)
+                || this.RuntimeManager.IsSystemArray(this.TypeDefinition))
             {
                 return null;
             }
@@ -2183,10 +2193,13 @@ namespace NScript.Converter.TypeSystemConverter
 
             if (!this.IsGenericLike)
             {
+                // ArrayImpl is System.Array at run time.
                 typeNameExpression =
                     new StringLiteralExpression(
                         this.Scope,
-                        typeDefinition.FullName);
+                        this.typeDefinition.IsSame(this.Context.KnownReferences.ArrayImplBase)
+                            ? this.clrKnownRefs.SystemArray.FullName
+                            : typeDefinition.FullName);
             }
             else
             {

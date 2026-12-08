@@ -43,6 +43,17 @@ namespace Sunlight.Framework.Test
             public int X;
         }
 
+        private static class StaticHelpers
+        {
+        }
+
+        private class Receiver
+        {
+            public int Value = 3;
+
+            public int Read() => this.Value;
+        }
+
         private struct Pair<T>
         {
             public T Value;
@@ -657,20 +668,44 @@ namespace Sunlight.Framework.Test
             assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "a boxed generic struct is unboxed into its array");
             assert.Equal(Thrown(() => Array.Copy(new object[] { new Pair<string> { Value = "s" } }, pairs, 1)).Substring(0, 5), "cast ", "a box of another closed type");
             assert.Equal(Thrown(() => Array.Copy(new object[] { null }, pairs, 1)).Substring(0, 5), "cast ", "null to a generic struct");
-            assert.Equal(pairs[0].Value, 6, "a failed cast writes nothing");
+            assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "a failed cast writes nothing");
 
-            var types = new Type[1];
+            var types = new Type[] { typeof(Shape) };
+            Func<int> bound = new Receiver().Read;
+            Func<int> multicast = (Func<int>)Delegate.Combine(bound, (Func<int>)(() => 1));
             assert.Equal(Thrown(() => Array.Copy(new object[] { JsFunction() }, types, 1)).Substring(0, 5), "cast ", "a JS function is no Type");
-            assert.Equal(Thrown(() => Array.Copy(new object[] { (Func<int>)(() => 1) }, types, 1)).Substring(0, 5), "cast ", "a delegate is no Type");
-            assert.IsTrue(types[0] == null, "neither is written");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { (Func<int>)(() => 1) }, types, 1)).Substring(0, 5), "cast ", "a lambda is no Type");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { bound }, types, 1)).Substring(0, 5), "cast ", "a bound delegate is no Type");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { multicast }, types, 1)).Substring(0, 5), "cast ", "a multicast delegate is no Type");
+            assert.IsTrue(types[0] == typeof(Shape), "none is written");
             Array.Copy(new object[] { typeof(Pair<int>) }, types, 1);
             assert.IsTrue(types[0] == typeof(Pair<int>), "a closed generic type is a Type");
+            Array.Copy(new object[] { typeof(StaticHelpers) }, types, 1);
+            assert.IsTrue(types[0] == typeof(StaticHelpers), "a static class is a Type");
+            assert.Equal(typeof(StaticHelpers).FullName, typeof(Shape).FullName.Replace("Shape", "StaticHelpers"), "with its name, as other nested types have");
 
-            var arrays = new Array[1];
+            var arrays = new Array[] { new int[2] };
             assert.Equal(Thrown(() => Array.Copy(new object[] { NativeJsArray() }, arrays, 1)).Substring(0, 5), "cast ", "a native JS array is no Array");
-            assert.IsTrue(arrays[0] == null, "it is not written");
+            assert.Equal(arrays[0].Length, 2, "it is not written");
             Array.Copy(new object[] { new string[3] }, arrays, 1);
             assert.Equal(arrays[0].Length, 3, "an array held as an object");
+
+            var natives = new NativeArray[1];
+            var native = NativeJsArray();
+            Array.Copy(new object[] { native }, natives, 1);
+            assert.IsTrue((object)natives[0] == native, "a native JS array goes into NativeArray[]");
+        }
+
+        // System.Array is the base of every array, as in .NET; NativeArray is not.
+        [Test]
+        public static void ArraysAreSystemArrays(Assert assert)
+        {
+            assert.IsTrue((object)new int[1] is Array, "an int[] is an Array");
+            assert.IsTrue((object)new string[0][] is Array, "a string[][] is an Array");
+            assert.IsTrue(!(NativeJsArray() is Array), "a native JS array is not");
+            assert.IsTrue(typeof(Array) != typeof(NativeArray), "Array and NativeArray are two types");
+            assert.Equal(typeof(int[]).BaseType.FullName, "System.Array", "an array type's base type");
+            assert.IsTrue((object)new Array[1] is object[], "Array[] is object[]");
         }
 
         [Test]

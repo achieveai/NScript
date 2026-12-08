@@ -79,16 +79,25 @@ namespace RealScript
             public Cat Get() => new Cat();
         }
 
-        // Only the runtime builds the TypeId of an array or imported type argument.
-        public class ArrayPairs : IPair<string[]>, IPair<Uint8Array>
+        // Four views on one class. Only the runtime builds the TypeId of an array or imported type
+        // argument.
+        public class ArrayPairs : IPair<string[]>, IPair<Uint8Array>, IPair<int>, IPair<string>
         {
             public string Add(string[] item) => "strings:" + item.Length;
 
             public string Add(Uint8Array item) => "bytes:" + item.Length;
 
+            public string Add(int item) => "int:" + item;
+
+            public string Add(string item) => "string:" + item;
+
             string IPair<string[]>.Count(params string[][] items) => "strings#" + items.Length;
 
             string IPair<Uint8Array>.Count(params Uint8Array[] items) => "bytes#" + items.Length;
+
+            string IPair<int>.Count(params int[] items) => "int#" + items.Length;
+
+            string IPair<string>.Count(params string[] items) => "string#" + items.Length;
         }
 
         public static void Main()
@@ -133,11 +142,19 @@ namespace RealScript
             var arrayPairs = new ArrayPairs();
             IPair<string[]> strings = arrayPairs;
             IPair<Uint8Array> bytes = arrayPairs;
+            IPair<int> fourInt = arrayPairs;
+            IPair<string> fourString = arrayPairs;
             Func<string[], string> addStrings = strings.Add;
             Func<Uint8Array, string> addBytes = bytes.Add;
+            Func<int, string> addInt = fourInt.Add;
+            Func<string, string> addString = fourString.Add;
             Console.WriteLine(
-                "arrays " + strings.Add(new string[2]) + " " + bytes.Add(new Uint8Array(3)) + " " + strings.Count(new string[1])
-                + " " + addStrings(new string[4]) + " " + addBytes(new Uint8Array(5)) + " " + CallPair(bytes, new Uint8Array(6)));
+                "arrays " + strings.Add(new string[2]) + " " + bytes.Add(new Uint8Array(3)) + " " + fourInt.Add(7)
+                + " " + fourString.Add("t") + " " + strings.Count(new string[1]) + " " + bytes.Count() + " " + fourInt.Count(1, 2)
+                + " " + fourString.Count("a", "b", "c"));
+            Console.WriteLine(
+                "array delegates " + addStrings(new string[4]) + " " + addBytes(new Uint8Array(5)) + " " + addInt(8)
+                + " " + addString("u") + " " + CallPair(bytes, new Uint8Array(6)) + " " + CallPair(fourInt, 9));
 
             object round = asString;
             Console.WriteLine(

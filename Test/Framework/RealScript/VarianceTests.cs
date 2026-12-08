@@ -122,7 +122,7 @@ namespace RealScript
             object signed = new Generic.List<Int8Array[]>();
             Console.WriteLine(
                 "imported " + ImportedChecks(bytes, signed) + " " + ImportedChecks(bytes, signed)
-                + " " + Y((object)new Uint8Array[1] is Int8Array[]));
+                + " " + Y((object)new Uint8Array[1] is Int8Array[]) + " " + ImportedArrayVarianceCacheUsesTargetIdentity());
 
             // Two closed types of one generic struct: each box knows its own.
             var intValue = new Holder<int> { Value = 1 };
@@ -138,6 +138,32 @@ namespace RealScript
         public struct Holder<T>
         {
             public T Value;
+        }
+
+        public interface IOutPair<out A, out B>
+        {
+        }
+
+        // One source class per order, so each order starts with a cold cache.
+        public class BytesFirst : IOutPair<Uint8Array[], string>
+        {
+        }
+
+        public class SignedFirst : IOutPair<Uint8Array[], string>
+        {
+        }
+
+        // IOutPair<Uint8Array[], object> and IOutPair<Int8Array[], object> have one FullName; both
+        // need a variance check (string to object), so the cache must tell them apart by identity.
+        private static string ImportedArrayVarianceCacheUsesTargetIdentity()
+        {
+            object bytesFirst = new BytesFirst();
+            object signedFirst = new SignedFirst();
+            var cold = Y(bytesFirst is IOutPair<Uint8Array[], object>) + Y(bytesFirst is IOutPair<Int8Array[], object>)
+                + Y(signedFirst is IOutPair<Int8Array[], object>) + Y(signedFirst is IOutPair<Uint8Array[], object>);
+            var warm = Y(bytesFirst is IOutPair<Int8Array[], object>) + Y(bytesFirst is IOutPair<Uint8Array[], object>)
+                + Y(signedFirst is IOutPair<Uint8Array[], object>) + Y(signedFirst is IOutPair<Int8Array[], object>);
+            return cold + " " + warm;
         }
 
         // The second call hits the cache.

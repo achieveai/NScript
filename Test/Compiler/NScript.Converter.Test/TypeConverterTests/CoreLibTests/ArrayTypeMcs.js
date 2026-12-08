@@ -1,4 +1,3 @@
-Array.typeId = "b";
 function Array__Sort(T, array, comparator) {
   var ArrayG_$T$_;
   ArrayG_$T$_ = ArrayG(T, true);
@@ -77,7 +76,7 @@ function Array__GetConversion(from, to) {
     return 0;
   if (Array__IsVariantReferenceCopy(from, to))
     return 0;
-  if (to === Array && !Object__IsNullOrUndefined(from) && !Object__IsNullOrUndefined(Array__GetElementType(from)))
+  if (to === ArrayImpl && !Object__IsNullOrUndefined(from) && !Object__IsNullOrUndefined(Array__GetElementType(from)))
     return 0;
   source = Array__GetCheckedType(from);
   target = Array__GetCheckedType(to);
@@ -122,7 +121,7 @@ function Array__ConvertElements(sourceArray, sourceIndex, destinationArray, dest
     if (value === null || typeof value === "undefined")
       fits = target ? !unbox || target !== to : !to.isStruct;
     else if (!target) {
-      fits = to === Array ? value instanceof ArrayImpl : to === Function ? typeof value === "function" && !!(value.typeId || value.fullName) : Object.getPrototypeOf(value) === to.prototype;
+      fits = to === Function ? typeof value === "function" && !!value.typeId && !value.isDelegate : Object.getPrototypeOf(value) === to.prototype;
       if (fits && to.isStruct)
         value = value.boxedValue;
     }
@@ -145,9 +144,8 @@ function Array__ConvertElements(sourceArray, sourceIndex, destinationArray, dest
   }
   return true;
 }
-Type__RegisterReferenceType(Array, "System.Array", Object, [IList, ICollection, IEnumerable]);
 function ArrayImpl() { }
-ArrayImpl.typeId = "c";
+ArrayImpl.typeId = "b";
 function ArrayImpl__Sort(T, array, comparator) {
   var ArrayG_$T$_;
   ArrayG_$T$_ = ArrayG(T, true);
@@ -194,29 +192,29 @@ ptyp_.system__Collections__ICollection__get_IsSynchronized = function ArrayImpl_
 ptyp_.system__Collections__ICollection__get_SyncRoot = function ArrayImpl__System__Collections__ICollection__get_SyncRoot() {
   return this;
 };
-ptyp_.V_GetEnumerator_d = ptyp_.system__Collections__IEnumerable__GetEnumerator;
-ptyp_.V_get_IsFixedSize_e = ptyp_.system__Collections__IList__get_IsFixedSize;
-ptyp_.V_get_IsReadOnly_e = ptyp_.system__Collections__IList__get_IsReadOnly;
-ptyp_.V_get_Item_e = ptyp_.system__Collections__IList__get_Item;
-ptyp_.V_set_Item_e = ptyp_.system__Collections__IList__set_Item;
-ptyp_.V_Add_e = ptyp_.system__Collections__IList__Add;
-ptyp_.V_Clear_e = ptyp_.system__Collections__IList__Clear;
-ptyp_.V_Insert_e = ptyp_.system__Collections__IList__Insert;
-ptyp_.V_Remove_e = ptyp_.system__Collections__IList__Remove;
-ptyp_.V_RemoveAt_e = ptyp_.system__Collections__IList__RemoveAt;
-ptyp_.V_get_Count_f = ptyp_.system__Collections__ICollection__get_Count;
-ptyp_.V_get_IsSynchronized_f = ptyp_.system__Collections__ICollection__get_IsSynchronized;
-ptyp_.V_get_SyncRoot_f = ptyp_.system__Collections__ICollection__get_SyncRoot;
-ptyp_.V_Contains_e = function(arg0) {
+ptyp_.V_GetEnumerator_c = ptyp_.system__Collections__IEnumerable__GetEnumerator;
+ptyp_.V_get_IsFixedSize_d = ptyp_.system__Collections__IList__get_IsFixedSize;
+ptyp_.V_get_IsReadOnly_d = ptyp_.system__Collections__IList__get_IsReadOnly;
+ptyp_.V_get_Item_d = ptyp_.system__Collections__IList__get_Item;
+ptyp_.V_set_Item_d = ptyp_.system__Collections__IList__set_Item;
+ptyp_.V_Add_d = ptyp_.system__Collections__IList__Add;
+ptyp_.V_Clear_d = ptyp_.system__Collections__IList__Clear;
+ptyp_.V_Insert_d = ptyp_.system__Collections__IList__Insert;
+ptyp_.V_Remove_d = ptyp_.system__Collections__IList__Remove;
+ptyp_.V_RemoveAt_d = ptyp_.system__Collections__IList__RemoveAt;
+ptyp_.V_get_Count_e = ptyp_.system__Collections__ICollection__get_Count;
+ptyp_.V_get_IsSynchronized_e = ptyp_.system__Collections__ICollection__get_IsSynchronized;
+ptyp_.V_get_SyncRoot_e = ptyp_.system__Collections__ICollection__get_SyncRoot;
+ptyp_.V_Contains_d = function(arg0) {
   return this.cons(arg0);
 };
-ptyp_.V_IndexOf_e = function(arg0) {
+ptyp_.V_IndexOf_d = function(arg0) {
   return this.iof(arg0);
 };
-ptyp_.V_CopyTo_f = function(arg0, arg1) {
+ptyp_.V_CopyTo_e = function(arg0, arg1) {
   return this.cpt(arg0, arg1);
 };
-Type__RegisterReferenceType(ArrayImpl, "System.ArrayImpl", Object, [IList, ICollection, IEnumerable]);
+Type__RegisterReferenceType(ArrayImpl, "System.Array", Object, [IList, ICollection, IEnumerable]);
 function NativeArray$1__GetNativeArray(array) {
   return array ? array.innerArray : null;
 }
@@ -278,7 +276,7 @@ function ArrayG(T, _callStatiConstructor) {
   ArrayG["9" + (T.typeId || Type__KeyOf(T))] = ArrayG$1_$T$_ = function System__ArrayG$1() { };
   ArrayG$1_$T$_.genericParameters = [T];
   ArrayG$1_$T$_.genericClosure = ArrayG;
-  ArrayG$1_$T$_.typeId = "g$" + (T.typeId || Type__KeyOf(T)) + "$";
+  ArrayG$1_$T$_.typeId = "f$" + (T.typeId || Type__KeyOf(T)) + "$";
   IList$1_$T$_ = ILista(T, _callStatiConstructor);
   ICollection$1_$T$_ = ICollectiona(T, _callStatiConstructor);
   IEnumerable$1_$T$_ = IEnumerablea(T, _callStatiConstructor);
@@ -439,14 +437,14 @@ function ArrayG(T, _callStatiConstructor) {
   ptyp_.system__Collections__Generic__IEnumerable_$T$___GetEnumerator = function ArrayG$1__System__Collections__Generic__IEnumerable_$T$___GetEnumerator() {
     return Enumerator_$T$_.__ctor(this);
   };
-  ptyp_.V_get_IsReadOnly_h = ptyp_.system__Collections__Generic__ICollection_$T$___get_IsReadOnly;
-  ptyp_.V_get_Count_h = ptyp_.system__Collections__Generic__ICollection_$T$___get_Count;
-  ptyp_.V_Insert_i = ptyp_.system__Collections__Generic__IList_$T$___Insert;
-  ptyp_.V_RemoveAt_i = ptyp_.system__Collections__Generic__IList_$T$___RemoveAt;
-  ptyp_.V_Add_h = ptyp_.system__Collections__Generic__ICollection_$T$___Add;
-  ptyp_.V_Clear_h = ptyp_.system__Collections__Generic__ICollection_$T$___Clear;
-  ptyp_.V_Remove_h = ptyp_.system__Collections__Generic__ICollection_$T$___Remove;
-  ptyp_.V_GetEnumerator_j = ptyp_.system__Collections__Generic__IEnumerable_$T$___GetEnumerator;
+  ptyp_.V_get_IsReadOnly_g = ptyp_.system__Collections__Generic__ICollection_$T$___get_IsReadOnly;
+  ptyp_.V_get_Count_g = ptyp_.system__Collections__Generic__ICollection_$T$___get_Count;
+  ptyp_.V_Insert_h = ptyp_.system__Collections__Generic__IList_$T$___Insert;
+  ptyp_.V_RemoveAt_h = ptyp_.system__Collections__Generic__IList_$T$___RemoveAt;
+  ptyp_.V_Add_g = ptyp_.system__Collections__Generic__ICollection_$T$___Add;
+  ptyp_.V_Clear_g = ptyp_.system__Collections__Generic__ICollection_$T$___Clear;
+  ptyp_.V_Remove_g = ptyp_.system__Collections__Generic__ICollection_$T$___Remove;
+  ptyp_.V_GetEnumerator_i = ptyp_.system__Collections__Generic__IEnumerable_$T$___GetEnumerator;
   ptyp_.gl = ptyp_.get_length;
   ptyp_.cl = ptyp_.clone;
   ptyp_.cons = ptyp_.contains;
@@ -457,11 +455,11 @@ function ArrayG(T, _callStatiConstructor) {
   ptyp_.gv = ptyp_.getValue;
   ptyp_.sv = ptyp_.setValue;
   ptyp_.cpt = ptyp_.copyToa;
-  ptyp_.V_get_Item_i = ptyp_.get_item;
-  ptyp_.V_set_Item_i = ptyp_.set_item;
-  ptyp_.V_IndexOf_i = ptyp_.indexOfb;
-  ptyp_.V_Contains_h = ptyp_.containsa;
-  ptyp_.V_CopyTo_h = ptyp_.copyTo;
+  ptyp_.V_get_Item_h = ptyp_.get_item;
+  ptyp_.V_set_Item_h = ptyp_.set_item;
+  ptyp_.V_IndexOf_h = ptyp_.indexOfb;
+  ptyp_.V_Contains_g = ptyp_.containsa;
+  ptyp_.V_CopyTo_g = ptyp_.copyTo;
   Type__RegisterReferenceType(ArrayG$1_$T$_, "System.ArrayG`1<" + T.fullName + ">", ArrayImpl, [IList$1_$T$_, IList, ICollection, IEnumerable, ICollection$1_$T$_, IEnumerable$1_$T$_]);
   ArrayG$1_$T$_._tri = function() {
     if (__initTracker)

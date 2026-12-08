@@ -94,6 +94,12 @@ namespace NScript.Converter.TypeSystemConverter
         private HashSet<TypeDefinition> doubledInterfaces;
 
         /// <summary>
+        /// The static classes typeof gives (UseStaticTypeAsValue).
+        /// </summary>
+        private readonly HashSet<TypeDefinition> staticTypesUsedAsValues =
+            new HashSet<TypeDefinition>(MemberReferenceComparer.Instance);
+
+        /// <summary>
         /// Dev mode only: which type owns each hashed type id, to report collisions (NSDEV001).
         /// </summary>
         private readonly Dictionary<string, TypeDefinition> devTypeIdOwners =
@@ -698,6 +704,13 @@ namespace NScript.Converter.TypeSystemConverter
             if (Context.IsJsonType(typeDefinition))
             {
                 typeReference = Context.ClrKnownReferences.Object;
+            }
+            else if (!(typeReference is TypeSpecification) && this.IsSystemArray(typeDefinition))
+            {
+                // System.Array is a facade over JS Array, which NativeArray shares; at run time its
+                // type is ArrayImpl, the base of every managed array (#175).
+                typeReference = Context.KnownReferences.ArrayImplBase;
+                typeDefinition = typeReference.Resolve();
             }
 
             typeReference = Context.KnownReferences.FixArrayType(typeReference) ?? typeReference;
@@ -1498,8 +1511,33 @@ namespace NScript.Converter.TypeSystemConverter
         public string GetTypeId(TypeDefinition typeDefinition)
             => MethodRecorder.Call(this, typeDefinition, static (self, t) => self.GetTypeIdCore(t), static (r, t) => r.Runtime.GetTypeId(t));
 
+        /// <summary>
+        /// Records that typeof gives a static class, which then gets a type id and registration, so
+        /// the runtime knows its function as a type (#175). Other static classes have neither.
+        /// </summary>
+        /// <returns>Always true.</returns>
+        public bool UseStaticTypeAsValue(TypeDefinition typeDefinition)
+            => MethodRecorder.Call(this, typeDefinition, static (self, t) => self.staticTypesUsedAsValues.Add(t) || true, static (r, t) => r.Runtime.UseStaticTypeAsValue(t));
+
+        /// <summary>
+        /// Whether typeof gives this static class somewhere (UseStaticTypeAsValue).
+        /// </summary>
+        internal bool IsStaticTypeUsedAsValue(TypeDefinition typeDefinition)
+            => this.staticTypesUsedAsValues.Contains(typeDefinition);
+
+        /// <summary>
+        /// Whether the type is System.Array, whose runtime type is ArrayImpl (see ResolveType).
+        /// </summary>
+        internal bool IsSystemArray(TypeReference typeReference)
+            => typeReference != null && typeReference.IsSame(Context.ClrKnownReferences.SystemArray);
+
         private string GetTypeIdCore(TypeDefinition typeDefinition)
         {
+            if (this.IsSystemArray(typeDefinition))
+            {
+                return GetTypeId(Context.KnownReferences.ArrayImplBase.Resolve());
+            }
+
             if (!typeIdMap.TryGetValue(typeDefinition, out var typeId))
             {
                 if (Context.IsJsonType(typeDefinition)

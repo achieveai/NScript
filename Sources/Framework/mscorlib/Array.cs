@@ -94,7 +94,7 @@
         // T for a T?. Null for a type Array.Copy cannot check: a closed generic type, an array type, a delegate, a type this
         // bundle did not register (an imported type may inherit the FullName of the type its JS constructor extends; an
         // interface is registered by RegisterInterface, not in typeMapping), and the types that share a JS constructor with
-        // others (Array, Type, Number, decimal).
+        // others (NativeArray, Type, Number, decimal). System.Array is ArrayImpl, which it checks.
         [Script(@"
             if (type && type.@{[mscorlib]System.Type::IsNullable})
                 type = type.@{[mscorlib]System.Type::genericParameters}[0];
@@ -135,7 +135,7 @@
             if (Array.IsVariantReferenceCopy(from, to))
             { return 0; }
 
-            // Any array goes into Array[].
+            // Any array goes into Array[]: System.Array is ArrayImpl at run time, the base of every array.
             if (to == typeof(Array) && !object.IsNullOrUndefined(from) && !object.IsNullOrUndefined(Array.GetElementType(from)))
             { return 0; }
 
@@ -202,9 +202,8 @@
         // An enum in an object is a box of its enum (N27), not of its number type.
         // A box does not know its struct type, so its interfaces are found by the struct types it is an instance of.
         // Into a type that cannot be checked, only null (not into a struct) or an element whose prototype is its own fits,
-        // unboxed into a struct (#175). Array, Type share their JS constructor with any JS array or function: only an array
-        // of this runtime, or a type with a TypeId or a FullName, fits. An imported type the program did not register has
-        // neither, so it does not copy into Type[], unlike .NET.
+        // unboxed into a struct (#175). Type shares its JS constructor with every JS function: only a type with a TypeId
+        // that is no delegate fits. An imported type has no TypeId, so it does not copy into Type[], unlike .NET.
         [Script(@"
             var src = sourceArray.@{[mscorlib]System.ArrayG`1::innerArray},
                 dst = destinationArray.@{[mscorlib]System.ArrayG`1::innerArray},
@@ -218,9 +217,8 @@
                 if (value === null || typeof value === 'undefined')
                     fits = target ? !unbox || target !== to : !to.@{[mscorlib]System.Type::IsStruct};
                 else if (!target) {
-                    fits = to === @:Array ? value instanceof @{[mscorlib]System.ArrayImpl}
-                        : to === @:Function ? typeof value === 'function'
-                            && !!(value.@{[mscorlib]System.Type::TypeId} || value.@{[mscorlib]System.Type::FullName})
+                    fits = to === @:Function
+                        ? typeof value === 'function' && !!value.@{[mscorlib]System.Type::TypeId} && !value.@{[mscorlib]System.Type::IsDelegate}
                         : @:Object.getPrototypeOf(value) === to.prototype;
                     if (fits && to.@{[mscorlib]System.Type::IsStruct})
                         value = value.@{[mscorlib]System.ValueType::boxedValue};

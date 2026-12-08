@@ -198,10 +198,10 @@
 
         /// <summary>
         /// VariantMatch, kept on the source type by the target type, so a repeated cast costs one
-        /// lookup. The cache lives as long as its types, which a program never unloads: one entry
-        /// per pair of types it checked, as the CLR's cast cache keeps. A pair met again while it is
-        /// checked (class C : I&lt;I&lt;C&gt;&gt; with interface I&lt;in T&gt;, cast to I&lt;C&gt;) is
-        /// false there, as in the CLR; a false that leaned on such a pair is not kept.
+        /// lookup. A source keeps about 64 targets; past that an outermost check starts its cache over. A pair met
+        /// again while it is checked (class C : I&lt;I&lt;C&gt;&gt; with interface I&lt;in T&gt;, cast
+        /// to I&lt;C&gt;) is false there, as in the CLR. A false that leaned on such a pair is kept
+        /// only for the outermost check, whose answer is then settled.
         /// </summary>
         [Script(@"
             var cache, rv;
@@ -220,7 +220,9 @@
                 ++@{[mscorlib]System.Type::variantDepth};
                 rv = @{[mscorlib]System.Type::VariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(target, source);
                 --@{[mscorlib]System.Type::variantDepth};
-                cache.set(target, rv || !@{[mscorlib]System.Type::variantCycle} ? rv : undefined);
+                if (!@{[mscorlib]System.Type::variantDepth} && cache.size > 64)
+                    cache.clear();
+                cache.set(target, rv || !@{[mscorlib]System.Type::variantCycle} || !@{[mscorlib]System.Type::variantDepth} ? rv : undefined);
                 if (!@{[mscorlib]System.Type::variantDepth})
                     @{[mscorlib]System.Type::variantCycle} = false;
             }
@@ -274,10 +276,10 @@
             var element = source.@{[mscorlib]System.Type::genericClosure} === @{[mscorlib]System.ArrayG`1}
                 ? source.@{[mscorlib]System.Type::genericParameters}[0]
                 : null;
-            var candidates = [source].concat(source.@{[mscorlib]System.Type::interfaces} || []);
+            var interfaces = source.@{[mscorlib]System.Type::interfaces} || [];
             var i, k, candidate, args, ok, t, s, v;
-            for (i = 0; i < candidates.length; i++) {
-                candidate = candidates[i];
+            for (i = -1; i < interfaces.length; i++) {
+                candidate = i < 0 ? source : interfaces[i];
                 args = candidate.@{[mscorlib]System.Type::genericParameters};
                 ok = candidate.@{[mscorlib]System.Type::genericClosure} === closure && args.length === targetArgs.length;
                 for (k = 0; ok && k < args.length; k++) {

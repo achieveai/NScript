@@ -34,7 +34,9 @@ function Type__CachedVariantMatch(target, source) {
     ++Type__variantDepth;
     rv = Type__VariantMatch(target, source);
     --Type__variantDepth;
-    cache.set(target, rv || !Type__variantCycle ? rv : undefined);
+    if (!Type__variantDepth && cache.size > 64)
+      cache.clear();
+    cache.set(target, rv || !Type__variantCycle || !Type__variantDepth ? rv : undefined);
     if (!Type__variantDepth)
       Type__variantCycle = false;
   }
@@ -61,14 +63,14 @@ function Type__IsReferenceAssignable(target, source) {
   return !!target.genericClosure && Type__CachedVariantMatch(target, source);
 }
 function Type__VariantMatch(target, source) {
-  var closure, variance, targetArgs, element, candidates, i, candidate, args, ok, k, t, s, v;
+  var closure, variance, targetArgs, element, interfaces, i, candidate, args, ok, k, t, s, v;
   closure = target.genericClosure;
   variance = target.genericVariance;
   targetArgs = target.genericParameters;
   element = source.genericClosure === ArrayG ? source.genericParameters[0] : null;
-  candidates = [source].concat(source.interfaces || []);
-  for (i = 0; i < candidates.length; i++) {
-    candidate = candidates[i];
+  interfaces = source.interfaces || [];
+  for (i = -1; i < interfaces.length; i++) {
+    candidate = i < 0 ? source : interfaces[i];
     args = candidate.genericParameters;
     ok = candidate.genericClosure === closure && args.length === targetArgs.length;
     for (k = 0; ok && k < args.length; k++) {
