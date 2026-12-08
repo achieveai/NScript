@@ -883,8 +883,9 @@ namespace NScript.Csc.Lib.Test
                 js = Full("The full emit after a static typeof miss");
                 Assert.AreEqual(Cold(main), Unstamped(js), "The full emit after a static typeof miss differs from a cold build.");
                 Assert.IsTrue(js.Contains("\"RealScript.Helper\""), "The first typeof registers the static class.");
-                main = Compile("return new Spare().Get() + new Counter(6).Next();", 2);
-                fragments = Patched(1, "A body edit before compaction");
+                // A static class typeof already gave is no new demand: the next edit patches.
+                main = Compile("return new Spare().Get() + new Counter(6).Next() + Helper.Say(\"s\") + ((object)typeof(Helper) == null ? 1 : 0);", 2);
+                fragments = Patched(1, "A body edit that keeps typeof(Helper), before compaction");
                 Environment.SetEnvironmentVariable("NSCRIPT_PATCH_COMPACT_PERCENT", "0");
                 main = Compile("return new Spare().Get() + new Counter(7).Next();", 2);
                 BuildOnce(builder, outJs, out _, out _);

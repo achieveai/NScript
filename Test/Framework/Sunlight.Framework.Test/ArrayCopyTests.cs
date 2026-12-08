@@ -703,7 +703,7 @@ namespace Sunlight.Framework.Test
             Array.Copy(new object[] { typeof(GenericHelpers<int>) }, types, 1);
             assert.IsTrue(types[0] == typeof(GenericHelpers<int>), "a closed generic static class is a Type");
             assert.IsTrue(types[0] != typeof(GenericHelpers<string>), "of its own type arguments");
-            var three = new Type[3];
+            var three = new Type[] { null, typeof(StaticHelpers), null };
             Array.Copy(new object[] { typeof(Shape), null, typeof(Shape) }, three, 3);
             assert.IsTrue(three[0] == typeof(Shape) && three[1] == null && three[2] == typeof(Shape), "a type twice and a null, in one copy");
 
