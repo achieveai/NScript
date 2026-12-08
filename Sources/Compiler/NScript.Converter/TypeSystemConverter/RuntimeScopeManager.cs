@@ -100,6 +100,12 @@ namespace NScript.Converter.TypeSystemConverter
             new HashSet<TypeDefinition>(MemberReferenceComparer.Instance);
 
         /// <summary>
+        /// Dev patch emit: a static class typeof gave for the first time since the last walk. Its
+        /// section must be written again, so a patch misses (<see cref="TakeNewDemand"/>).
+        /// </summary>
+        private TypeDefinition newStaticTypeUsedAsValue;
+
+        /// <summary>
         /// Dev mode only: which type owns each hashed type id, to report collisions (NSDEV001).
         /// </summary>
         private readonly Dictionary<string, TypeDefinition> devTypeIdOwners =
@@ -1517,7 +1523,17 @@ namespace NScript.Converter.TypeSystemConverter
         /// </summary>
         /// <returns>Always true.</returns>
         public bool UseStaticTypeAsValue(TypeDefinition typeDefinition)
-            => MethodRecorder.Call(this, typeDefinition, static (self, t) => self.staticTypesUsedAsValues.Add(t) || true, static (r, t) => r.Runtime.UseStaticTypeAsValue(t));
+            => MethodRecorder.Call(this, typeDefinition, static (self, t) => self.AddStaticTypeUsedAsValue(t), static (r, t) => r.Runtime.UseStaticTypeAsValue(t));
+
+        private bool AddStaticTypeUsedAsValue(TypeDefinition typeDefinition)
+        {
+            if (this.staticTypesUsedAsValues.Add(typeDefinition))
+            {
+                this.newStaticTypeUsedAsValue ??= typeDefinition;
+            }
+
+            return true;
+        }
 
         /// <summary>
         /// Whether typeof gives this static class somewhere (UseStaticTypeAsValue).
@@ -1834,6 +1850,7 @@ namespace NScript.Converter.TypeSystemConverter
         /// </summary>
         internal void AcceptDemand()
         {
+            newStaticTypeUsedAsValue = null;
             foreach (var member in usedMembersToProcess)
             {
                 if (member.GetDefinition() is MemberReference definition)
@@ -1863,6 +1880,12 @@ namespace NScript.Converter.TypeSystemConverter
             {
                 demand = "virtual call";
             }
+            else if (newStaticTypeUsedAsValue != null)
+            {
+                demand = "static type as value " + newStaticTypeUsedAsValue.FullName;
+            }
+
+            newStaticTypeUsedAsValue = null;
 
             foreach (var member in usedMembersToProcess)
             {

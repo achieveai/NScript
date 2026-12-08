@@ -495,8 +495,9 @@ namespace NScript.Csc.Lib.Test
                     (minify: false, uglify: false, optimize: false),
                     devMode: true))
                 {
-                    var first = BuildOnce(builder, outJs, out _, out _);
+                    var first = BuildOnce(builder, outJs, out var firstJs, out _);
                     Assert.AreEqual("cold", builder.LastBuildKind);
+                    Assert.IsFalse(Encoding.UTF8.GetString(firstJs).Contains("\"RealScript.Helper\""), "A static class without typeof has no registration (#175).");
 
                     void AssertRefreshed(string body, string what)
                     {
@@ -512,6 +513,11 @@ namespace NScript.Csc.Lib.Test
                         "var list = new List<int>(); list.Add(\"v2\".IndexOf(\"2\")); Func<int, int> twice = value => value * 2; return twice(list.Count) + Helper.Say(\"v2\");",
                         "A body edit that adds a lambda");
                     AssertRefreshed("return Helper.Say(\"v3\");", "A body edit that removes the lambda");
+
+                    // Outside patch emit, a warm build writes every type's section again: the first
+                    // typeof of a bundled static class registers it, as a cold build does (#175).
+                    AssertRefreshed("return Helper.Say(\"v3\") + ((object)typeof(Helper) == null ? 1 : 0);", "A body edit that adds the first typeof of Helper");
+                    AssertRefreshed("return Helper.Say(\"v3\");", "A body edit that removes the typeof again");
 
                     BuildOnce(builder, outJs, out _, out _);
                     Assert.AreEqual("warm", builder.LastBuildKind, "After a refresh the session must hold the new stamps.");
@@ -863,13 +869,20 @@ namespace NScript.Csc.Lib.Test
                 js = Full("The full emit after a closed-generic miss");
                 Assert.AreEqual(Cold(main), Unstamped(js), "The full emit after a closed-generic miss differs from a cold build.");
 
-                // The first typeof of a static class gives it a type id and a registration (#175):
-                // its section changes, so the patch misses and the build emits in full.
-                main = Compile("return new Spare().Get() + new Counter(5).Next() + ((object)typeof(Helper) == null ? 1 : 0);", 2);
+                // A static class the bundle has (Helper.Say) gets a type id and a registration only
+                // at its first typeof (#175). That changes its section, which a patch cannot write,
+                // so the build emits in full.
+                main = Compile("return new Spare().Get() + new Counter(5).Next() + Helper.Say(\"s\");", 2);
                 BuildOnce(builder, outJs, out _, out _);
-                Assert.AreEqual("type RealScript.Helper", builder.LastPatchMiss, "The first typeof of a static class must emit in full.");
+                js = Full("The full emit that adds Helper");
+                Assert.AreEqual(Cold(main), Unstamped(js), "The full emit that adds Helper differs from a cold build.");
+                Assert.IsFalse(js.Contains("\"RealScript.Helper\""), "A static class without typeof has no registration.");
+                main = Compile("return new Spare().Get() + new Counter(5).Next() + Helper.Say(\"s\") + ((object)typeof(Helper) == null ? 1 : 0);", 2);
+                BuildOnce(builder, outJs, out _, out _);
+                Assert.AreEqual("static type as value RealScript.Helper", builder.LastPatchMiss, "The first typeof of a bundled static class must emit in full.");
                 js = Full("The full emit after a static typeof miss");
                 Assert.AreEqual(Cold(main), Unstamped(js), "The full emit after a static typeof miss differs from a cold build.");
+                Assert.IsTrue(js.Contains("\"RealScript.Helper\""), "The first typeof registers the static class.");
                 main = Compile("return new Spare().Get() + new Counter(6).Next();", 2);
                 fragments = Patched(1, "A body edit before compaction");
                 Environment.SetEnvironmentVariable("NSCRIPT_PATCH_COMPACT_PERCENT", "0");

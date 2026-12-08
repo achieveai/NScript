@@ -107,6 +107,15 @@ namespace Sunlight.Framework.Test
         [Script("var copy = @:Object.create(array); copy.constructor = @:Object; return copy;")]
         private static extern Array WithoutElementType(Array array);
 
+        // How many times copy enumerates the type registry, which Array.Copy scans for an element that did not fit.
+        [Script(@"
+            var types = @{[mscorlib]System.Type::typeMapping}, count = 0;
+            @{[mscorlib]System.Type::typeMapping} = new @:Proxy(types, { ownKeys: function (o) { ++count; return @:Reflect.ownKeys(o); } });
+            copy();
+            @{[mscorlib]System.Type::typeMapping} = types;
+            return count;")]
+        private static extern int RegistryScans(Action copy);
+
         private static int[] Numbers() => new int[] { 1, 2, 3, 4, 5 };
 
         private static string Join(int[] array)
@@ -694,12 +703,16 @@ namespace Sunlight.Framework.Test
             Array.Copy(new object[] { typeof(GenericHelpers<int>) }, types, 1);
             assert.IsTrue(types[0] == typeof(GenericHelpers<int>), "a closed generic static class is a Type");
             assert.IsTrue(types[0] != typeof(GenericHelpers<string>), "of its own type arguments");
+            var three = new Type[3];
+            Array.Copy(new object[] { typeof(Shape), null, typeof(Shape) }, three, 3);
+            assert.IsTrue(three[0] == typeof(Shape) && three[1] == null && three[2] == typeof(Shape), "a type twice and a null, in one copy");
 
             var arrays = new Array[] { new int[2] };
             assert.Equal(Thrown(() => Array.Copy(new object[] { NativeJsArray() }, arrays, 1)).Substring(0, 5), "cast ", "a native JS array is no Array");
             assert.Equal(arrays[0].Length, 2, "it is not written");
-            Array.Copy(new object[] { new string[3] }, arrays, 1);
+            assert.Equal(RegistryScans(() => Array.Copy(new object[] { new string[3] }, arrays, 1)), 0, "an array that fits scans no registry");
             assert.Equal(arrays[0].Length, 3, "an array held as an object");
+            assert.IsTrue(RegistryScans(() => Thrown(() => Array.Copy(new object[] { "s" }, arrays, 1))) > 0, "an element that does not fit scans it");
 
             var natives = new NativeArray[1];
             var native = NativeJsArray();
