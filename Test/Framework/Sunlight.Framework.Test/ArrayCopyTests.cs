@@ -107,14 +107,34 @@ namespace Sunlight.Framework.Test
         [Script("var copy = @:Object.create(array); copy.constructor = @:Object; return copy;")]
         private static extern Array WithoutElementType(Array array);
 
-        // How many times copy enumerates the type registry, which Array.Copy scans for an element that did not fit.
+        // Counts enumerations of the type registry, which Array.Copy scans for an element that did not fit.
         [Script(@"
-            var types = @{[mscorlib]System.Type::typeMapping}, count = 0;
-            @{[mscorlib]System.Type::typeMapping} = new @:Proxy(types, { ownKeys: function (o) { ++count; return @:Reflect.ownKeys(o); } });
-            copy();
-            @{[mscorlib]System.Type::typeMapping} = types;
-            return count;")]
-        private static extern int RegistryScans(Action copy);
+            var state = { types: @{[mscorlib]System.Type::typeMapping}, count: 0 };
+            @{[mscorlib]System.Type::typeMapping} = new @:Proxy(state.types, { ownKeys: function (o) { ++state.count; return @:Reflect.ownKeys(o); } });
+            return state;")]
+        private static extern object StartCountingRegistryScans();
+
+        [Script(@"
+            @{[mscorlib]System.Type::typeMapping} = state.types;
+            return state.count;")]
+        private static extern int StopCountingRegistryScans(object state);
+
+        // How many times copy enumerates the type registry. The registry is restored even if copy throws.
+        private static int RegistryScans(Action copy)
+        {
+            var state = StartCountingRegistryScans();
+            int scans;
+            try
+            {
+                copy();
+            }
+            finally
+            {
+                scans = StopCountingRegistryScans(state);
+            }
+
+            return scans;
+        }
 
         private static int[] Numbers() => new int[] { 1, 2, 3, 4, 5 };
 
