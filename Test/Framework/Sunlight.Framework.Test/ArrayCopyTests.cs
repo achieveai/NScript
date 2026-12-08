@@ -119,6 +119,9 @@ namespace Sunlight.Framework.Test
             return state.count;")]
         private static extern int StopCountingRegistryScans(object state);
 
+        [Script("return @{[mscorlib]System.Type::typeMapping};")]
+        private static extern object Registry();
+
         // How many times copy enumerates the type registry. The registry is restored even if copy throws.
         private static int RegistryScans(Action copy)
         {
@@ -733,6 +736,9 @@ namespace Sunlight.Framework.Test
             assert.Equal(RegistryScans(() => Array.Copy(new object[] { new string[3] }, arrays, 1)), 0, "an array that fits scans no registry");
             assert.Equal(arrays[0].Length, 3, "an array held as an object");
             assert.IsTrue(RegistryScans(() => Thrown(() => Array.Copy(new object[] { "s" }, arrays, 1))) > 0, "an element that does not fit scans it");
+            var registry = Registry();
+            assert.Equal(Thrown(() => RegistryScans(() => Array.Copy(new object[] { "s" }, arrays, 1))).Substring(0, 5), "cast ", "a copy that throws out of the counter");
+            assert.IsTrue(Registry() == registry, "still gets the registry back");
 
             var natives = new NativeArray[1];
             var native = NativeJsArray();
