@@ -1,6 +1,6 @@
 ﻿function NewLanguageFeatures__OutVarParam(dict, str) {
   var value;
-  if (dict.V_TryGetValue_b$c_d$(str, {
+  if (dict.V_TryGetValue_b(str, {
     rd: function() {
       return value;
     },

@@ -45,17 +45,19 @@ namespace NScript.Converter.Test.JsExecutionTests
                 instanceAsStatic);
 
         /// <summary>
-        /// Gets the script that runs an entry point of an assembly loaded in the given context.
+        /// Gets the script that runs an entry point of an assembly loaded in the given context;
+        /// with <paramref name="livePatchHook"/>, as a live patch bundle emits it (late-bound delegates).
         /// </summary>
         public static string GetScript(
             ClrContext clrContext,
             MethodDefinition methodDefinition,
             bool isDebug,
             bool minify = true,
-            bool instanceAsStatic = false)
+            bool instanceAsStatic = false,
+            bool livePatchHook = false)
         {
             RuntimeScopeManager runtimeScopeManager = new RuntimeScopeManager(
-                new ConverterContext(clrContext),
+                new ConverterContext(clrContext) { LivePatchHook = livePatchHook },
                 instanceAsStatic);
 
             // The full Builder pipeline scans the entry-point module for

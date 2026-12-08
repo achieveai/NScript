@@ -131,6 +131,16 @@ namespace NScript.Converter.TypeSystemConverter
         private readonly Expression basePrototypeExpression;
 
         /// <summary>
+        /// The generic interfaces this type, with its base types, implements twice (AddInterfaceSlot).
+        /// </summary>
+        private HashSet<TypeDefinition> doubledHere;
+
+        /// <summary>
+        /// The interface methods AddInterfaceSlot has written a dispatcher for.
+        /// </summary>
+        private HashSet<MethodDefinition> dispatchersWritten;
+
+        /// <summary>
         /// Tracking field for tracking if we have typeReferenceInit function or not.
         /// </summary>
         private bool hasTypeRefInit = false;
@@ -744,29 +754,7 @@ namespace NScript.Converter.TypeSystemConverter
         public Expression ResolveVirtualMethod(
             MethodReference methodReference,
             IdentifierScope scope)
-        {
-            return this.ResolveVirtualMethod(
-                methodReference,
-                scope,
-                this.Resolve);
-        }
-
-        /// <summary>
-        /// Resolves the virtual method.
-        /// </summary>
-        /// <param name="methodReference">The method reference.</param>
-        /// <param name="scope">The scope.</param>
-        /// <returns>Expression to get slot for this virtual function.</returns>
-        public Expression ResolveVirtualMethod(
-            MethodReference methodReference,
-            IdentifierScope scope,
-            Func<TypeReference, IList<IIdentifier>> typeResolver)
-        {
-            return this.RuntimeManager.ResolveVirtualMethod(
-                methodReference,
-                scope,
-                typeResolver);
-        }
+            => this.RuntimeManager.ResolveVirtualMethod(methodReference, scope);
 
         /// <summary>
         /// Initializes the type statement.
@@ -1055,6 +1043,75 @@ namespace NScript.Converter.TypeSystemConverter
         protected abstract List<ExpressionStatement> InitializeVirtuals(Expression prototype);
 
         /// <summary>
+        /// Writes the slot of an interface method on the prototype. A doubled interface
+        /// (RuntimeScopeManager.IsDoubledInterface) also gets a slot per instantiation; on a class that
+        /// itself (with its base classes) implements it twice, the shared slot dispatches by the
+        /// interface type each call passes last (Type.InterfaceDispatcher). Elsewhere the shared slot is
+        /// the method: the passed type is an extra argument it does not read.
+        /// </summary>
+        /// <param name="statements">Where the assignments go.</param>
+        /// <param name="prototype">The prototype.</param>
+        /// <param name="interfaceMethod">The interface method, of its closed interface.</param>
+        /// <param name="value">The implementation.</param>
+        protected void AddInterfaceSlot(
+            List<ExpressionStatement> statements,
+            Expression prototype,
+            MethodReference interfaceMethod,
+            Expression value)
+        {
+            TypeDefinition interfaceDefinition = interfaceMethod.DeclaringType.Resolve();
+            if (interfaceDefinition.IsInterface
+                && this.RuntimeManager.IsDoubledInterface(interfaceDefinition))
+            {
+                statements.Add(
+                    ExpressionStatement.CreateAssignmentExpression(
+                        new IndexExpression(
+                            null,
+                            this.Scope,
+                            prototype,
+                            this.RuntimeManager.ResolveClosedVirtualMethod(interfaceMethod, this.Scope, this.Resolve)),
+                        value));
+
+                this.doubledHere ??= new HashSet<TypeDefinition>(
+                    RuntimeScopeManager.GetDoubledInterfaces(this.typeDefinition),
+                    MemberReferenceComparer.Instance);
+                if (this.doubledHere.Contains(interfaceDefinition))
+                {
+                    MethodDefinition methodDefinition = interfaceMethod.Resolve();
+                    this.dispatchersWritten ??= new HashSet<MethodDefinition>(MemberReferenceComparer.Instance);
+                    if (!this.dispatchersWritten.Add(methodDefinition))
+                    {
+                        return;
+                    }
+
+                    int count = methodDefinition.Parameters.Count
+                        + (this.Context.HasGenericArguments(interfaceMethod) ? methodDefinition.GenericParameters.Count : 0);
+                    value = MethodCallExpressionConverter.CreateMethodCallExpression(
+                        new MethodCallContext(
+                            this.Context.KnownReferences.InterfaceDispatcherMethod,
+                            null,
+                            this.Scope),
+                        new Expression[]
+                        {
+                            this.RuntimeManager.VirtualMethodPrefix(interfaceMethod, this.Scope),
+                            new NumberLiteralExpression(this.Scope, count),
+                        },
+                        this,
+                        this.RuntimeManager);
+                }
+            }
+
+            statements.Add(
+                ExpressionStatement.CreateAssignmentExpression(
+                    new IndexExpression(
+                        null,
+                        this.Scope,
+                        prototype,
+                        this.ResolveVirtualMethod(interfaceMethod, this.Scope)),
+                    value));
+        }
+
+        /// <summary>
         /// Maps the class virtual.
         /// </summary>
         /// <param name="prototype">The prototype.</param>
@@ -1232,7 +1289,7 @@ namespace NScript.Converter.TypeSystemConverter
             {
                 this.localTypeReferencesInitialized.Add(this.typeDefinition);
 
-                if (!this.typeDefinition.IsStatic())
+                if (!this.HasNoRuntimeType)
                 {
                     List<JST.Expression> typeExpressions = new List<Expression>();
                     for (int iGenericParam = 0; iGenericParam < this.typeDefinition.GenericParameters.Count; iGenericParam++)
@@ -1283,9 +1340,10 @@ namespace NScript.Converter.TypeSystemConverter
                 }
             }
 
-            // Now let's initialize the id of this type as well.
-            if (!this.typeDefinition.IsStatic()
-                && !this.context.IsPsudoType(this.TypeDefinition))
+            // Now let's initialize the id of this type as well. System.Array has ArrayImpl's.
+            if (!this.HasNoRuntimeType
+                && !this.context.IsPsudoType(this.TypeDefinition)
+                && !this.RuntimeManager.IsSystemArray(this.typeDefinition))
             {
                 statements.Add(this.InitializeTypeId());
             }
@@ -1501,11 +1559,19 @@ namespace NScript.Converter.TypeSystemConverter
         }
 
         /// <summary>
+        /// A static class has no type id or registration, unless typeof gives it (a closed
+        /// generic one too): then the runtime knows its function as a type (#175).
+        /// </summary>
+        private bool HasNoRuntimeType
+            => this.typeDefinition.IsStatic()
+                && !this.RuntimeManager.IsStaticTypeUsedAsValue(this.typeDefinition);
+
+        /// <summary>
         /// Touches the register reqs.
         /// </summary>
         private void TouchRegisterReqs()
         {
-            if (this.typeDefinition.IsStatic())
+            if (this.HasNoRuntimeType)
             { return; }
 
             this.RuntimeManager.Resolve(this.TypeRegistrationMethod);
@@ -1642,6 +1708,7 @@ namespace NScript.Converter.TypeSystemConverter
             var prototypeInitializers = this.GetPrototypeInitializers(
                 prototypeExpression);
 
+            this.dispatchersWritten = null;
             List<ExpressionStatement> virtualInitializers = this.InitializeVirtuals(
                 prototypeExpression);
             this.RecordSlotCopies(prototypeExpression, virtualInitializers);
@@ -2111,8 +2178,9 @@ namespace NScript.Converter.TypeSystemConverter
         /// </returns>
         private Statement RegisterType()
         {
-            if (this.TypeDefinition.IsStatic()
-                || this.Context.IsPsudoType(this.TypeDefinition))
+            if (this.HasNoRuntimeType
+                || this.Context.IsPsudoType(this.TypeDefinition)
+                || this.RuntimeManager.IsSystemArray(this.TypeDefinition))
             {
                 return null;
             }
@@ -2125,10 +2193,13 @@ namespace NScript.Converter.TypeSystemConverter
 
             if (!this.IsGenericLike)
             {
+                // ArrayImpl is System.Array at run time.
                 typeNameExpression =
                     new StringLiteralExpression(
                         this.Scope,
-                        typeDefinition.FullName);
+                        this.typeDefinition.IsSame(this.Context.KnownReferences.ArrayImplBase)
+                            ? this.clrKnownRefs.SystemArray.FullName
+                            : typeDefinition.FullName);
             }
             else
             {

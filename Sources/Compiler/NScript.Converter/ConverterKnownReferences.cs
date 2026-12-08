@@ -302,6 +302,21 @@ namespace NScript.Converter
         private MethodReference registerInterfaceMethod;
 
         /// <summary>
+        /// Backing field for RegisterVariantInterfaceMethod.
+        /// </summary>
+        private MethodReference registerVariantInterfaceMethod;
+
+        /// <summary>
+        /// Backing field for InterfaceDispatcherMethod.
+        /// </summary>
+        private MethodReference interfaceDispatcherMethod;
+
+        /// <summary>
+        /// Backing field for ClosedSlotNameMethod.
+        /// </summary>
+        private MethodReference closedSlotNameMethod;
+
+        /// <summary>
         /// Backing field for KeyOfMethod.
         /// </summary>
         private MethodReference keyOfMethod;
@@ -2654,6 +2669,42 @@ namespace NScript.Converter
                 return this.registerInterfaceMethod;
             }
         }
+
+        /// <summary>
+        /// Gets Type.RegisterVariantInterface, which registers a generic interface with an in or out
+        /// type parameter, and the variance of each.
+        /// </summary>
+        public MethodReference RegisterVariantInterfaceMethod
+            => this.registerVariantInterfaceMethod ??= this.GetMethodReference(
+                "RegisterVariantInterface",
+                this.ClrReferences.Void,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.String,
+                this.ClrReferences.String);
+
+        /// <summary>
+        /// Gets Type.InterfaceDispatcher, the slot of a doubled interface's method on a class that
+        /// implements the interface twice.
+        /// </summary>
+        public MethodReference InterfaceDispatcherMethod
+            => this.interfaceDispatcherMethod ??= this.GetMethodReference(
+                "InterfaceDispatcher",
+                this.ClrReferences.Object,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.String,
+                this.ClrReferences.Int32);
+
+        /// <summary>
+        /// Type.ClosedSlotName(prefix, iface): the slot name a delegate binds for a doubled interface's
+        /// method.
+        /// </summary>
+        public MethodReference ClosedSlotNameMethod
+            => this.closedSlotNameMethod ??= this.GetMethodReference(
+                "ClosedSlotName",
+                this.ClrReferences.String,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.String,
+                this.ClrReferences.TypeType);
 
         /// <summary>
         /// Gets the register enum.

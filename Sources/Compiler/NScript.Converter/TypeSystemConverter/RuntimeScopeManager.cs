@@ -89,6 +89,23 @@ namespace NScript.Converter.TypeSystemConverter
             new Dictionary<TypeDefinition, string>(MemberReferenceComparer.Instance);
 
         /// <summary>
+        /// The doubled interfaces of the program (see IsDoubledInterface), found on first use.
+        /// </summary>
+        private HashSet<TypeDefinition> doubledInterfaces;
+
+        /// <summary>
+        /// The static classes typeof gives (UseStaticTypeAsValue).
+        /// </summary>
+        private readonly HashSet<TypeDefinition> staticTypesUsedAsValues =
+            new HashSet<TypeDefinition>(MemberReferenceComparer.Instance);
+
+        /// <summary>
+        /// Dev patch emit: a static class typeof gave for the first time since the last walk. Its
+        /// section must be written again, so a patch misses (<see cref="TakeNewDemand"/>).
+        /// </summary>
+        private TypeDefinition newStaticTypeUsedAsValue;
+
+        /// <summary>
         /// Dev mode only: which type owns each hashed type id, to report collisions (NSDEV001).
         /// </summary>
         private readonly Dictionary<string, TypeDefinition> devTypeIdOwners =
@@ -451,13 +468,18 @@ namespace NScript.Converter.TypeSystemConverter
                                         continue;
                                     }
 
+                                    // An array type argument, as in IPair<string[]>, depends on its runtime
+                                    // type, ArrayG<string>.
                                     var dependentTypeReference = dependent.FixGenericTypeArguments(
                                         typeReference.GetGenericArguments(),
                                         null);
+                                    dependentTypeReference = Context.KnownReferences.FixArrayType(dependentTypeReference)
+                                        ?? dependentTypeReference;
 
                                     // We only need to initialize generic classes here. All the other types should
                                     // be initialized anyways.
                                     if (!(dependentTypeReference is TypeSpecification)
+                                        || !typesDefinitionsUsed.ContainsKey(dependentTypeReference.Resolve())
                                         || typeReferencesRegistered.Contains(dependentTypeReference))
                                     {
                                         continue;
@@ -688,6 +710,13 @@ namespace NScript.Converter.TypeSystemConverter
             if (Context.IsJsonType(typeDefinition))
             {
                 typeReference = Context.ClrKnownReferences.Object;
+            }
+            else if (!(typeReference is TypeSpecification) && this.IsSystemArray(typeDefinition))
+            {
+                // System.Array is a facade over JS Array, which NativeArray shares; at run time its
+                // type is ArrayImpl, the base of every managed array (#175).
+                typeReference = Context.KnownReferences.ArrayImplBase;
+                typeDefinition = typeReference.Resolve();
             }
 
             typeReference = Context.KnownReferences.FixArrayType(typeReference) ?? typeReference;
@@ -974,43 +1003,163 @@ namespace NScript.Converter.TypeSystemConverter
         /// <returns>Expression for referencing the virtual method.</returns>
         public Expression ResolveVirtualMethod(
             MethodReference methodReference,
-            IdentifierScope scope,
-            Func<TypeReference, IList<IIdentifier>> typeResolver)
+            IdentifierScope scope)
             => MethodRecorder.Call(
                 this,
-                (methodReference, scope, typeResolver),
-                static (self, a) => self.ResolveVirtualMethodCore(a.Item1, a.Item2, a.Item3),
-                static (rec, self, a) => (a.Item1, rec.Scope(a.Item2), rec.Resolver(a.Item3)),
-                static (r, a) => r.Runtime.ResolveVirtualMethod(a.Item1, r.ResolveScope(a.Item2), r.TypeResolver(a.Item3)));
+                (methodReference, scope),
+                static (self, a) => self.ResolveVirtualMethodCore(a.Item1, a.Item2),
+                static (rec, self, a) => (a.Item1, rec.Scope(a.Item2)),
+                static (r, a) => r.Runtime.ResolveVirtualMethod(a.Item1, r.ResolveScope(a.Item2)));
 
         private Expression ResolveVirtualMethodCore(
             MethodReference methodReference,
-            IdentifierScope scope,
-            Func<TypeReference, IList<IIdentifier>> typeResolver)
+            IdentifierScope scope)
         {
             if (methodReference.DeclaringType.Resolve().IsInterface)
             {
+                // An interface method's slot is named after the interface's generic definition, not its
+                // type arguments: IEnumerable<Cat> and IEnumerable<Animal> share one slot. Variance only
+                // relates reference type arguments, so the same function serves every variant view, and
+                // generic code needs no type argument to find the slot. An interface some class implements
+                // twice ("doubled", IsDoubledInterface) also has a slot per instantiation; see
+                // ResolveClosedVirtualMethod.
                 return new BinaryExpression(
                     null,
                     scope,
                     BinaryOperator.Plus,
-                    new IdentifierStringExpression(
-                        null,
+                    this.VirtualMethodPrefixCore(methodReference, scope),
+                    new StringLiteralExpression(
                         scope,
-                        new IdentifierExpression(
-                            ResolveVirtualMethodHelper(methodReference), scope),
-                        string.Empty,
-                        "_"),
-                    GetTypeId(
-                        methodReference.DeclaringType,
-                        scope,
-                        typeResolver));
+                        GetTypeId(methodReference.DeclaringType.Resolve())));
             }
             else
             {
                 return new IdentifierExpression(
                     ResolveVirtualMethodHelper(methodReference),
                     scope);
+            }
+        }
+
+        /// <summary>
+        /// The slot of an interface method for one instantiation of its interface, such as
+        /// IPair&lt;string&gt;.Add: the method's name, "_" and the closed interface's TypeId, read from the
+        /// type at run time. Only the runtime builds the id of an array or imported type argument, as in
+        /// IPair&lt;string[]&gt; or IPair&lt;Uint8Array&gt;, the way dispatch and delegates read it. Only a doubled interface has these slots. A call to such an interface
+        /// goes to the slot ResolveVirtualMethod names, which dispatches here by the interface type the
+        /// call passes last (Type.InterfaceDispatcher).
+        /// </summary>
+        public Expression ResolveClosedVirtualMethod(
+            MethodReference methodReference,
+            IdentifierScope scope,
+            Func<TypeReference, IList<IIdentifier>> typeResolver)
+            => MethodRecorder.Call(
+                this,
+                (methodReference, scope, typeResolver),
+                static (self, a) => self.ResolveClosedVirtualMethodCore(a.Item1, a.Item2, a.Item3),
+                static (rec, self, a) => (a.Item1, rec.Scope(a.Item2), rec.Resolver(a.Item3)),
+                static (r, a) => r.Runtime.ResolveClosedVirtualMethod(a.Item1, r.ResolveScope(a.Item2), r.TypeResolver(a.Item3)));
+
+        private Expression ResolveClosedVirtualMethodCore(
+            MethodReference methodReference,
+            IdentifierScope scope,
+            Func<TypeReference, IList<IIdentifier>> typeResolver)
+            => new BinaryExpression(
+                null,
+                scope,
+                BinaryOperator.Plus,
+                this.VirtualMethodPrefixCore(methodReference, scope),
+                new IndexExpression(
+                    null,
+                    scope,
+                    IdentifierExpression.Create(null, scope, typeResolver(methodReference.DeclaringType)),
+                    new IdentifierExpression(JSBaseObjectScopeManager.TypeId, scope)));
+
+        /// <summary>
+        /// The name of an interface method's slot before its interface's type id, as a string.
+        /// </summary>
+        public Expression VirtualMethodPrefix(MethodReference methodReference, IdentifierScope scope)
+            => MethodRecorder.Call(
+                this,
+                (methodReference, scope),
+                static (self, a) => self.VirtualMethodPrefixCore(a.Item1, a.Item2),
+                static (rec, self, a) => (a.Item1, rec.Scope(a.Item2)),
+                static (r, a) => r.Runtime.VirtualMethodPrefix(a.Item1, r.ResolveScope(a.Item2)));
+
+        private Expression VirtualMethodPrefixCore(MethodReference methodReference, IdentifierScope scope)
+            => new IdentifierStringExpression(
+                null,
+                scope,
+                new IdentifierExpression(
+                    ResolveVirtualMethodHelper(methodReference), scope),
+                string.Empty,
+                "_");
+
+        /// <summary>
+        /// Whether some class of the program, with its base classes, implements this generic interface
+        /// with two sets of type arguments, as class C : IPair&lt;int&gt;, IPair&lt;string&gt; does. Calls to a
+        /// doubled interface pass the interface type last, so C can tell which one is called.
+        /// </summary>
+        public bool IsDoubledInterface(TypeDefinition interfaceDefinition)
+        {
+            if (this.doubledInterfaces == null)
+            {
+                var doubled = new HashSet<TypeDefinition>(MemberReferenceComparer.Instance);
+                foreach (var module in this.Context.ClrContext.Modules)
+                {
+                    foreach (var type in module.GetTypes())
+                    {
+                        doubled.UnionWith(RuntimeScopeManager.GetDoubledInterfaces(type));
+                    }
+                }
+
+                this.doubledInterfaces = doubled;
+            }
+
+            return this.doubledInterfaces.Contains(interfaceDefinition);
+        }
+
+        /// <summary>
+        /// The generic interfaces a type, with its base types, implements with two or more sets of type
+        /// arguments.
+        /// </summary>
+        public static IEnumerable<TypeDefinition> GetDoubledInterfaces(TypeDefinition typeDefinition)
+        {
+            if (typeDefinition.IsInterface)
+            {
+                yield break;
+            }
+
+            var seen = new Dictionary<TypeDefinition, string>(MemberReferenceComparer.Instance);
+            var doubled = new HashSet<TypeDefinition>(MemberReferenceComparer.Instance);
+            TypeReference current = typeDefinition;
+            while (current != null)
+            {
+                TypeDefinition currentDefinition = current.Resolve();
+                if (currentDefinition == null)
+                {
+                    break;
+                }
+
+                foreach (var implementation in currentDefinition.Interfaces)
+                {
+                    TypeReference iface = implementation.InterfaceType.FixGenericTypeArguments(current);
+                    TypeDefinition ifaceDefinition = iface.IsGenericInstance ? iface.Resolve() : null;
+                    if (ifaceDefinition == null)
+                    {
+                        continue;
+                    }
+
+                    if (!seen.TryGetValue(ifaceDefinition, out var first))
+                    {
+                        seen.Add(ifaceDefinition, iface.FullName);
+                    }
+                    else if (first != iface.FullName && doubled.Add(ifaceDefinition))
+                    {
+                        yield return ifaceDefinition;
+                    }
+                }
+
+                current = currentDefinition.BaseType == null ? null : current.GetBaseType();
             }
         }
 
@@ -1368,8 +1517,43 @@ namespace NScript.Converter.TypeSystemConverter
         public string GetTypeId(TypeDefinition typeDefinition)
             => MethodRecorder.Call(this, typeDefinition, static (self, t) => self.GetTypeIdCore(t), static (r, t) => r.Runtime.GetTypeId(t));
 
+        /// <summary>
+        /// Records that typeof gives a static class, which then gets a type id and registration, so
+        /// the runtime knows its function as a type (#175). Other static classes have neither.
+        /// </summary>
+        /// <returns>Always true.</returns>
+        public bool UseStaticTypeAsValue(TypeDefinition typeDefinition)
+            => MethodRecorder.Call(this, typeDefinition, static (self, t) => self.AddStaticTypeUsedAsValue(t), static (r, t) => r.Runtime.UseStaticTypeAsValue(t));
+
+        private bool AddStaticTypeUsedAsValue(TypeDefinition typeDefinition)
+        {
+            if (this.staticTypesUsedAsValues.Add(typeDefinition))
+            {
+                this.newStaticTypeUsedAsValue ??= typeDefinition;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Whether typeof gives this static class somewhere (UseStaticTypeAsValue).
+        /// </summary>
+        internal bool IsStaticTypeUsedAsValue(TypeDefinition typeDefinition)
+            => this.staticTypesUsedAsValues.Contains(typeDefinition);
+
+        /// <summary>
+        /// Whether the type is System.Array, whose runtime type is ArrayImpl (see ResolveType).
+        /// </summary>
+        internal bool IsSystemArray(TypeReference typeReference)
+            => typeReference != null && typeReference.IsSame(Context.ClrKnownReferences.SystemArray);
+
         private string GetTypeIdCore(TypeDefinition typeDefinition)
         {
+            if (this.IsSystemArray(typeDefinition))
+            {
+                return GetTypeId(Context.KnownReferences.ArrayImplBase.Resolve());
+            }
+
             if (!typeIdMap.TryGetValue(typeDefinition, out var typeId))
             {
                 if (Context.IsJsonType(typeDefinition)
@@ -1666,6 +1850,7 @@ namespace NScript.Converter.TypeSystemConverter
         /// </summary>
         internal void AcceptDemand()
         {
+            newStaticTypeUsedAsValue = null;
             foreach (var member in usedMembersToProcess)
             {
                 if (member.GetDefinition() is MemberReference definition)
@@ -1695,6 +1880,12 @@ namespace NScript.Converter.TypeSystemConverter
             {
                 demand = "virtual call";
             }
+            else if (newStaticTypeUsedAsValue != null)
+            {
+                demand = "static type as value " + newStaticTypeUsedAsValue.FullName;
+            }
+
+            newStaticTypeUsedAsValue = null;
 
             foreach (var member in usedMembersToProcess)
             {

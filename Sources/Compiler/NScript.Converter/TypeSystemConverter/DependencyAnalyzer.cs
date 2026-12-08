@@ -343,7 +343,13 @@ namespace NScript.Converter.TypeSystemConverter
         {
             List<TypeReference> typeReferences = new List<TypeReference>();
 
-            if (!typeDefinition.IsStatic())
+            if (typeDefinition.IsStatic())
+            {
+                // A static class that typeof gives registers itself, so it comes after System.Type,
+                // whose initializer resets the registry (#175).
+                typeReferences.Add(this.clrKnownReferences.TypeType);
+            }
+            else
             {
                 // All the types are dependent on System.Type
                 if (typeDefinition != this.clrKnownReferences.TypeType)

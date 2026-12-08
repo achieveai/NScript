@@ -71,6 +71,8 @@
         public static extern Delegate Create(Function func);
 
         [Script(@"
+            if (!(functionName in instance))
+                functionName = @{[mscorlib]System.Type::ResolveSlotName([mscorlib]System.Object, [mscorlib]System.String)}(instance, functionName);
             var rv, func = instance[functionName];
             var fn = ""__@"" + functionName;
             if (!(fn in instance)) {
@@ -92,6 +94,8 @@
         /// the instance at each call, so a live patch reaches handlers bound before it.
         /// </summary>
         [Script(@"
+            if (!(functionName in instance))
+                functionName = @{[mscorlib]System.Type::ResolveSlotName([mscorlib]System.Object, [mscorlib]System.String)}(instance, functionName);
             var fn = ""__@"" + functionName;
             if (!(fn in instance)) {
                 instance[fn] = function() {

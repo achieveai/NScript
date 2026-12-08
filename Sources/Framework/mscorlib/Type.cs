@@ -23,6 +23,16 @@
         [Implement]
         private static int importedKeyCount;
 
+        /// <summary>
+        /// Set when a variance check met a pair it was already checking, until the outermost check
+        /// ends (variantDepth); see CachedVariantMatch.
+        /// </summary>
+        [Implement]
+        private static bool variantCycle;
+
+        [Implement]
+        private static int variantDepth;
+
         [Implement]
         public readonly bool IsDelegate;
 
@@ -93,6 +103,35 @@
         private readonly Type[] interfaces;
 
         /// <summary>
+        /// Variance of a generic interface's type parameters, one letter each: "o" out, "i" in,
+        /// "n" invariant. Undefined when none is variant. Set by RegisterVariantInterface.
+        /// </summary>
+        [Implement]
+        private readonly string genericVariance;
+
+        /// <summary>
+        /// Answers of IsInstanceOfType for generic interfaces and arrays that this type matches only by
+        /// variance (or does not match): a JS Map by the target type itself, as two imported types may
+        /// share a full name. Kept apart from baseInterfaces, which derived types copy.
+        /// </summary>
+        [Implement]
+        private readonly object variantMatches;
+
+        /// <summary>
+        /// The slot name each call to a doubled interface's method resolved to, when the class has no
+        /// slot for the exact interface the call passed (see FindInterfaceSlot): by slot prefix, then a
+        /// JS Map by the interface type itself.
+        /// </summary>
+        [Implement]
+        private readonly Dictionary dispatchSlots;
+
+        /// <summary>
+        /// The prefix and interface of each slot name ClosedSlotName made, by the name.
+        /// </summary>
+        [Implement]
+        private readonly static Dictionary closedSlots;
+
+        /// <summary>
         /// Generic Closure (root) for generic type.
         /// </summary>
         private readonly object genericClosure;
@@ -130,20 +169,226 @@
         public extern bool IsAssignableFrom(Type type);
 
         [Script(@"
+            var hit;
             if (instance === null || typeof instance === 'undefined')
                 return false;
             if (this === @{[mscorlib]System.Object})
                 return true;
-            if (!this.@{[mscorlib]System.Type::IsInterface})
-                return instance instanceof this || (instance !== null && instance.constructor == this);
+            if (!this.@{[mscorlib]System.Type::IsInterface}) {
+                if (instance instanceof this || (instance !== null && instance.constructor == this))
+                    return true;
+                return !!this.@{[mscorlib]System.Type::genericClosure}
+                    && @{[mscorlib]System.Type::CachedVariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(this, instance.constructor);
+            }
             else if (!instance.constructor.@{[mscorlib]System.Type::baseInterfaces})
                 @{[mscorlib]System.Type::InitializeBaseInterfaces([mscorlib]System.Type)}(instance.constructor);
 
-            return instance.constructor.@{[mscorlib]System.Type::baseInterfaces}
-                    && instance.constructor.@{[mscorlib]System.Type::baseInterfaces}[this.@{[mscorlib]System.Type::FullName}];
+            // A name hit counts if it is this type, or another bundle's (its own closure). In one bundle,
+            // two instantiations can share a name: an imported type argument has no FullName.
+            hit = instance.constructor.@{[mscorlib]System.Type::baseInterfaces}
+                && instance.constructor.@{[mscorlib]System.Type::baseInterfaces}[this.@{[mscorlib]System.Type::FullName}];
+            if (hit && (hit === this || !this.@{[mscorlib]System.Type::genericClosure}
+                    || hit.@{[mscorlib]System.Type::genericClosure} !== this.@{[mscorlib]System.Type::genericClosure}))
+                return true;
+            return !!this.@{[mscorlib]System.Type::genericClosure}
+                && @{[mscorlib]System.Type::CachedVariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(this, instance.constructor);
             ")]
         [KeepInstanceUsage]
         public extern bool IsInstanceOfType(object instance);
+
+        /// <summary>
+        /// VariantMatch, kept on the source type by the target type, so a repeated cast costs one
+        /// lookup. A source keeps at most 64 settled targets: an outermost check past that starts the
+        /// source's cache over, and a nested one keeps no result (its pair is only marked while it is
+        /// checked). A program that cycles through more than 64 targets of one source checks them again.
+        /// A pair met again while it is checked (class C : I&lt;I&lt;C&gt;&gt; with interface
+        /// I&lt;in T&gt;, cast to I&lt;C&gt;) is false there, as in the CLR. A false that leaned on
+        /// such a pair is kept only for the outermost check, whose answer is then settled.
+        /// </summary>
+        [Script(@"
+            var cache, rv;
+            if (!source)
+                return false;
+            cache = source.@{[mscorlib]System.Type::variantMatches};
+            if (!cache)
+                source.@{[mscorlib]System.Type::variantMatches} = cache = new @:Map();
+            rv = cache.get(target);
+            if (rv === null) {
+                @{[mscorlib]System.Type::variantCycle} = true;
+                return false;
+            }
+            if (typeof rv === 'undefined') {
+                cache.set(target, null);
+                ++@{[mscorlib]System.Type::variantDepth};
+                rv = @{[mscorlib]System.Type::VariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(target, source);
+                --@{[mscorlib]System.Type::variantDepth};
+                if (cache.size > 64 && @{[mscorlib]System.Type::variantDepth})
+                    cache['delete'](target);
+                else {
+                    if (cache.size > 64)
+                        cache.clear();
+                    cache.set(target, rv || !@{[mscorlib]System.Type::variantCycle} || !@{[mscorlib]System.Type::variantDepth} ? rv : undefined);
+                }
+                if (!@{[mscorlib]System.Type::variantDepth})
+                    @{[mscorlib]System.Type::variantCycle} = false;
+            }
+            return rv;
+            ")]
+        private static extern bool CachedVariantMatch(Type target, Type source);
+
+        /// <summary>
+        /// Whether a value of type source is a target by a reference conversion, as C# allows: the same
+        /// type, a base class, an implemented interface (with variance), or an array whose element type
+        /// converts so. A value type converts only to itself (boxing is not a reference conversion).
+        /// An interface is matched by identity, not only by its name: IList&lt;TextAreaElement&gt; and
+        /// IList&lt;TableElement&gt; may share one.
+        /// </summary>
+        [Script(@"
+            var t;
+            if (target === source)
+                return true;
+            if (!target || !source || source.@{[mscorlib]System.Type::IsStruct})
+                return false;
+            if (target === @{[mscorlib]System.Object})
+                return true;
+            if (target.@{[mscorlib]System.Type::IsInterface}) {
+                if (!source.@{[mscorlib]System.Type::baseInterfaces})
+                    @{[mscorlib]System.Type::InitializeBaseInterfaces([mscorlib]System.Type)}(source);
+                if (source.@{[mscorlib]System.Type::baseInterfaces}
+                    && source.@{[mscorlib]System.Type::baseInterfaces}[target.@{[mscorlib]System.Type::FullName}] === target)
+                    return true;
+            } else {
+                for (t = source.@{[mscorlib]System.Type::BaseType}; t; t = t.@{[mscorlib]System.Type::BaseType})
+                    if (t === target)
+                        return true;
+            }
+
+            return !!target.@{[mscorlib]System.Type::genericClosure}
+                && @{[mscorlib]System.Type::CachedVariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(target, source);
+            ")]
+        private static extern bool IsReferenceAssignable(Type target, Type source);
+
+        /// <summary>
+        /// Whether source is a closed generic type target by variance. Source is checked itself, then
+        /// each interface it implements, against target's generic definition. Per type argument:
+        /// the same type always; an out argument by a reference conversion; an in argument by the
+        /// reverse one. An array of S also counts its IList&lt;S&gt;, ICollection&lt;S&gt;,
+        /// IEnumerable&lt;S&gt; and S[] as covariant in S, as .NET does.
+        /// </summary>
+        [Script(@"
+            var closure = target.@{[mscorlib]System.Type::genericClosure};
+            var variance = target.@{[mscorlib]System.Type::genericVariance};
+            var targetArgs = target.@{[mscorlib]System.Type::genericParameters};
+            var element = source.@{[mscorlib]System.Type::genericClosure} === @{[mscorlib]System.ArrayG`1}
+                ? source.@{[mscorlib]System.Type::genericParameters}[0]
+                : null;
+            var interfaces = source.@{[mscorlib]System.Type::interfaces} || [];
+            var i, k, candidate, args, ok, t, s, v;
+            for (i = -1; i < interfaces.length; i++) {
+                candidate = i < 0 ? source : interfaces[i];
+                args = candidate.@{[mscorlib]System.Type::genericParameters};
+                ok = candidate.@{[mscorlib]System.Type::genericClosure} === closure && args.length === targetArgs.length;
+                for (k = 0; ok && k < args.length; k++) {
+                    t = targetArgs[k];
+                    s = args[k];
+                    v = variance ? variance.charAt(k) : 'n';
+                    if (element && s === element && args.length === 1)
+                        v = 'o';
+                    if (t === s)
+                        ok = true;
+                    else if (v === 'o')
+                        ok = @{[mscorlib]System.Type::IsReferenceAssignable([mscorlib]System.Type, [mscorlib]System.Type)}(t, s);
+                    else if (v === 'i')
+                        ok = @{[mscorlib]System.Type::IsReferenceAssignable([mscorlib]System.Type, [mscorlib]System.Type)}(s, t);
+                    else
+                        ok = false;
+                }
+
+                if (ok)
+                    return true;
+            }
+
+            return false;
+            ")]
+        private static extern bool VariantMatch(Type target, Type source);
+
+        /// <summary>
+        /// The slot of a method of a doubled interface (one some class implements twice, as
+        /// C : IPair&lt;int&gt;, IPair&lt;string&gt;) on a class that implements it twice. A call to it passes the
+        /// interface type after its count arguments; the slot runs the method FindInterfaceSlot names.
+        /// </summary>
+        [Script(@"
+            return function() {
+                return this[@{[mscorlib]System.Type::FindInterfaceSlot([mscorlib]System.Object, [mscorlib]System.String, [mscorlib]System.Type)}(this, prefix, arguments[count] || null)].apply(this, arguments);
+            };
+            ")]
+        internal static extern object InterfaceDispatcher(string prefix, int count);
+
+        /// <summary>
+        /// The name of the slot of a doubled interface's method that instance runs for interface iface:
+        /// prefix + iface's type id when instance has it, else that of the first instantiation it has
+        /// that converts to iface by variance, else of the first one (no iface: a call that passed no
+        /// type). The name, not the function, is kept per class and prefix, so a live patch of the slot
+        /// reaches it.
+        /// </summary>
+        [Script(@"
+            var name, ctor, slots, cache, ifaces, i;
+            if (iface) {
+                name = prefix + iface.@{[mscorlib]System.Type::TypeId};
+                if (instance[name])
+                    return name;
+            }
+
+            ctor = instance.constructor;
+            slots = ctor.@{[mscorlib]System.Type::dispatchSlots};
+            if (!slots)
+                ctor.@{[mscorlib]System.Type::dispatchSlots} = slots = {};
+            cache = slots[prefix];
+            if (!cache)
+                slots[prefix] = cache = new @:Map();
+            name = cache.get(iface);
+            if (!name) {
+                ifaces = ctor.@{[mscorlib]System.Type::interfaces} || [];
+                for (i = 0; !name && i < ifaces.length; i++)
+                    if (instance[prefix + ifaces[i].@{[mscorlib]System.Type::TypeId}]
+                            && (!iface || iface.@{[mscorlib]System.Type::genericClosure} === ifaces[i].@{[mscorlib]System.Type::genericClosure}
+                                && @{[mscorlib]System.Type::VariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(iface, ifaces[i])))
+                        name = prefix + ifaces[i].@{[mscorlib]System.Type::TypeId};
+                if (!name)
+                    throw new @:Error('No method ' + prefix + (iface ? iface.@{[mscorlib]System.Type::FullName} : '') + ' on ' + ctor.@{[mscorlib]System.Type::FullName});
+                cache.set(iface, name);
+            }
+
+            return name;
+            ")]
+        private static extern string FindInterfaceSlot(object instance, string prefix, Type iface);
+
+        /// <summary>
+        /// The name of the slot of a doubled interface's method for one instantiation, as a delegate
+        /// binds it: prefix + iface's type id. The name is remembered with its prefix and interface, so
+        /// ResolveSlotName finds the slot on an instance that implements the interface only by variance.
+        /// </summary>
+        [Script(@"
+            var name = prefix + iface.@{[mscorlib]System.Type::TypeId};
+            if (!@{[mscorlib]System.Type::closedSlots})
+                @{[mscorlib]System.Type::closedSlots} = {};
+            if (!@{[mscorlib]System.Type::closedSlots}[name])
+                @{[mscorlib]System.Type::closedSlots}[name] = [prefix, iface];
+            return name;
+            ")]
+        internal static extern string ClosedSlotName(string prefix, Type iface);
+
+        /// <summary>
+        /// The slot a delegate binds for name: name itself, unless instance lacks it and ClosedSlotName
+        /// made it, then the slot FindInterfaceSlot names for its interface.
+        /// </summary>
+        [Script(@"
+            var owner = @{[mscorlib]System.Type::closedSlots} && @{[mscorlib]System.Type::closedSlots}[name];
+            return name in instance || !owner
+                ? name
+                : @{[mscorlib]System.Type::FindInterfaceSlot([mscorlib]System.Object, [mscorlib]System.String, [mscorlib]System.Type)}(instance, owner[0], owner[1]);
+            ")]
+        internal static extern string ResolveSlotName(object instance, string name);
 
         /// <summary>
         /// Gets what a generic type uses for a type argument that has no TypeId: an imported type.
@@ -230,6 +475,15 @@
         ")]
         internal extern void RegisterInterface(
             string typeName);
+
+        [Script(@"
+            this.@{[mscorlib]System.Type::IsInterface} = true;
+            this.@{[mscorlib]System.Type::FullName} = typeName;
+            this.@{[mscorlib]System.Type::genericVariance} = variance;
+        ")]
+        internal extern void RegisterVariantInterface(
+            string typeName,
+            string variance);
 
         [Script(@"
             this.@{[mscorlib]System.Type::IsEnum} = true;

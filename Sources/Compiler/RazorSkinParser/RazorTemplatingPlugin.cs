@@ -1586,7 +1586,7 @@ namespace Sunlight.Framework.Observables
             if (BindingExpressionConverter.HasObjectPlus(expression, path => IsPrimitivePath(
                     path, modelTypeName, controlTypeName, itemTypeName, itemVariableName)))
                 _runtimeScopeManager.ResolveVirtualMethod(
-                    _runtimeScopeManager.Context.KnownReferences.ToStringMethod, _runtimeScopeManager.Scope, null);
+                    _runtimeScopeManager.Context.KnownReferences.ToStringMethod, _runtimeScopeManager.Scope);
 
             foreach (var invocation in BindingExpressionConverter.CollectInvocations(expression))
             {

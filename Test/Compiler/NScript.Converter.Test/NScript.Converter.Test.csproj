@@ -18,6 +18,9 @@
     <None Remove="JsExecutionTests\Results\IsObjectTests.txt" />
     <None Remove="JsExecutionTests\Results\DiscardGuardTests.txt" />
     <None Remove="JsExecutionTests\Results\EnumBoxTests.txt" />
+    <None Remove="JsExecutionTests\Results\VarianceTests.txt" />
+    <None Remove="JsExecutionTests\Results\DoubledInterfaceTests.txt" />
+    <None Remove="JsExecutionTests\Results\DoubledAsyncEnumerableTests.txt" />
     <None Remove="JsExecutionTests\Results\CatchClauseTests.txt" />
     <None Remove="JsExecutionTests\Results\PatternBoxTests.txt" />
     <None Remove="JsExecutionTests\Results\ArrayInstanceTests.txt" />
@@ -198,6 +201,9 @@
     <EmbeddedResource Include="JsExecutionTests\Results\IsObjectTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\DiscardGuardTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\EnumBoxTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\VarianceTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\DoubledInterfaceTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\DoubledAsyncEnumerableTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\CatchClauseTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\PatternBoxTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\ArrayInstanceTests.txt" />
@@ -522,8 +528,6 @@
     <EmbeddedResource Include="JsExecutionTests\Results\TestInitializer.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\TestDelegates.txt" />
     <EmbeddedResource Include="MethodConverterTests\GenericTests\GenericStructBoxing.js" />
-    <EmbeddedResource Include="MethodConverterTests\GenericTests\GenericInterfacePropertyCall.js" />
-    <EmbeddedResource Include="MethodConverterTests\GenericTests\GenericInterfacePropertyCallRetail.js" />
     <EmbeddedResource Include="MethodConverterTests\StructClassMethods\StructPropertyInvoke.js" />
     <EmbeddedResource Include="JsExecutionTests\Results\TestGenerics.txt" />
     <EmbeddedResource Include="MethodConverterTests\ForLoopConverters\ForLoopWithContinueMcs.js" />

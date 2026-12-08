@@ -16,7 +16,7 @@ function TestGenericB_factory() {
 }
 TestGenericB.defaultConstructor = TestGenericB_factory;
 ptyp_ = TestGenericB.prototype;
-ptyp_.V_M_c$d$b$$ = function(a) {
+ptyp_.V_M_c = function(a) {
   return TestGenericB__M(this, a);
 };
 Type__RegisterReferenceType(TestGenericB, "RealScript.TestGenericB", Object, [IX_$TestGenericA_$TestGenericB$_$_]);

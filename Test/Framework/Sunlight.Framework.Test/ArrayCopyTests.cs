@@ -1,4 +1,4 @@
-//-----------------------------------------------------------------------
+﻿//-----------------------------------------------------------------------
 // <copyright file="ArrayCopyTests.cs" company="">
 //     Copyright (c) . All rights reserved.
 // </copyright>
@@ -43,6 +43,28 @@ namespace Sunlight.Framework.Test
             public int X;
         }
 
+        private static class StaticHelpers
+        {
+        }
+
+        private static class GenericHelpers<T>
+        {
+        }
+
+        private class Receiver
+        {
+            public int Value = 3;
+
+            public int Read() => this.Value;
+        }
+
+        private struct Pair<T>
+        {
+            public T Value;
+
+            public int Count;
+        }
+
         private class Shape
         {
         }
@@ -76,8 +98,46 @@ namespace Sunlight.Framework.Test
         [Script("return new @:Array(2);")]
         private static extern NativeArray<Shape> Holes();
 
+        [Script("return [1, 2];")]
+        private static extern object NativeJsArray();
+
+        [Script("return function () {};")]
+        private static extern object JsFunction();
+
         [Script("var copy = @:Object.create(array); copy.constructor = @:Object; return copy;")]
         private static extern Array WithoutElementType(Array array);
+
+        // Counts enumerations of the type registry, which Array.Copy scans for an element that did not fit.
+        [Script(@"
+            var state = { types: @{[mscorlib]System.Type::typeMapping}, count: 0 };
+            @{[mscorlib]System.Type::typeMapping} = new @:Proxy(state.types, { ownKeys: function (o) { ++state.count; return @:Reflect.ownKeys(o); } });
+            return state;")]
+        private static extern object StartCountingRegistryScans();
+
+        [Script(@"
+            @{[mscorlib]System.Type::typeMapping} = state.types;
+            return state.count;")]
+        private static extern int StopCountingRegistryScans(object state);
+
+        [Script("return @{[mscorlib]System.Type::typeMapping};")]
+        private static extern object Registry();
+
+        // How many times copy enumerates the type registry. The registry is restored even if copy throws.
+        private static int RegistryScans(Action copy)
+        {
+            var state = StartCountingRegistryScans();
+            int scans;
+            try
+            {
+                copy();
+            }
+            finally
+            {
+                scans = StopCountingRegistryScans(state);
+            }
+
+            return scans;
+        }
 
         private static int[] Numbers() => new int[] { 1, 2, 3, 4, 5 };
 
@@ -257,13 +317,21 @@ namespace Sunlight.Framework.Test
             assert.Equal(lists[0].Count, 0, "a list of such an element type to its own type");
         }
 
-        // PR #172: an array of arrays takes only its own type, as Array.Copy cannot check an array type; it goes into object[] as it is.
+        // PR #172: an array of arrays takes its own type; it goes into object[] as it is. #175: it also goes into an array
+        // of arrays whose element type its own converts to by reference, as in .NET. Array.Copy still cannot check one
+        // array at a time, so object[][] to string[][] is refused (.NET copies it when each element is a string[]).
         [Test]
         public static void CopiesArraysOfArrays(Assert assert)
         {
-            Mismatch(assert, "string[][] to object[][] (.NET copies it)", new string[][] { new string[] { "a" } }, new object[1][]);
+            var inner = new string[] { "a" };
+            var objectArrays = new object[1][];
+            Array.Copy(new string[][] { inner }, objectArrays, 1);
+            assert.IsTrue(objectArrays[0] == inner, "string[][] to object[][], as in .NET");
+            var circles = new Circle[] { new Circle() };
+            var shapes = new Shape[1][];
+            Array.Copy(new Circle[][] { circles }, shapes, 1);
+            assert.IsTrue(shapes[0] == circles, "Circle[][] to Shape[][], as in .NET");
             Mismatch(assert, "object[][] to string[][]", new object[][] { new string[] { "a" } }, new string[1][]);
-            Mismatch(assert, "Circle[][] to Shape[][]", new Circle[][] { new Circle[1] }, new Shape[1][]);
             var unsigned = new uint[1][];
             Mismatch(assert, "int[][] to uint[][] (the inner int[] would be read as signed)", new int[][] { new int[] { -1 } }, unsigned);
             assert.IsTrue(unsigned[0] == null, "int[][] to uint[][] writes nothing");
@@ -278,19 +346,29 @@ namespace Sunlight.Framework.Test
 
         // PR #172: an element type Array.Copy cannot check (a generic or array type, an imported type, a delegate)
         // takes only itself, or an element whose prototype is its own; it goes as it is into object[]. Nothing unproven is written.
+        // #175: a generic or array element type also goes where it converts by reference, variance included, as in .NET.
         [Test]
         public static void RefusesWhatItCannotProve(Assert assert)
         {
             var tables = new IList<TableElement>[1];
             Mismatch(assert, "List<TextAreaElement>[] to IList<TableElement>[]", new List<TextAreaElement>[] { new List<TextAreaElement>() }, tables);
             assert.IsTrue(tables[0] == null, "the list of another element type is not written");
+            var words = new string[] { "a" };
+            var wordLists = new IList<object>[1];
+            Array.Copy(new string[][] { words }, wordLists, 1);
+            assert.IsTrue(wordLists[0] == words, "string[][] to IList<object>[], as in .NET");
             var objectLists = new IList<object>[1];
-            Mismatch(assert, "string[][] to IList<object>[]", new string[][] { new string[] { "a" } }, objectLists);
             Mismatch(assert, "IEnumerable<string>[] to IList<object>[]", new IEnumerable<string>[] { new List<string>() }, objectLists);
             assert.Equal(Thrown(() => Array.Copy(new object[] { new string[] { "a" } }, objectLists, 1)).Substring(0, 5), "cast ", "object[] holding a string[] to IList<object>[]");
             assert.IsTrue(objectLists[0] == null, "nothing is written into IList<object>[]");
-            Mismatch(assert, "List<string>[] to IEnumerable<string>[] (.NET copies it)", new List<string>[] { new List<string>() }, new IEnumerable<string>[1]);
+            var strings = new List<string>();
             var sequences = new IEnumerable<string>[1];
+            Array.Copy(new List<string>[] { strings }, sequences, 1);
+            assert.IsTrue(sequences[0] == strings, "List<string>[] to IEnumerable<string>[], as in .NET");
+            var objectSequences = new IEnumerable<object>[1];
+            Array.Copy(new List<string>[] { strings }, objectSequences, 1);
+            assert.IsTrue(objectSequences[0] == strings, "List<string>[] to IEnumerable<object>[], as in .NET");
+            sequences = new IEnumerable<string>[1];
             assert.Equal(Thrown(() => Array.Copy(new object[] { new object() }, sequences, 1)).Substring(0, 5), "cast ", "object[] to IEnumerable<string>[]");
             assert.IsTrue(sequences[0] == null, "the plain object is not written");
             var shorts = new ushort[1][];
@@ -306,9 +384,9 @@ namespace Sunlight.Framework.Test
             var heldLists = new List<string>[1];
             Array.Copy(new object[] { list }, heldLists, 1);
             assert.IsTrue(heldLists[0] == list, "an object[] that holds a List<string>, to List<string>[]");
-            var words = new string[1][];
-            Array.Copy(new string[][] { new string[] { "a" } }, words, 1);
-            assert.Equal(words[0][0], "a", "string[][] to its own type");
+            var wordArrays = new string[1][];
+            Array.Copy(new string[][] { new string[] { "a" } }, wordArrays, 1);
+            assert.Equal(wordArrays[0][0], "a", "string[][] to its own type");
             var objects = new object[2];
             Array.Copy(new string[][] { new string[] { "a" }, null }, objects, 2);
             assert.IsTrue(objects[0] is string[], "string[][] to object[]");
@@ -581,7 +659,9 @@ namespace Sunlight.Framework.Test
             Array.Copy(new Action[] { action }, actions, 1);
             assert.IsTrue(actions[0] == action, "a delegate to its own type");
             assert.Equal(Thrown(() => Array.Copy(new object[] { action }, new Action[1], 1)).Substring(0, 5), "cast ", "a delegate held as an object (.NET copies it)");
-            Mismatch(assert, "an array to Array[] (.NET copies it)", new int[][] { new int[] { 1 } }, new Array[1]);
+            var arrays = new Array[1];
+            Array.Copy(new int[][] { new int[] { 1, 2 } }, arrays, 1);
+            assert.Equal(arrays[0].Length, 2, "an array to Array[]");
             var bytes = new Uint8Array[1];
             Array.Copy(new object[] { new Uint8Array(3) }, bytes, 1);
             assert.Equal(bytes[0].Length, 3, "an imported type held as an object, to its own type");
@@ -607,6 +687,75 @@ namespace Sunlight.Framework.Test
             var objects = new object[1];
             Array.Copy(new Element[] { element }, objects, 1);
             assert.IsTrue(objects[0] == element, "an element as an object");
+        }
+
+        // #175: the four copies its review listed copy as .NET 8 does.
+        [Test]
+        public static void CopiesGenericStructsTypesAndArrays(Assert assert)
+        {
+            var objects = new object[1];
+            Array.Copy(new Pair<int>[] { new Pair<int> { Value = 5, Count = 1 } }, objects, 1);
+            assert.IsTrue(objects[0] is Pair<int>, "a closed generic struct is boxed into object[]");
+            assert.IsTrue(!(objects[0] is Pair<string>), "as its own closed type");
+            assert.Equal(((Pair<int>)objects[0]).Value + "," + ((Pair<int>)objects[0]).Count, "5,1", "its fields");
+
+            var pairs = new Pair<int>[1];
+            Array.Copy(new object[] { new Pair<int> { Value = 6, Count = 2 } }, pairs, 1);
+            assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "a boxed generic struct is unboxed into its array");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { new Pair<string> { Value = "s" } }, pairs, 1)).Substring(0, 5), "cast ", "a box of another closed type");
+            assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "it writes nothing");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { null }, pairs, 1)).Substring(0, 5), "cast ", "null to a generic struct");
+            assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "null writes nothing");
+
+            var types = new Type[] { typeof(Shape) };
+            Func<int> bound = new Receiver().Read;
+            Func<int> multicast = (Func<int>)Delegate.Combine(bound, (Func<int>)(() => 1));
+            assert.Equal(Thrown(() => Array.Copy(new object[] { JsFunction() }, types, 1)).Substring(0, 5), "cast ", "a JS function is no Type");
+            assert.IsTrue(types[0] == typeof(Shape), "the JS function is not written");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { (Func<int>)(() => 1) }, types, 1)).Substring(0, 5), "cast ", "a lambda is no Type");
+            assert.IsTrue(types[0] == typeof(Shape), "the lambda is not written");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { bound }, types, 1)).Substring(0, 5), "cast ", "a bound delegate is no Type");
+            assert.IsTrue(types[0] == typeof(Shape), "the bound delegate is not written");
+            assert.Equal(Thrown(() => Array.Copy(new object[] { multicast }, types, 1)).Substring(0, 5), "cast ", "a multicast delegate is no Type");
+            assert.IsTrue(types[0] == typeof(Shape), "the multicast delegate is not written");
+            Array.Copy(new object[] { typeof(Pair<int>) }, types, 1);
+            assert.IsTrue(types[0] == typeof(Pair<int>), "a closed generic type is a Type");
+            Array.Copy(new object[] { typeof(StaticHelpers) }, types, 1);
+            assert.IsTrue(types[0] == typeof(StaticHelpers), "a static class is a Type");
+            assert.Equal(typeof(StaticHelpers).FullName, typeof(Shape).FullName.Replace("Shape", "StaticHelpers"), "with its name, as other nested types have");
+            Array.Copy(new object[] { typeof(GenericHelpers<int>) }, types, 1);
+            assert.IsTrue(types[0] == typeof(GenericHelpers<int>), "a closed generic static class is a Type");
+            assert.IsTrue(types[0] != typeof(GenericHelpers<string>), "of its own type arguments");
+            var three = new Type[] { null, typeof(StaticHelpers), null };
+            Array.Copy(new object[] { typeof(Shape), null, typeof(Shape) }, three, 3);
+            assert.IsTrue(three[0] == typeof(Shape) && three[1] == null && three[2] == typeof(Shape), "a type twice and a null, in one copy");
+
+            var arrays = new Array[] { new int[2] };
+            assert.Equal(Thrown(() => Array.Copy(new object[] { NativeJsArray() }, arrays, 1)).Substring(0, 5), "cast ", "a native JS array is no Array");
+            assert.Equal(arrays[0].Length, 2, "it is not written");
+            assert.Equal(RegistryScans(() => Array.Copy(new object[] { new string[3] }, arrays, 1)), 0, "an array that fits scans no registry");
+            assert.Equal(arrays[0].Length, 3, "an array held as an object");
+            assert.IsTrue(RegistryScans(() => Thrown(() => Array.Copy(new object[] { "s" }, arrays, 1))) > 0, "an element that does not fit scans it");
+            var registry = Registry();
+            assert.Equal(Thrown(() => RegistryScans(() => Array.Copy(new object[] { "s" }, arrays, 1))).Substring(0, 5), "cast ", "a copy that throws out of the counter");
+            assert.IsTrue(Registry() == registry, "still gets the registry back");
+
+            var natives = new NativeArray[1];
+            var native = NativeJsArray();
+            Array.Copy(new object[] { native }, natives, 1);
+            assert.IsTrue((object)natives[0] == native, "a native JS array goes into NativeArray[]");
+        }
+
+        // System.Array is the base of every array, as in .NET; NativeArray is not.
+        [Test]
+        public static void ArraysAreSystemArrays(Assert assert)
+        {
+            assert.IsTrue((object)new int[1] is Array, "an int[] is an Array");
+            assert.IsTrue((object)new string[0][] is Array, "a string[][] is an Array");
+            assert.IsTrue(!(NativeJsArray() is Array), "a native JS array is not");
+            assert.IsTrue(typeof(Array) != typeof(NativeArray), "Array and NativeArray are two types");
+            assert.Equal(typeof(int[]).BaseType.FullName, "System.Array", "an array type's base type");
+            assert.IsTrue((object)new Array[1] is object[], "Array[] is object[]");
         }
 
         [Test]

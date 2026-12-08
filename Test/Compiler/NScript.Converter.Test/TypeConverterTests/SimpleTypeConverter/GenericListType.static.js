@@ -36,17 +36,17 @@ function List(T, _callStatiConstructor) {
     throw new Error("Not Implemented");
   };
   ptyp_.__ctor = function List$1____ctor() { };
-  ptyp_["V_get_Item_" + IList$1_$T$_.typeId] = ptyp_.get_item;
-  ptyp_["V_set_Item_" + IList$1_$T$_.typeId] = ptyp_.set_item;
-  ptyp_["V_get_Count_" + IList$1_$T$_.typeId] = ptyp_.get_count;
-  ptyp_["V_set_Count_" + IList$1_$T$_.typeId] = ptyp_.set_count;
-  ptyp_["V_Add_" + IList$1_$T$_.typeId] = function(arg0) {
+  ptyp_.V_get_Item_c = ptyp_.get_item;
+  ptyp_.V_set_Item_c = ptyp_.set_item;
+  ptyp_.V_get_Count_c = ptyp_.get_count;
+  ptyp_.V_set_Count_c = ptyp_.set_count;
+  ptyp_.V_Add_c = function(arg0) {
     return this.V_Add(arg0);
   };
-  ptyp_["V_RemoveAt_" + IList$1_$T$_.typeId] = function(arg0) {
+  ptyp_.V_RemoveAt_c = function(arg0) {
     return this.V_RemoveAt(arg0);
   };
-  ptyp_["V_InsertAt_" + IList$1_$T$_.typeId] = function(arg0, arg1) {
+  ptyp_.V_InsertAt_c = function(arg0, arg1) {
     return this.V_InsertAt(arg0, arg1);
   };
   ptyp_.V_Add = ptyp_.add;

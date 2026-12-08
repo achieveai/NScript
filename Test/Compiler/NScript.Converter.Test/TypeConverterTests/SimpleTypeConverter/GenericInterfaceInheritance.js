@@ -16,5 +16,5 @@ ptyp_.m = function TestGenericB__M(a) {
   return 2;
 };
 ptyp_.__ctor = function TestGenericB____ctor() { };
-ptyp_.V_M_c$d$b$$ = ptyp_.m;
+ptyp_.V_M_c = ptyp_.m;
 Type__RegisterReferenceType(TestGenericB, "RealScript.TestGenericB", Object, [IX_$TestGenericA_$TestGenericB$_$_]);

@@ -2,6 +2,9 @@ Function.typeId = "b";
 Type__typeMapping = null;
 Type__importedKeys = null;
 Type__importedKeyCount = 0;
+Type__variantCycle = false;
+Type__variantDepth = 0;
+Type__closedSlots = null;
 function Type__GetType(typeName) {
   return Type__CastType(Function, Type__typeMapping[typeName]);
 }
@@ -13,6 +16,131 @@ function Type__op_Inequality(left, right) {
 }
 function Type__GetInterfaces(this_) {
   return this_.interfaces;
+}
+function Type__CachedVariantMatch(target, source) {
+  var cache, rv;
+  if (!source)
+    return false;
+  cache = source.variantMatches;
+  if (!cache)
+    source.variantMatches = cache = new Map();
+  rv = cache.get(target);
+  if (rv === null) {
+    Type__variantCycle = true;
+    return false;
+  }
+  if (typeof rv === "undefined") {
+    cache.set(target, null);
+    ++Type__variantDepth;
+    rv = Type__VariantMatch(target, source);
+    --Type__variantDepth;
+    if (cache.size > 64 && Type__variantDepth)
+      cache["delete"](target);
+    else {
+      if (cache.size > 64)
+        cache.clear();
+      cache.set(target, rv || !Type__variantCycle || !Type__variantDepth ? rv : undefined);
+    }
+    if (!Type__variantDepth)
+      Type__variantCycle = false;
+  }
+  return rv;
+}
+function Type__IsReferenceAssignable(target, source) {
+  var t;
+  if (target === source)
+    return true;
+  if (!target || !source || source.isStruct)
+    return false;
+  if (target === Object)
+    return true;
+  if (target.isInterface) {
+    if (!source.baseInterfaces)
+      Type__InitializeBaseInterfaces(source);
+    if (source.baseInterfaces && source.baseInterfaces[target.fullName] === target)
+      return true;
+  }
+  else
+    for (t = source.baseType; t; t = t.baseType)
+      if (t === target)
+        return true;
+  return !!target.genericClosure && Type__CachedVariantMatch(target, source);
+}
+function Type__VariantMatch(target, source) {
+  var closure, variance, targetArgs, element, interfaces, i, candidate, args, ok, k, t, s, v;
+  closure = target.genericClosure;
+  variance = target.genericVariance;
+  targetArgs = target.genericParameters;
+  element = source.genericClosure === ArrayG ? source.genericParameters[0] : null;
+  interfaces = source.interfaces || [];
+  for (i = -1; i < interfaces.length; i++) {
+    candidate = i < 0 ? source : interfaces[i];
+    args = candidate.genericParameters;
+    ok = candidate.genericClosure === closure && args.length === targetArgs.length;
+    for (k = 0; ok && k < args.length; k++) {
+      t = targetArgs[k];
+      s = args[k];
+      v = variance ? variance.charAt(k) : "n";
+      if (element && s === element && args.length === 1)
+        v = "o";
+      if (t === s)
+        ok = true;
+      else if (v === "o")
+        ok = Type__IsReferenceAssignable(t, s);
+      else if (v === "i")
+        ok = Type__IsReferenceAssignable(s, t);
+      else
+        ok = false;
+    }
+    if (ok)
+      return true;
+  }
+  return false;
+}
+function Type__InterfaceDispatcher(prefix, count) {
+  return function() {
+      return this[Type__FindInterfaceSlot(this, prefix, arguments[count] || null)].apply(this, arguments);
+  };
+}
+function Type__FindInterfaceSlot(instance, prefix, iface) {
+  var name, ctor, slots, cache, ifaces, i;
+  if (iface) {
+    name = prefix + iface.typeId;
+    if (instance[name])
+      return name;
+  }
+  ctor = instance.constructor;
+  slots = ctor.dispatchSlots;
+  if (!slots)
+    ctor.dispatchSlots = slots = { };
+  cache = slots[prefix];
+  if (!cache)
+    slots[prefix] = cache = new Map();
+  name = cache.get(iface);
+  if (!name) {
+    ifaces = ctor.interfaces || [];
+    for (i = 0; !name && i < ifaces.length; i++)
+      if (instance[prefix + ifaces[i].typeId] && (!iface || iface.genericClosure === ifaces[i].genericClosure && Type__VariantMatch(iface, ifaces[i])))
+        name = prefix + ifaces[i].typeId;
+    if (!name)
+      throw new Error("No method " + prefix + (iface ? iface.fullName : "") + " on " + ctor.fullName);
+    cache.set(iface, name);
+  }
+  return name;
+}
+function Type__ClosedSlotName(prefix, iface) {
+  var name;
+  name = prefix + iface.typeId;
+  if (!Type__closedSlots)
+    Type__closedSlots = { };
+  if (!Type__closedSlots[name])
+    Type__closedSlots[name] = [prefix, iface];
+  return name;
+}
+function Type__ResolveSlotName(instance, name) {
+  var owner;
+  owner = Type__closedSlots && Type__closedSlots[name];
+  return name in instance || !owner ? name : Type__FindInterfaceSlot(instance, owner[0], owner[1]);
 }
 function Type__KeyOf(type) {
   var keys, key;
@@ -78,6 +206,11 @@ function Type__BoxToJson() {
 function Type__RegisterInterface(this_, typeName) {
   this_.isInterface = true;
   this_.fullName = typeName;
+}
+function Type__RegisterVariantInterface(this_, typeName, variance) {
+  this_.isInterface = true;
+  this_.fullName = typeName;
+  this_.genericVariance = variance;
 }
 function Type__RegisterEnum(this_, typeName, isFlag) {
   var enumStrToValueMap, valueToStr, lowerStrToValue, keys, i, key;
@@ -191,16 +324,26 @@ ptyp_.enumStrToValueMap = null;
 ptyp_.enumLowerStrToValueMap = null;
 ptyp_.isFlagEnum = false;
 ptyp_.interfaces = null;
+ptyp_.genericVariance = null;
+ptyp_.variantMatches = null;
+ptyp_.dispatchSlots = null;
 ptyp_.isInstanceOfType = function Type__IsInstanceOfType(instance) {
+  var hit;
   if (instance === null || typeof instance === "undefined")
     return false;
   if (this === Object)
     return true;
-  if (!this.isInterface)
-    return instance instanceof this || instance !== null && instance.constructor == this;
+  if (!this.isInterface) {
+    if (instance instanceof this || instance !== null && instance.constructor == this)
+      return true;
+    return !!this.genericClosure && Type__CachedVariantMatch(this, instance.constructor);
+  }
   else if (!instance.constructor.baseInterfaces)
     Type__InitializeBaseInterfaces(instance.constructor);
-  return instance.constructor.baseInterfaces && instance.constructor.baseInterfaces[this.fullName];
+  hit = instance.constructor.baseInterfaces && instance.constructor.baseInterfaces[this.fullName];
+  if (hit && (hit === this || !this.genericClosure || hit.genericClosure !== this.genericClosure))
+    return true;
+  return !!this.genericClosure && Type__CachedVariantMatch(this, instance.constructor);
 };
 ptyp_.defaultConstructor = function Type__DefaultConstructor() {
   if (this.isStruct)

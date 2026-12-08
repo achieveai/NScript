@@ -495,8 +495,9 @@ namespace NScript.Csc.Lib.Test
                     (minify: false, uglify: false, optimize: false),
                     devMode: true))
                 {
-                    var first = BuildOnce(builder, outJs, out _, out _);
+                    var first = BuildOnce(builder, outJs, out var firstJs, out _);
                     Assert.AreEqual("cold", builder.LastBuildKind);
+                    Assert.IsFalse(Encoding.UTF8.GetString(firstJs).Contains("\"RealScript.Helper\""), "A static class without typeof has no registration (#175).");
 
                     void AssertRefreshed(string body, string what)
                     {
@@ -512,6 +513,11 @@ namespace NScript.Csc.Lib.Test
                         "var list = new List<int>(); list.Add(\"v2\".IndexOf(\"2\")); Func<int, int> twice = value => value * 2; return twice(list.Count) + Helper.Say(\"v2\");",
                         "A body edit that adds a lambda");
                     AssertRefreshed("return Helper.Say(\"v3\");", "A body edit that removes the lambda");
+
+                    // Outside patch emit, a warm build writes every type's section again: the first
+                    // typeof of a bundled static class registers it, as a cold build does (#175).
+                    AssertRefreshed("return Helper.Say(\"v3\") + ((object)typeof(Helper) == null ? 1 : 0);", "A body edit that adds the first typeof of Helper");
+                    AssertRefreshed("return Helper.Say(\"v3\");", "A body edit that removes the typeof again");
 
                     BuildOnce(builder, outJs, out _, out _);
                     Assert.AreEqual("warm", builder.LastBuildKind, "After a refresh the session must hold the new stamps.");
@@ -592,12 +598,12 @@ namespace NScript.Csc.Lib.Test
         /// never emitted is added the same way when a new body calls it. A body that needs a
         /// type the bundle never emitted is a miss: the build emits in full, equal to a cold
         /// build, and the next body edit patches again. So is a body that calls a constructor
-        /// overload the bundle never emitted (its factory is a new root variable). An instance
+        /// overload the bundle never emitted (its factory is a new root variable), or the first typeof of a static class (#175). An instance
         /// method that implements an interface is copied into the interface slot again. A
         /// lambda keeps its name when its method, or another method of its type, converts again.
         /// </summary>
         [TestMethod]
-        [TestCategory("Integration")] // ~17 s fixture setup plus 10 builds of a small library.
+        [TestCategory("Integration")] // ~17 s fixture setup plus 11 builds of a small library.
         public void Session_PatchEmit_BodyEditPatchesBeforeMarker_NewTypeEmitsInFull()
         {
             TestAssemblyLoader.LoadAssemblies();
@@ -862,8 +868,24 @@ namespace NScript.Csc.Lib.Test
                 StringAssert.StartsWith(builder.LastPatchMiss, "new root variable ");
                 js = Full("The full emit after a closed-generic miss");
                 Assert.AreEqual(Cold(main), Unstamped(js), "The full emit after a closed-generic miss differs from a cold build.");
-                main = Compile("return new Spare().Get() + new Counter(6).Next();", 2);
-                fragments = Patched(1, "A body edit before compaction");
+
+                // A static class the bundle has (Helper.Say) gets a type id and a registration only
+                // at its first typeof (#175). That changes its section, which a patch cannot write,
+                // so the build emits in full.
+                main = Compile("return new Spare().Get() + new Counter(5).Next() + Helper.Say(\"s\");", 2);
+                BuildOnce(builder, outJs, out _, out _);
+                js = Full("The full emit that adds Helper");
+                Assert.AreEqual(Cold(main), Unstamped(js), "The full emit that adds Helper differs from a cold build.");
+                Assert.IsFalse(js.Contains("\"RealScript.Helper\""), "A static class without typeof has no registration.");
+                main = Compile("return new Spare().Get() + new Counter(5).Next() + Helper.Say(\"s\") + ((object)typeof(Helper) == null ? 1 : 0);", 2);
+                BuildOnce(builder, outJs, out _, out _);
+                Assert.AreEqual("static type as value RealScript.Helper", builder.LastPatchMiss, "The first typeof of a bundled static class must emit in full.");
+                js = Full("The full emit after a static typeof miss");
+                Assert.AreEqual(Cold(main), Unstamped(js), "The full emit after a static typeof miss differs from a cold build.");
+                Assert.IsTrue(js.Contains("\"RealScript.Helper\""), "The first typeof registers the static class.");
+                // A static class typeof already gave is no new demand: the next edit patches.
+                main = Compile("return new Spare().Get() + new Counter(6).Next() + Helper.Say(\"s\") + ((object)typeof(Helper) == null ? 1 : 0);", 2);
+                fragments = Patched(1, "A body edit that keeps typeof(Helper), before compaction");
                 Environment.SetEnvironmentVariable("NSCRIPT_PATCH_COMPACT_PERCENT", "0");
                 main = Compile("return new Spare().Get() + new Counter(7).Next();", 2);
                 BuildOnce(builder, outJs, out _, out _);

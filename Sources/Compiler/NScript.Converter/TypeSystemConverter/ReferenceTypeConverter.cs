@@ -242,17 +242,7 @@ namespace NScript.Converter.TypeSystemConverter
 
                 if (value != null)
                 {
-                    rv.Add(
-                        ExpressionStatement.CreateAssignmentExpression(
-                            new IndexExpression(
-                                null,
-                                this.Scope,
-                                prototype,
-                                this.ResolveVirtualMethod(
-                                    virtualBase,
-                                    this.Scope,
-                                    this.Resolve)),
-                            value));
+                    this.AddInterfaceSlot(rv, prototype, virtualBase, value);
                 }
             }
 
