@@ -47,6 +47,10 @@ namespace Sunlight.Framework.Test
         {
         }
 
+        private static class GenericHelpers<T>
+        {
+        }
+
         private class Receiver
         {
             public int Value = 3;
@@ -667,22 +671,29 @@ namespace Sunlight.Framework.Test
             Array.Copy(new object[] { new Pair<int> { Value = 6, Count = 2 } }, pairs, 1);
             assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "a boxed generic struct is unboxed into its array");
             assert.Equal(Thrown(() => Array.Copy(new object[] { new Pair<string> { Value = "s" } }, pairs, 1)).Substring(0, 5), "cast ", "a box of another closed type");
+            assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "it writes nothing");
             assert.Equal(Thrown(() => Array.Copy(new object[] { null }, pairs, 1)).Substring(0, 5), "cast ", "null to a generic struct");
-            assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "a failed cast writes nothing");
+            assert.Equal(pairs[0].Value + "," + pairs[0].Count, "6,2", "null writes nothing");
 
             var types = new Type[] { typeof(Shape) };
             Func<int> bound = new Receiver().Read;
             Func<int> multicast = (Func<int>)Delegate.Combine(bound, (Func<int>)(() => 1));
             assert.Equal(Thrown(() => Array.Copy(new object[] { JsFunction() }, types, 1)).Substring(0, 5), "cast ", "a JS function is no Type");
+            assert.IsTrue(types[0] == typeof(Shape), "the JS function is not written");
             assert.Equal(Thrown(() => Array.Copy(new object[] { (Func<int>)(() => 1) }, types, 1)).Substring(0, 5), "cast ", "a lambda is no Type");
+            assert.IsTrue(types[0] == typeof(Shape), "the lambda is not written");
             assert.Equal(Thrown(() => Array.Copy(new object[] { bound }, types, 1)).Substring(0, 5), "cast ", "a bound delegate is no Type");
+            assert.IsTrue(types[0] == typeof(Shape), "the bound delegate is not written");
             assert.Equal(Thrown(() => Array.Copy(new object[] { multicast }, types, 1)).Substring(0, 5), "cast ", "a multicast delegate is no Type");
-            assert.IsTrue(types[0] == typeof(Shape), "none is written");
+            assert.IsTrue(types[0] == typeof(Shape), "the multicast delegate is not written");
             Array.Copy(new object[] { typeof(Pair<int>) }, types, 1);
             assert.IsTrue(types[0] == typeof(Pair<int>), "a closed generic type is a Type");
             Array.Copy(new object[] { typeof(StaticHelpers) }, types, 1);
             assert.IsTrue(types[0] == typeof(StaticHelpers), "a static class is a Type");
             assert.Equal(typeof(StaticHelpers).FullName, typeof(Shape).FullName.Replace("Shape", "StaticHelpers"), "with its name, as other nested types have");
+            Array.Copy(new object[] { typeof(GenericHelpers<int>) }, types, 1);
+            assert.IsTrue(types[0] == typeof(GenericHelpers<int>), "a closed generic static class is a Type");
+            assert.IsTrue(types[0] != typeof(GenericHelpers<string>), "of its own type arguments");
 
             var arrays = new Array[] { new int[2] };
             assert.Equal(Thrown(() => Array.Copy(new object[] { NativeJsArray() }, arrays, 1)).Substring(0, 5), "cast ", "a native JS array is no Array");

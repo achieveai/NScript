@@ -133,6 +133,9 @@ namespace RealScript
                 + Y(stringBox is Holder<int>) + Y(intBox.GetType() == typeof(Holder<int>))
                 + Y(intBox.GetType() != stringBox.GetType()) + Y(ReferenceEquals(intBox, (object)intValue))
                 + " " + ((Holder<int>)intBox).Value + ((Holder<string>)stringBox).Value);
+
+            // This static class registers itself, as typeof gives it; System.Type's initializer runs first.
+            Console.WriteLine("registry " + Y(Type.GetType(typeof(VarianceTests).FullName) == typeof(VarianceTests)));
         }
 
         public struct Holder<T>

@@ -198,10 +198,12 @@
 
         /// <summary>
         /// VariantMatch, kept on the source type by the target type, so a repeated cast costs one
-        /// lookup. A source keeps about 64 targets; past that an outermost check starts its cache over. A pair met
-        /// again while it is checked (class C : I&lt;I&lt;C&gt;&gt; with interface I&lt;in T&gt;, cast
-        /// to I&lt;C&gt;) is false there, as in the CLR. A false that leaned on such a pair is kept
-        /// only for the outermost check, whose answer is then settled.
+        /// lookup. A source keeps at most 64 settled targets: an outermost check past that starts the
+        /// source's cache over, and a nested one keeps no result (its pair is only marked while it is
+        /// checked). A program that cycles through more than 64 targets of one source checks them again.
+        /// A pair met again while it is checked (class C : I&lt;I&lt;C&gt;&gt; with interface
+        /// I&lt;in T&gt;, cast to I&lt;C&gt;) is false there, as in the CLR. A false that leaned on
+        /// such a pair is kept only for the outermost check, whose answer is then settled.
         /// </summary>
         [Script(@"
             var cache, rv;
@@ -220,9 +222,13 @@
                 ++@{[mscorlib]System.Type::variantDepth};
                 rv = @{[mscorlib]System.Type::VariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(target, source);
                 --@{[mscorlib]System.Type::variantDepth};
-                if (!@{[mscorlib]System.Type::variantDepth} && cache.size > 64)
-                    cache.clear();
-                cache.set(target, rv || !@{[mscorlib]System.Type::variantCycle} || !@{[mscorlib]System.Type::variantDepth} ? rv : undefined);
+                if (cache.size > 64 && @{[mscorlib]System.Type::variantDepth})
+                    cache['delete'](target);
+                else {
+                    if (cache.size > 64)
+                        cache.clear();
+                    cache.set(target, rv || !@{[mscorlib]System.Type::variantCycle} || !@{[mscorlib]System.Type::variantDepth} ? rv : undefined);
+                }
                 if (!@{[mscorlib]System.Type::variantDepth})
                     @{[mscorlib]System.Type::variantCycle} = false;
             }

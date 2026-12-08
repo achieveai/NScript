@@ -592,12 +592,12 @@ namespace NScript.Csc.Lib.Test
         /// never emitted is added the same way when a new body calls it. A body that needs a
         /// type the bundle never emitted is a miss: the build emits in full, equal to a cold
         /// build, and the next body edit patches again. So is a body that calls a constructor
-        /// overload the bundle never emitted (its factory is a new root variable). An instance
+        /// overload the bundle never emitted (its factory is a new root variable), or the first typeof of a static class (#175). An instance
         /// method that implements an interface is copied into the interface slot again. A
         /// lambda keeps its name when its method, or another method of its type, converts again.
         /// </summary>
         [TestMethod]
-        [TestCategory("Integration")] // ~17 s fixture setup plus 10 builds of a small library.
+        [TestCategory("Integration")] // ~17 s fixture setup plus 11 builds of a small library.
         public void Session_PatchEmit_BodyEditPatchesBeforeMarker_NewTypeEmitsInFull()
         {
             TestAssemblyLoader.LoadAssemblies();
@@ -862,6 +862,14 @@ namespace NScript.Csc.Lib.Test
                 StringAssert.StartsWith(builder.LastPatchMiss, "new root variable ");
                 js = Full("The full emit after a closed-generic miss");
                 Assert.AreEqual(Cold(main), Unstamped(js), "The full emit after a closed-generic miss differs from a cold build.");
+
+                // The first typeof of a static class gives it a type id and a registration (#175):
+                // its section changes, so the patch misses and the build emits in full.
+                main = Compile("return new Spare().Get() + new Counter(5).Next() + ((object)typeof(Helper) == null ? 1 : 0);", 2);
+                BuildOnce(builder, outJs, out _, out _);
+                Assert.AreEqual("type RealScript.Helper", builder.LastPatchMiss, "The first typeof of a static class must emit in full.");
+                js = Full("The full emit after a static typeof miss");
+                Assert.AreEqual(Cold(main), Unstamped(js), "The full emit after a static typeof miss differs from a cold build.");
                 main = Compile("return new Spare().Get() + new Counter(6).Next();", 2);
                 fragments = Patched(1, "A body edit before compaction");
                 Environment.SetEnvironmentVariable("NSCRIPT_PATCH_COMPACT_PERCENT", "0");

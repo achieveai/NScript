@@ -34,9 +34,13 @@ function Type__CachedVariantMatch(target, source) {
     ++Type__variantDepth;
     rv = Type__VariantMatch(target, source);
     --Type__variantDepth;
-    if (!Type__variantDepth && cache.size > 64)
-      cache.clear();
-    cache.set(target, rv || !Type__variantCycle || !Type__variantDepth ? rv : undefined);
+    if (cache.size > 64 && Type__variantDepth)
+      cache["delete"](target);
+    else {
+      if (cache.size > 64)
+        cache.clear();
+      cache.set(target, rv || !Type__variantCycle || !Type__variantDepth ? rv : undefined);
+    }
     if (!Type__variantDepth)
       Type__variantCycle = false;
   }

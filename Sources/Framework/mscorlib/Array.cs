@@ -232,9 +232,10 @@
                     if (unbox && typeof value === 'object')
                         value = value.@{[mscorlib]System.ValueType::boxedValue};
                     fits = fits || target.@{[mscorlib]System.Type::IsEnum} && typeof value === 'number';
-                    for (name in types)
-                        if (!fits)
-                            fits = types[name].@{[mscorlib]System.Type::IsStruct} && value instanceof types[name] && @{[mscorlib]System.Array::IsBaseOf([mscorlib]System.Type, [mscorlib]System.Type)}(target, types[name]);
+                    if (!fits)
+                        for (name in types)
+                            if (!fits)
+                                fits = types[name].@{[mscorlib]System.Type::IsStruct} && value instanceof types[name] && @{[mscorlib]System.Array::IsBaseOf([mscorlib]System.Type, [mscorlib]System.Type)}(target, types[name]);
                 }
                 if (!fits)
                     return false;

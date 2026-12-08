@@ -1289,7 +1289,7 @@ namespace NScript.Converter.TypeSystemConverter
             {
                 this.localTypeReferencesInitialized.Add(this.typeDefinition);
 
-                if (!this.typeDefinition.IsStatic())
+                if (!this.HasNoRuntimeType)
                 {
                     List<JST.Expression> typeExpressions = new List<Expression>();
                     for (int iGenericParam = 0; iGenericParam < this.typeDefinition.GenericParameters.Count; iGenericParam++)
@@ -1559,12 +1559,12 @@ namespace NScript.Converter.TypeSystemConverter
         }
 
         /// <summary>
-        /// A static class has no type id or registration, unless typeof gives it (and it is not
-        /// generic): then the runtime knows its function as a type (#175).
+        /// A static class has no type id or registration, unless typeof gives it (a closed
+        /// generic one too): then the runtime knows its function as a type (#175).
         /// </summary>
         private bool HasNoRuntimeType
             => this.typeDefinition.IsStatic()
-                && (this.IsGenericLike || !this.RuntimeManager.IsStaticTypeUsedAsValue(this.typeDefinition));
+                && !this.RuntimeManager.IsStaticTypeUsedAsValue(this.typeDefinition);
 
         /// <summary>
         /// Touches the register reqs.

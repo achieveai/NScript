@@ -134,9 +134,10 @@ function Array__ConvertElements(sourceArray, sourceIndex, destinationArray, dest
       if (unbox && typeof value === "object")
         value = value.boxedValue;
       fits = fits || target.isEnum && typeof value === "number";
-      for (name in types)
-        if (!fits)
-          fits = types[name].isStruct && value instanceof types[name] && Array__IsBaseOf(target, types[name]);
+      if (!fits)
+        for (name in types)
+          if (!fits)
+            fits = types[name].isStruct && value instanceof types[name] && Array__IsBaseOf(target, types[name]);
     }
     if (!fits)
       return false;
