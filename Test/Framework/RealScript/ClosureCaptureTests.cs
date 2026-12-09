@@ -72,6 +72,7 @@ namespace RealScript
             st = 0; while (Step(ref st, out var v)) while (Step2(v, out var u)) fs.Add(() => v * 10 + u); Check("nested while", "112131");
             st = 0; while (Step(ref st, out var v)) { } fs.Add(() => st); Check("while condition, nothing captured", "4");
             st = 0; for (int i = 0; i < 3 && Step(ref st, out var v); i++) fs.Add(() => i * 10 + v); Check("for initializer and condition", "313233");
+            new Toolbar().Build();
         }
 
         private static string Run()
@@ -112,7 +113,47 @@ namespace RealScript
 
         private static string Msg(int x) { if (x > 0) throw new Exception("e" + x); return ""; }
 
-        private class Three : System.Collections.Generic.IEnumerable<int>
+        /// <summary>
+        /// Issue #176: one button per name, made in a loop by an instance method. Each click lambda
+        /// captures `this` and the run's name, and is passed to a call. Every button toggled "c".
+        /// </summary>
+        private class Toolbar
+        {
+            private readonly System.Collections.Generic.List<Action> clicks = new System.Collections.Generic.List<Action>();
+            private string toggled = "";
+
+            public void Build()
+            {
+                var names = new[] { "a", "b", "c" };
+                for (var i = 0; i < names.Length; i++) { var name = names[i]; this.Button(name, () => this.Toggle(name)); }
+                Console.WriteLine("toolbar for " + this.First() + " " + this.ClickAll());
+                foreach (var name in names) this.Button(name, () => this.Toggle(name));
+                Console.WriteLine("toolbar foreach " + this.First() + " " + this.ClickAll());
+                var k = 0; while (k < names.Length) { var name = names[k++]; this.Button(name, () => this.Toggle(name)); }
+                Console.WriteLine("toolbar while " + this.First() + " " + this.ClickAll());
+            }
+
+            private void Button(string key, Action click) => this.clicks.Add(click);
+
+            private void Toggle(string key) => this.toggled += key;
+
+            private string First()
+            {
+                this.toggled = "";
+                this.clicks[0]();
+                return this.toggled;
+            }
+
+            private string ClickAll()
+            {
+                this.toggled = "";
+                for (var i = 0; i < this.clicks.Count; i++) this.clicks[i]();
+                this.clicks.Clear();
+                return this.toggled;
+            }
+        }
+
+        private class Three :System.Collections.Generic.IEnumerable<int>
         {
             public System.Collections.Generic.IEnumerator<int> GetEnumerator() { var l = new System.Collections.Generic.List<int>(); l.Add(1); l.Add(2); l.Add(3); return l.GetEnumerator(); }
 
