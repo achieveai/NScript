@@ -1,0 +1,4 @@
+# Shell launchers packed into Mcqdb.NScript.Sdk run on Linux and macOS, where a
+# CRLF shebang fails (#185). Keep them LF on every checkout.
+Sources/Compiler/NScript.Sdk/Sdk/csc text eol=lf
+Sources/Compiler/NScript.Sdk/Sdk/nscript text eol=lf
