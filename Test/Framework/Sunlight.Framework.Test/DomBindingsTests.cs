@@ -469,6 +469,35 @@ namespace Sunlight.Framework.Test
                 "SupportsGetAsEntry matches the browser");
         }
 
+        // #174: an autocomplete reads the word at the caret and moves the caret after a pick.
+        [Test]
+        public static void TextSelectionReadsAndMovesTheCaret(Assert assert)
+        {
+            var doc = Window.Instance.Document;
+            var area = (TextAreaElement)doc.CreateElement("textarea");
+            area.Value = "abcdef";
+            area.SetSelectionRange(2, 2);
+            assert.StrictEqual(area.SelectionStart, 2, "SetSelectionRange places the caret: start");
+            assert.StrictEqual(area.SelectionEnd, 2, "SetSelectionRange places the caret: end");
+
+            area.SetSelectionRange(1, 4, "backward");
+            assert.StrictEqual(area.SelectionStart, 1, "a range: start");
+            assert.StrictEqual(area.SelectionEnd, 4, "a range: end");
+            assert.StrictEqual(area.SelectionDirection, "backward", "the direction argument");
+
+            area.SelectionDirection = "forward";
+            area.SelectionStart = 3;
+            area.SelectionEnd = 5;
+            assert.StrictEqual(area.Value.Substring(area.SelectionStart, area.SelectionEnd - area.SelectionStart), "de", "the setters move the selection");
+            assert.StrictEqual(area.SelectionDirection, "forward", "SelectionDirection sets");
+
+            var input = (InputElement)doc.CreateElement("input");
+            input.Value = "hello";
+            input.Select();
+            assert.StrictEqual(input.SelectionStart, 0, "Select on an input: start");
+            assert.StrictEqual(input.SelectionEnd, 5, "Select on an input: end");
+        }
+
         [Test]
         public static void WebSocketTakesProtocolArray(Assert assert)
         {

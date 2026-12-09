@@ -69,6 +69,38 @@ namespace System.Web.Html
         { get; set; }
 
         /// <summary>
+        /// Index of the first selected character, or of the caret when nothing is selected.
+        /// Only text-like inputs and textarea have a selection: on other types the browser
+        /// reads null and throws on a set.
+        /// </summary>
+        public extern int SelectionStart
+        { get; set; }
+
+        /// <summary>
+        /// Index just past the last selected character, or of the caret when nothing is selected.
+        /// </summary>
+        public extern int SelectionEnd
+        { get; set; }
+
+        /// <summary>
+        /// The direction of the selection: "forward", "backward" or "none".
+        /// </summary>
+        public extern string SelectionDirection
+        { get; set; }
+
+        /// <summary>
+        /// Selects the text from <paramref name="start"/> up to <paramref name="end"/>;
+        /// equal indices place the caret.
+        /// </summary>
+        public extern void SetSelectionRange(int start, int end);
+
+        /// <summary>
+        /// Selects the text from <paramref name="start"/> up to <paramref name="end"/> in a
+        /// <paramref name="direction"/> of "forward", "backward" or "none".
+        /// </summary>
+        public extern void SetSelectionRange(int start, int end, string direction);
+
+        /// <summary>
         /// Selects this object.
         /// </summary>
         public extern void Select();
