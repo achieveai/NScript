@@ -153,7 +153,7 @@ namespace RealScript
             }
         }
 
-        private class Three :System.Collections.Generic.IEnumerable<int>
+        private class Three : System.Collections.Generic.IEnumerable<int>
         {
             public System.Collections.Generic.IEnumerator<int> GetEnumerator() { var l = new System.Collections.Generic.List<int>(); l.Add(1); l.Add(2); l.Add(3); return l.GetEnumerator(); }
 
