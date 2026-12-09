@@ -70,8 +70,8 @@ namespace System.Web.Html
 
         /// <summary>
         /// Index of the first selected character, or of the caret when nothing is selected.
-        /// Only text-like inputs and textarea have a selection: on other types the browser
-        /// reads null and throws on a set.
+        /// Only textarea and inputs of type text, search, url, tel and password have a selection:
+        /// on other types (email, number, checkbox, ...) the browser reads null and throws on a set.
         /// </summary>
         public extern int SelectionStart
         { get; set; }
