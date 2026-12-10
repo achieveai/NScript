@@ -86,6 +86,13 @@ namespace XwmlParser
             return null;
         }
 
+        // Template bindings hold no patterns, which are what replace expressions.
+        public void PushExpressionReplacement(
+            params Tuple<NScript.CLR.AST.Expression, Func<IdentifierScope, NScript.JST.Expression>>[] expressionMappers)
+            => throw new NotImplementedException();
+
+        public void PopReplacer() => throw new NotImplementedException();
+
         public NScript.JST.IIdentifier ResolveLocal(string localName)
         {
             IIdentifier rv;

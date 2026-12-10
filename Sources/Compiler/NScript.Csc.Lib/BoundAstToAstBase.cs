@@ -2591,6 +2591,128 @@
                 Location = node.Syntax.GetSerLoc()
             };
 
+        // A property pattern `T { A: p } v`: each member is read off a PatternInputExpression, and
+        // Stage 2 tests the value read with its sub-pattern (ADR 0026). C# 10 `{ A.B: p }` is
+        // `{ A: { B: p } }`, so a null A fails it. SerializationHelper rejects positional patterns.
+        public override AstBase VisitRecursivePattern(BoundRecursivePattern node, SerializationContext arg)
+        {
+            if (!node.Deconstruction.IsDefaultOrEmpty)
+            {
+                throw new NotSupportedException(
+                    $"Positional patterns are not supported ({node.Syntax.Location}). "
+                    + "See docs/language/csharp9-13-status.md.");
+            }
+
+            return new RecursivePattern
+            {
+                DeclaredType = NeedsTypeTest(node)
+                    ? arg.SymbolSerializer.GetTypeSpecId(node.DeclaredType.Type)
+                    : 0,
+                LocalVariableOpt = node.VariableAccess is BoundLocal local
+                    ? ((LocalVariableRefExpression)VisitLocal(local, arg)).LocalVariable
+                    : null,
+                RejectsNull = node.InputType.CanContainNull(),
+                Subpatterns = node.Properties.IsDefault
+                    ? new List<SubpatternSer>()
+                    : node.Properties
+                        .Select(property => ToSubpattern(
+                            property.Member,
+                            node.NarrowedType,
+                            (Pattern)Visit(property.Pattern, arg),
+                            property.Syntax,
+                            arg))
+                        .ToList(),
+                Location = node.Syntax.GetSerLoc()
+            };
+        }
+
+        // `T { ... }` on a T or a T? is only a null test, as Roslyn reads it. A type test there would
+        // miss a raw T? struct and a [JsonType] object, which are not instances at run time.
+        private static bool NeedsTypeTest(BoundRecursivePattern node)
+            => node.DeclaredType != null
+                && !node.DeclaredType.Type.Equals(node.InputType.StrippedType(), TypeCompareKind.AllIgnoreOptions);
+
+        // `A.B: p` on a value of inputType is `A: { B: p }`.
+        private SubpatternSer ToSubpattern(
+            BoundPropertySubpatternMember member,
+            TypeSymbol inputType,
+            Pattern pattern,
+            SyntaxNode syntax,
+            SerializationContext arg)
+        {
+            if (member.Receiver == null)
+            {
+                return ReadMember(member.Symbol, inputType, member.Type, pattern, syntax, arg);
+            }
+
+            var hop = new RecursivePattern
+            {
+                RejectsNull = member.Receiver.Type.CanContainNull(),
+                Subpatterns = new List<SubpatternSer>
+                {
+                    ReadMember(member.Symbol, member.Receiver.Type, member.Type, pattern, syntax, arg)
+                },
+                Location = syntax.GetSerLoc()
+            };
+            return ToSubpattern(member.Receiver, inputType, hop, syntax, arg);
+        }
+
+        // Reads a field or property off the pattern input, as an ordinary access would.
+        private SubpatternSer ReadMember(
+            Symbol member,
+            TypeSymbol inputType,
+            TypeSymbol valueType,
+            Pattern pattern,
+            SyntaxNode syntax,
+            SerializationContext arg)
+        {
+            var input = new PatternInputExpression
+            {
+                Type = arg.SymbolSerializer.GetTypeSpecId(inputType),
+                Location = syntax.GetSerLoc()
+            };
+            ExpressionSer access = member switch
+            {
+                PropertySymbol property when property.IsExtensionBlockMember()
+                    => ToExtensionCall(
+                        property.GetMethod,
+                        new BoundListPatternReceiverPlaceholder(syntax, inputType),
+                        Array.Empty<BoundExpression>(),
+                        null,
+                        syntax,
+                        arg),
+                PropertySymbol property => new PropertyExpression
+                {
+                    Property = arg.SymbolSerializer.GetPropertySpecId(property),
+                    Instance = input,
+                    Location = syntax.GetSerLoc()
+                },
+                FieldSymbol field => new FieldExpression
+                {
+                    Field = arg.SymbolSerializer.GetFieldSpecId(field.CorrespondingTupleField ?? field),
+                    Instance = input,
+                    Location = syntax.GetSerLoc()
+                },
+                _ => throw new NotSupportedException(
+                    $"A property pattern cannot read '{member}' ({syntax.Location}).")
+            };
+
+            return new SubpatternSer
+            {
+                Access = access,
+                Type = arg.SymbolSerializer.GetTypeSpecId(valueType),
+                Pattern = pattern
+            };
+        }
+
+        // The value a pattern tests, when Roslyn builds the read (an extension property here).
+        public override AstBase VisitListPatternReceiverPlaceholder(BoundListPatternReceiverPlaceholder node, SerializationContext arg)
+            => new PatternInputExpression
+            {
+                Type = arg.SymbolSerializer.GetTypeSpecId(node.Type),
+                Location = node.Syntax.GetSerLoc()
+            };
+
 
         public override AstBase VisitLabel(BoundLabel node, SerializationContext arg) => throw new NotImplementedException();
 

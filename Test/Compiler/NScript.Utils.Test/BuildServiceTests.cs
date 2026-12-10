@@ -275,7 +275,7 @@ namespace NScript.Utils.Test
                         "C.cs");
                 }
 
-                foreach (var (hole, error) in new[] { ("{n:X2}", "NSC0169"), ("{n,5}", "NSC0169"), ("{(this is { })}", "NSC0170") })
+                foreach (var (hole, error) in new[] { ("{n:X2}", "NSC0169"), ("{n,5}", "NSC0169"), ("{((object)this is (1, 2))}", "NSC0170") })
                 {
                     var rejected = Compile(hole);
                     Assert.IsFalse(rejected.InternalError, "The daemon failed the compile: " + rejected.Message);
