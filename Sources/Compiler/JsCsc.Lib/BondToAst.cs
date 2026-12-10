@@ -136,7 +136,7 @@ namespace JsCsc.Lib
         private Node ParseStringLiteral(Serialization.StringLiteralExpression jObject) => new StringLiteral(
                 _clrContext,
                 LocFromJObject(jObject),
-                jObject.Value);
+                jObject.GetString());
 
         private Node ParseDecimalLiteral(Serialization.DecimalLiteralExpression jObject) => throw new NotImplementedException();
 

@@ -97,5 +97,16 @@ namespace Sunlight.Framework.Test
             assert.Throws(() => s.ToLowerInvariant(), (object e) => true, "ToLowerInvariant throws on null");
             assert.Throws(() => s.ToUpperInvariant(), (object e) => true, "ToUpperInvariant throws on null");
         }
+
+        // #173: a lone surrogate in a literal keeps its code unit.
+        [Test]
+        public static void LoneSurrogateLiteralsKeepTheirCodeUnit(Assert assert)
+        {
+            var lone = "\uD83D";
+            assert.Equal((int)lone.CharCodeAt(0), 0xD83D, "high");
+            assert.Equal((int)"a\uDE00b".CharCodeAt(1), 0xDE00, "low");
+            assert.Equal((int)"\uD83D\uDE00".CharCodeAt(0), 0xD83D, "pair");
+            assert.Equal((int)string.FromCharCode((char)0xD83D).CharCodeAt(0), 0xD83D, "run time");
+        }
     }
 }

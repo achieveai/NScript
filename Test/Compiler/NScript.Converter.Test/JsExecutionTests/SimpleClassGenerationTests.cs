@@ -46,6 +46,26 @@ namespace NScript.Converter.Test.JsExecutionTests
             JsExecutionHelper.ExecuteScript("DoubledInterfaceTests", script);
         }
 
+        /// <summary>
+        /// #173: a lone surrogate in a literal survives Stage 1 and is written as a \uXXXX escape,
+        /// in debug and in a minified retail script. A pair stays as it is.
+        /// </summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void LoneSurrogateLiteralsKeepTheirCodeUnit(bool isDebug)
+        {
+            string script = JsExecutionHelper.GetScript(
+                isDebug,
+                true,
+                Tuple.Create("LoneSurrogateTests", "Main"));
+            Assert.IsTrue(script.Contains("\"\\uD83D\""), "a lone high surrogate is escaped");
+            Assert.IsTrue(script.Contains("\"a\\uDE00b\""), "a lone low surrogate is escaped");
+            Assert.IsTrue(script.Contains("\"\uD83D\uDE00\""), "a pair stays as it is");
+            JsExecutionHelper.ExecuteScript("LoneSurrogateTests", script);
+        }
+
         [TestCategory("CI")]
         [DataTestMethod]
         [TestMethod]

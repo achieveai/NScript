@@ -3621,8 +3621,7 @@
                     { Value = constValue.DoubleValue };
 
                 case ConstantValueTypeDiscriminator.String:
-                    return new StringLiteralExpression
-                    { Value = constValue.StringValue };
+                    return StringLiteralExpression.Create(constValue.StringValue);
 
                 case ConstantValueTypeDiscriminator.Decimal:
                     return new DecimalLiteralExpression
@@ -3690,8 +3689,7 @@
                     { Value = i };
 
                 case string i:
-                    return new StringLiteralExpression
-                    { Value = i };
+                    return StringLiteralExpression.Create(i);
 
                 default:
                     throw new NotImplementedException();
