@@ -284,7 +284,40 @@ namespace JsCsc.Lib.Serialization
     [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
     [Serializable]
     public class StringLiteralExpression : ExpressionSer
-    { public string Value { get; set; } }
+    {
+        public string Value { get; set; }
+
+        /// <summary>
+        /// The UTF-16 code units of the string when it holds a lone surrogate, else null. The
+        /// serializer writes <see cref="Value"/> as UTF-8, which turns a lone surrogate into U+FFFD (#173).
+        /// </summary>
+        public char[] Units { get; set; }
+
+        public static StringLiteralExpression Create(string value) => new StringLiteralExpression
+        {
+            Value = value,
+            Units = HasLoneSurrogate(value) ? value.ToCharArray() : null
+        };
+
+        public string GetString() => this.Units != null ? new string(this.Units) : this.Value;
+
+        private static bool HasLoneSurrogate(string value)
+        {
+            for (int i = 0; value != null && i < value.Length; i++)
+            {
+                if (char.IsHighSurrogate(value[i]) && i + 1 < value.Length && char.IsLowSurrogate(value[i + 1]))
+                {
+                    i++;
+                }
+                else if (char.IsSurrogate(value[i]))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
 
     [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
     [Serializable]

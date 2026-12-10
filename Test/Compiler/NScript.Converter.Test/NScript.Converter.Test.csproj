@@ -31,6 +31,7 @@
     <None Remove="JsExecutionTests\Results\Lang9PatternExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang13ExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\StringConcatTests.txt" />
+    <None Remove="JsExecutionTests\Results\LoneSurrogateTests.txt" />
     <None Remove="JsExecutionTests\Results\StringFormatTests.txt" />
     <None Remove="JsExecutionTests\Results\StringInterpolationTests.txt" />
     <None Remove="JsExecutionTests\Results\TestAsyncAwait.txt" />
@@ -214,6 +215,7 @@
     <EmbeddedResource Include="JsExecutionTests\Results\Lang9PatternExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang13ExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\StringConcatTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\LoneSurrogateTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\StringFormatTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\TypedCatchTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\ImportedGenericTests.txt" />
