@@ -520,7 +520,7 @@ namespace Sunlight.Framework.Test
             area.SelectionDirection = "forward";
             area.SelectionStart = 3;
             area.SelectionEnd = 5;
-            assert.StrictEqual(area.Value.Substring(area.SelectionStart, area.SelectionEnd - area.SelectionStart), "de", "the setters move the selection");
+            assert.StrictEqual(area.Value.Substring(area.SelectionStart.Value, area.SelectionEnd.Value - area.SelectionStart.Value), "de", "the setters move the selection");
             assert.StrictEqual(area.SelectionDirection, "forward", "SelectionDirection sets");
 
             var input = (InputElement)doc.CreateElement("input");
@@ -528,6 +528,18 @@ namespace Sunlight.Framework.Test
             input.Select();
             assert.StrictEqual(input.SelectionStart, 0, "Select on an input: start");
             assert.StrictEqual(input.SelectionEnd, 5, "Select on an input: end");
+
+            // Email and number inputs have no selection: the browser reads null and throws on a set.
+            foreach (string type in new[] { "email", "number" })
+            {
+                var noSelection = (InputElement)doc.CreateElement("input");
+                noSelection.Type = type;
+                noSelection.Value = type == "email" ? "a@b.c" : "12";
+                assert.StrictEqual(noSelection.SelectionStart.HasValue, false, type + ": SelectionStart has no value");
+                assert.StrictEqual(noSelection.SelectionEnd.HasValue, false, type + ": SelectionEnd has no value");
+                assert.StrictEqual(noSelection.SelectionStart == null, true, type + ": SelectionStart is null");
+                assert.Equal(DomBindingsTests.IsBrowserRefusal(delegate { noSelection.SelectionStart = 0; }), true, type + ": a set throws");
+            }
         }
 
         [Test]
