@@ -62,3 +62,13 @@ not:n
 inner-or:y
 extprop:y
 extprop:n
+varbool:y
+barevar:y:text
+and-struct:y
+and-var:1
+and-struct:n
+nullable-typed:y
+nullable-typed:n
+nullable-prop:y
+same-type:y
+same-type:n

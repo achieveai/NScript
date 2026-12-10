@@ -31,6 +31,8 @@ namespace RealScript
             TestObjectMember();
             TestLogicalCombinations();
             TestExtensionProperty();
+            TestPatternValueIsBool();
+            TestNarrowedInputs();
         }
 
         private static void TestPropertyPattern()
@@ -238,6 +240,37 @@ namespace RealScript
             var ann = new Person("Ann", 30, new Address("Paris", null));
             Console.WriteLine(ann is { IsAdult: true, NameLength: 3 } ? "extprop:y" : "extprop:n");
             Console.WriteLine(ann is { Home.City.Length: 5, IsAdult: false } ? "extprop:y" : "extprop:n");
+        }
+
+        // The value of `is` is a real bool, also when a `var` capture ends the pattern.
+        private static void TestPatternValueIsBool()
+        {
+            var ann = new Person("Ann", 30, null);
+            bool captured = ann is { Name: var name };
+            Console.WriteLine("varbool:" + (captured == true ? "y" : "n"));
+            object some = "text";
+            bool bare = some is var all;
+            Console.WriteLine("barevar:" + (bare == true ? "y" : "n") + ":" + all);
+        }
+
+        // A struct reached through `and`, a T? tested as T, and a redundant type name.
+        private static void TestNarrowedInputs()
+        {
+            object boxed = new Point(1, 2);
+            Console.WriteLine(boxed is Point and { X: 1 } ? "and-struct:y" : "and-struct:n");
+            Console.WriteLine(boxed is Point and { X: var ax } ? "and-var:" + ax : "and-var:n");
+            Console.WriteLine(boxed is Point and { X: 2 } ? "and-struct:y" : "and-struct:n");
+
+            Point? some = new Point(1, 2);
+            Point? none = null;
+            Console.WriteLine(some is Point { X: 1 } ? "nullable-typed:y" : "nullable-typed:n");
+            Console.WriteLine(none is Point { X: 1 } ? "nullable-typed:y" : "nullable-typed:n");
+            Console.WriteLine(some is { Y: 2 } ? "nullable-prop:y" : "nullable-prop:n");
+
+            var ann = new Person("Ann", 30, null);
+            Person nobody = null;
+            Console.WriteLine(ann is Person { Age: 30 } ? "same-type:y" : "same-type:n");
+            Console.WriteLine(nobody is Person { } ? "same-type:y" : "same-type:n");
         }
 
         public class Country

@@ -2605,7 +2605,7 @@
 
             return new RecursivePattern
             {
-                DeclaredType = node.DeclaredType != null
+                DeclaredType = NeedsTypeTest(node)
                     ? arg.SymbolSerializer.GetTypeSpecId(node.DeclaredType.Type)
                     : 0,
                 LocalVariableOpt = node.VariableAccess is BoundLocal local
@@ -2625,6 +2625,12 @@
                 Location = node.Syntax.GetSerLoc()
             };
         }
+
+        // `T { ... }` on a T or a T? is only a null test, as Roslyn reads it. A type test there would
+        // miss a raw T? struct and a [JsonType] object, which are not instances at run time.
+        private static bool NeedsTypeTest(BoundRecursivePattern node)
+            => node.DeclaredType != null
+                && !node.DeclaredType.Type.Equals(node.InputType.StrippedType(), TypeCompareKind.AllIgnoreOptions);
 
         // `A.B: p` on a value of inputType is `A: { B: p }`.
         private SubpatternSer ToSubpattern(

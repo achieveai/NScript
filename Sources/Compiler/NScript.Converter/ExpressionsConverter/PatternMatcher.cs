@@ -148,8 +148,9 @@ namespace NScript.Converter.ExpressionsConverter
 
         /// <summary>
         /// A property, extended property or list pattern: the null or type test, then one test per
-        /// read, `x != null && x.a === 1 && (t = x.b, t != null && ...)`. Each read is evaluated
-        /// once, and a read tested more than once is kept in a temp. A discard reads nothing, as in .NET.
+        /// read, `x != null && x.a === 1 && (t = x.b, t != null && ...)`. Each sub-pattern reads its
+        /// member once, keeping it in a temp when it tests it more than once; two sub-patterns on one
+        /// member read it twice, which C# allows. A discard reads nothing, as in .NET.
         /// </summary>
         private static JST.Expression LowerRecursivePattern(
             IMethodScopeConverter converter,
@@ -161,6 +162,17 @@ namespace NScript.Converter.ExpressionsConverter
             var conditions = new List<JST.Expression>();
             var input = scrutinee;
             var declaredType = pattern.DeclaredTypeOpt;
+            var inputType = pattern.Input.ResultType;
+            if (declaredType == null
+                && inputType is { IsValueType: true }
+                && !inputType.IsGenericParameter
+                && CanHoldBox(scrutineeStaticType)
+                && pattern.Subpatterns.Any(sub => !(sub.Pattern is DiscardPattern)))
+            {
+                // `o is Point and { X: 1 }`: an earlier pattern narrowed o to a struct, but o is still its box.
+                declaredType = inputType;
+            }
+
             if (declaredType != null
                 && !converter.ClrKnownReferences.Object.IsSameDefinition(declaredType)
                 && !IsSameType(declaredType, scrutineeStaticType))
@@ -447,22 +459,26 @@ namespace NScript.Converter.ExpressionsConverter
                         && converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference))))
             {
                 // Same static type: just bind. A named type matches unless null, ((y = x) != null);
-                // `var` and value types always match, ((y = x) || true).
-                typeCheck = new JST.BinaryExpression(
+                // `var` and value types always match, (y = x, true): `|| true` would give x itself
+                // when x is truthy, so `bool b = o is var y` held o.
+                var bind = new JST.BinaryExpression(
                     null,
                     converter.Scope,
-                    declarationPattern.RejectsNull
-                        ? JST.BinaryOperator.NotEquals
-                        : JST.BinaryOperator.LogicalOr,
-                    new JST.BinaryExpression(
+                    JST.BinaryOperator.Assignment,
+                    variableAccess,
+                    scrutinee);
+                typeCheck = declarationPattern.RejectsNull
+                    ? new JST.BinaryExpression(
                         null,
                         converter.Scope,
-                        JST.BinaryOperator.Assignment,
-                        variableAccess,
-                        scrutinee),
-                    declarationPattern.RejectsNull
-                        ? new JST.NullLiteralExpression(converter.Scope)
-                        : new JST.BooleanLiteralExpression(converter.Scope, true));
+                        JST.BinaryOperator.NotEquals,
+                        bind,
+                        new JST.NullLiteralExpression(converter.Scope))
+                    : new JST.ExpressionsList(
+                        null,
+                        converter.Scope,
+                        bind,
+                        new JST.BooleanLiteralExpression(converter.Scope, true));
             }
             else
             {
