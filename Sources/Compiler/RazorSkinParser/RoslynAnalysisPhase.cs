@@ -332,13 +332,12 @@ namespace NScript.RazorSkin
                     modelSources.Add((parentModelType, "Model."));
                 foreach (var source in modelSources)
                 {
-                    var chains = ExtractPropertyReferences(
+                    // Keep the full chain (Model.A.B -> "A.B", issue #184): the topology
+                    // subscribes to every hop and reads the whole path, as for text bindings.
+                    var chains = ExtractPropertyReferencesWithChains(
                         classification.CSharpExpression, source.Prefix);
-                    foreach (var chain in chains)
+                    foreach (var (rootPropName, chain) in chains)
                     {
-                        var rootPropName = chain.Contains(".")
-                            ? chain.Substring(0, chain.IndexOf('.'))
-                            : chain;
                         var prop = source.Type != null
                             ? FindProperty(source.Type, rootPropName) : null;
                         if (prop != null && ObservableAnalyzer.IsObservableProperty(prop))
@@ -353,13 +352,10 @@ namespace NScript.RazorSkin
 
                 if (controlType != null)
                 {
-                    var controlChains = ExtractPropertyReferences(
+                    var controlChains = ExtractPropertyReferencesWithChains(
                         classification.CSharpExpression, "Control.");
-                    foreach (var chain in controlChains)
+                    foreach (var (rootPropName, chain) in controlChains)
                     {
-                        var rootPropName = chain.Contains(".")
-                            ? chain.Substring(0, chain.IndexOf('.'))
-                            : chain;
                         var prop = FindProperty(controlType, rootPropName);
                         if (prop != null && ObservableAnalyzer.IsObservableProperty(prop))
                         {
@@ -469,17 +465,6 @@ namespace NScript.RazorSkin
             }
             // Deduplicate by full chain
             return props.GroupBy(p => p.fullChain).Select(g => g.First()).ToList();
-        }
-
-        /// <summary>
-        /// Backward-compatible wrapper that returns only root property names.
-        /// </summary>
-        private static List<string> ExtractPropertyReferences(string expression, string prefix)
-        {
-            return ExtractPropertyReferencesWithChains(expression, prefix)
-                .Select(p => p.rootProperty)
-                .Distinct()
-                .ToList();
         }
 
         private static IPropertySymbol FindProperty(INamedTypeSymbol type, string name)

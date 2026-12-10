@@ -780,23 +780,34 @@ namespace NScript.RazorSkin.CodeGen
                 else if (deps.Count == 1)
                 {
                     var dep = deps[0];
+                    bool isChained = dep.PropertyChain != null && dep.PropertyChain.Contains(".");
                     int propIdx = ctx.GetOrCreatePropertyNode(
                         GetGetterPropertyName(dep, expression, ctx.ItemVariablePrefix), 0);
                     if (gateIndex != -1) ctx.SetGateIndex(propIdx, gateIndex);
 
-                    if (isOneWay)
+                    // The root Property node reads only the first hop (Model.A), so a chained
+                    // value (DataContext="@Model.A.B", issue #184) needs a Computed node for the
+                    // full path, subscribed to every hop, exactly like a chained text binding.
+                    if (isOneWay && !isChained)
                     {
                         ctx.AddSubscription(dep.PropertyName, propIdx,
                             ctx.GetDependencySourceSlot(dep, expression));
                     }
 
                     int valueIdx = propIdx;
-                    if (IsComplexExpression(expression))
+                    if (isChained || IsComplexExpression(expression))
                     {
                         valueIdx = ctx.AddNode(GraphNodeTypeConstants.Computed, expression, null);
                         if (gateIndex != -1) ctx.SetGateIndex(valueIdx, gateIndex);
                         ctx.AddEdge(0, valueIdx);
                         ctx.AddEdge(propIdx, valueIdx);
+                    }
+
+                    if (isOneWay && isChained)
+                    {
+                        ctx.AddSubscription(dep.PropertyName, valueIdx,
+                            ctx.GetDependencySourceSlot(dep, expression),
+                            dep.PropertyChain.Split('.'));
                     }
                     SubscribeUndetectedReads(ctx, expression, deps, valueIdx);
                     ctx.AddDirectReader(valueIdx, gateIndex);
@@ -836,6 +847,19 @@ namespace NScript.RazorSkin.CodeGen
                     ctx.AddEdge(0, computedIdx);
                     foreach (int propIdx in propIndices)
                         ctx.AddEdge(propIdx, computedIdx);
+
+                    // A chained dependency also listens on every hop, as in ProcessBinding.
+                    if (isOneWay)
+                    {
+                        foreach (var dep in deps)
+                        {
+                            if (dep.PropertyChain == null || !dep.PropertyChain.Contains("."))
+                                continue;
+                            ctx.AddSubscription(dep.PropertyName, computedIdx,
+                                ctx.GetDependencySourceSlot(dep, expression),
+                                dep.PropertyChain.Split('.'));
+                        }
+                    }
                     SubscribeUndetectedReads(ctx, expression, deps, computedIdx);
 
                     subTopo.PropertyBindings.Add(new SubControlPropertyTopology

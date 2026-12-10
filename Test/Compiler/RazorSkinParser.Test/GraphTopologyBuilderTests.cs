@@ -497,6 +497,46 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
+        public void SubControlNode_ChainedDataContext_ReadsTheFullPathAndListensOnEveryHop()
+        {
+            // Issue #184: DataContext="@Model.A.B" used the root Property node (Model.A) as the
+            // kid's value, so the kid was bound to A instead of A.B and rendered empty.
+            var template = MakeTemplate(
+                new SubControlNode
+                {
+                    TypeName = "Kid",
+                    ResolvedTypeName = "App.Kid",
+                    ElementId = "kid",
+                    PropertyBindings = new List<SubControlPropertyBinding>
+                    {
+                        new SubControlPropertyBinding
+                        {
+                            PropertyName = "DataContext",
+                            Classification = new BindingClassification
+                            {
+                                CSharpExpression = "Model.A.B",
+                                Mode = BindingMode.OneWay,
+                                SourceKind = BindingSourceKind.DataContext,
+                                Dependencies = new List<ObservableDependency>
+                                {
+                                    new ObservableDependency(BindingSourceKind.DataContext, "A", "A.B")
+                                }
+                            }
+                        }
+                    }
+                });
+
+            var topology = GraphTopologyBuilder.Build(template);
+
+            int valueIdx = topology.SubControls.Single().PropertyBindings.Single().NodeIdx;
+            topology.NodeTypes[valueIdx].Should().Be(GraphNodeTypeConstants.Computed);
+            topology.GetterExpressions[valueIdx].Should().Be("Model.A.B");
+            var subscription = topology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.NodeIdx.Should().Be(valueIdx);
+            subscription.PathSegments.Should().Equal("A", "B");
+        }
+
+        [TestMethod]
         public void SubControlNode_NoBindings_TrackedButNoNodes()
         {
             // Sub-control with no property bindings — still tracked but no extra nodes
