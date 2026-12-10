@@ -18,12 +18,13 @@
 
             for (int strIndex = 0; strIndex < str.Length; strIndex++)
             {
-                switch (str[strIndex])
+                char ch = str[strIndex];
+                switch (ch)
                 {
                     case '"':
                     case '\\':
                         strBuilder.Append('\\');
-                        strBuilder.Append(str[strIndex]);
+                        strBuilder.Append(ch);
                         break;
                     case '\r':
                         strBuilder.Append("\\r");
@@ -32,7 +33,20 @@
                         strBuilder.Append("\\n");
                         break;
                     default:
-                        strBuilder.Append(str[strIndex]);
+                        if (char.IsHighSurrogate(ch) && strIndex + 1 < str.Length && char.IsLowSurrogate(str[strIndex + 1]))
+                        {
+                            strBuilder.Append(ch).Append(str[++strIndex]);
+                        }
+                        else if (char.IsSurrogate(ch))
+                        {
+                            // UTF-8 cannot hold a lone surrogate: the script file would get U+FFFD (#173).
+                            strBuilder.AppendFormat("\\u{0:X4}", (int)ch);
+                        }
+                        else
+                        {
+                            strBuilder.Append(ch);
+                        }
+
                         break;
                 }
             }
