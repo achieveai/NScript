@@ -153,4 +153,23 @@ public class Lang10Features
         // Roslyn folds the second argument to the literal `"x + 1"` here.
         Console.WriteLine(DescribeArgument(x + 1));
     }
+
+    // C# 10 — extended property pattern `{ A.B: p }`, which means `{ A: { B: p } }`.
+    // Stage 1 writes it as nested `RecursivePattern`s; `PatternMatcher` reads
+    // each hop once and fails on a null hop. Runtime-gated by
+    // `Lang10PatternExecutionTests`.
+    public static void ExtendedPropertyPattern()
+    {
+        var holder = new Lang10Holder { Inner = new Lang10Holder { Name = "inner" } };
+        Console.WriteLine(holder is { Inner.Name: "inner" });
+        Console.WriteLine(holder is { Inner.Inner.Name: "x" });
+        Console.WriteLine(holder switch { { Inner.Name.Length: > 3 } => "long", _ => "short" });
+    }
+}
+
+public class Lang10Holder
+{
+    public string Name { get; set; }
+
+    public Lang10Holder Inner { get; set; }
 }

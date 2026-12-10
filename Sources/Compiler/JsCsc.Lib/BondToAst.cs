@@ -30,6 +30,9 @@ namespace JsCsc.Lib
         private LinkedList<ConditionalAccessExpression.ConditionalReceiver> conditionalReceiverStack
             = new LinkedList<ConditionalAccessExpression.ConditionalReceiver>();
 
+        // The input of each RecursivePattern being read; its accesses name the innermost.
+        private readonly Stack<PatternInputExpression[]> patternInputStack = new Stack<PatternInputExpression[]>();
+
         public BondToAst(
             Serialization.TypeInfoSer typeInfo,
             ClrContext context)
@@ -561,10 +564,47 @@ namespace JsCsc.Lib
                         LocFromJObject(negLabel),
                         (Pattern)ParsePattern(negLabel.Inner)),
 
+                Serialization.RecursivePattern recursiveLabel => ParseRecursivePattern(recursiveLabel),
+
                 _ => throw new NotImplementedException($"{label.GetType().Name} in switch expressions is not supported")
             };
 
             return labelRv;
+        }
+
+        private RecursivePattern ParseRecursivePattern(Serialization.RecursivePattern label)
+        {
+            // The first access makes the input, typed as that access's receiver; every access reads it.
+            // A sub-pattern is read after the pop: its own accesses name its own input.
+            var input = new PatternInputExpression[1];
+            patternInputStack.Push(input);
+            var accesses = (label.Subpatterns ?? new List<Serialization.SubpatternSer>())
+                .Select(sub => (sub, access: ParseExpression(sub.Access)))
+                .ToList();
+            patternInputStack.Pop();
+
+            var declaredType = DeserializeType(label.DeclaredType);
+            return new RecursivePattern(
+                _clrContext,
+                LocFromJObject(label),
+                declaredType,
+                label.LocalVariableOpt != null
+                    ? new VariableReference(_clrContext, null, ParseLocalVariable(label.LocalVariableOpt))
+                    : null,
+                label.RejectsNull,
+                input[0] ?? new PatternInputExpression(_clrContext, LocFromJObject(label), declaredType),
+                accesses
+                    .Select(item => new Subpattern(
+                        item.access,
+                        DeserializeType(item.sub.Type),
+                        (Pattern)ParsePattern(item.sub.Pattern)))
+                    .ToList());
+        }
+
+        private Node ParsePatternInput(Serialization.PatternInputExpression jObject)
+        {
+            var input = patternInputStack.Peek();
+            return input[0] ??= new PatternInputExpression(_clrContext, LocFromJObject(jObject), DeserializeType(jObject.Type));
         }
 
         private DeclarationPattern ParseDeclarationPattern(Serialization.DeclarationPattern label, bool rejectsNull)
@@ -2205,6 +2245,10 @@ namespace JsCsc.Lib
                     (a) => ParsePattern((Serialization.Pattern)a)
                 },
                 {
+                    typeof(Serialization.RecursivePattern),
+                    (a) => ParsePattern((Serialization.Pattern)a)
+                },
+                {
                     typeof(Serialization.SwitchExpression),
                     (a) => ParseSwitchExpression((Serialization.SwitchExpression)a)
                 },
@@ -2271,6 +2315,10 @@ namespace JsCsc.Lib
                 {
                     typeof(Serialization.ConditionalReceiver),
                     (a) => ParseConditionalReceiver((Serialization.ConditionalReceiver)a)
+                },
+                {
+                    typeof(Serialization.PatternInputExpression),
+                    (a) => ParsePatternInput((Serialization.PatternInputExpression)a)
                 },
                 {
                     typeof(Serialization.LocalVariableRefExpression),

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Mono.Cecil;
 using NScript.Utils;
 
@@ -120,5 +121,62 @@ namespace NScript.CLR.AST
         }
 
         public Pattern Inner { get; }
+    }
+
+    /// <summary>
+    /// A pattern that tests values read from its input: <c>T { A: p } v</c>, <c>{ A.B: p }</c>
+    /// (as <c>{ A: { B: p } }</c>) and the list pattern <c>[p, .., q]</c>. Each access reads
+    /// from <see cref="Input"/>.
+    /// </summary>
+    public class RecursivePattern : Pattern
+    {
+        public RecursivePattern(
+            ClrContext ctx,
+            Location location,
+            TypeReference? declaredTypeOpt,
+            VariableReference? variableOpt,
+            bool rejectsNull,
+            PatternInputExpression input,
+            IReadOnlyList<Subpattern> subpatterns)
+            : base(ctx, location)
+        {
+            DeclaredTypeOpt = declaredTypeOpt;
+            VariableOpt = variableOpt;
+            RejectsNull = rejectsNull;
+            Input = input;
+            Subpatterns = subpatterns;
+        }
+
+        /// <summary>The type tested before the reads, if any.</summary>
+        public TypeReference? DeclaredTypeOpt { get; }
+
+        public VariableReference? VariableOpt { get; }
+
+        /// <summary>True when the input can be null, which fails the pattern.</summary>
+        public bool RejectsNull { get; }
+
+        public PatternInputExpression Input { get; }
+
+        public IReadOnlyList<Subpattern> Subpatterns { get; }
+    }
+
+    /// <summary>
+    /// One read of a <see cref="RecursivePattern"/>: the value of <see cref="Access"/>, of
+    /// static type <see cref="Type"/>, must match <see cref="Pattern"/>.
+    /// </summary>
+    public sealed class Subpattern
+    {
+        public Subpattern(Expression access, TypeReference type, Pattern pattern)
+        {
+            Access = access;
+            Type = type;
+            Pattern = pattern;
+        }
+
+        public Expression Access { get; }
+
+        public TypeReference Type { get; }
+
+        public Pattern Pattern { get; }
     }
 }

@@ -2,6 +2,7 @@ using NScript.CLR;
 using NScript.CLR.AST;
 using NScript.Converter.TypeSystemConverter;
 using System;
+using System.Collections.Generic;
 using System.Linq;
 
 namespace NScript.Converter.ExpressionsConverter
@@ -13,8 +14,9 @@ namespace NScript.Converter.ExpressionsConverter
     /// and <see cref="SwitchExpressionConverter"/> share the same lowering rules.
     ///
     /// Today supports: ConstantPattern, DeclarationPattern, DiscardPattern,
-    /// RelationalPattern (C# 9), BinaryPattern (and/or, C# 9), NegatedPattern (not, C# 9).
-    /// Recursive, list, and slice patterns are not yet supported and surface a clear
+    /// RelationalPattern (C# 9), BinaryPattern (and/or, C# 9), NegatedPattern (not, C# 9) and
+    /// RecursivePattern (property patterns, C# 10 extended property patterns).
+    /// Positional patterns are not supported and surface a clear
     /// <see cref="NotImplementedException"/> with a docs link.
     /// </summary>
     internal static class PatternMatcher
@@ -134,12 +136,128 @@ namespace NScript.Converter.ExpressionsConverter
                         scrutineeStaticType,
                         whenExpression: declarationPattern.WhenExpressionOpt);
 
+                case RecursivePattern recursivePattern:
+                    return LowerRecursivePattern(converter, recursivePattern, scrutinee, scrutineeStaticType, looseEquals);
+
                 default:
                     throw new NotImplementedException(
                         $"Pattern shape '{pattern.GetType().Name}' is not yet supported. "
                         + "See docs/language/csharp9-13-status.md for the supported subset.");
             }
         }
+
+        /// <summary>
+        /// A property, extended property or list pattern: the null or type test, then one test per
+        /// read, `x != null && x.a === 1 && (t = x.b, t != null && ...)`. Each read is evaluated
+        /// once, and a read tested more than once is kept in a temp. A discard reads nothing, as in .NET.
+        /// </summary>
+        private static JST.Expression LowerRecursivePattern(
+            IMethodScopeConverter converter,
+            RecursivePattern pattern,
+            JST.Expression scrutinee,
+            Mono.Cecil.TypeReference scrutineeStaticType,
+            bool looseEquals)
+        {
+            var conditions = new List<JST.Expression>();
+            var input = scrutinee;
+            var declaredType = pattern.DeclaredTypeOpt;
+            if (declaredType != null
+                && !converter.ClrKnownReferences.Object.IsSameDefinition(declaredType)
+                && !IsSameType(declaredType, scrutineeStaticType))
+            {
+                // `T { ... } v`: the reads see the value as a T, bound to v or to a temp.
+                input = pattern.VariableOpt != null
+                    ? ExpressionConverterBase.Convert(converter, pattern.VariableOpt)
+                    : new JST.IdentifierExpression(converter.GetTempVariable(), converter.Scope);
+                conditions.Add(LowerDeclarationPattern(
+                    converter,
+                    new DeclarationPattern(
+                        pattern.Context,
+                        pattern.Location,
+                        pattern.VariableOpt,
+                        declaredType,
+                        null,
+                        rejectsNull: true),
+                    scrutinee,
+                    scrutineeStaticType,
+                    bindTo: pattern.VariableOpt == null ? input : null));
+            }
+            else
+            {
+                if (pattern.RejectsNull)
+                {
+                    conditions.Add(new JST.BinaryExpression(
+                        pattern.Location,
+                        converter.Scope,
+                        JST.BinaryOperator.NotEquals,
+                        scrutinee,
+                        new JST.NullLiteralExpression(converter.Scope)));
+                }
+
+                if (pattern.VariableOpt != null)
+                {
+                    input = ExpressionConverterBase.Convert(converter, pattern.VariableOpt);
+                    conditions.Add(new JST.ExpressionsList(
+                        pattern.Location,
+                        converter.Scope,
+                        new JST.BinaryExpression(pattern.Location, converter.Scope, JST.BinaryOperator.Assignment, input, scrutinee),
+                        new JST.BooleanLiteralExpression(converter.Scope, true)));
+                }
+            }
+
+            foreach (var subpattern in pattern.Subpatterns.Where(sub => !(sub.Pattern is DiscardPattern)))
+            {
+                JST.Expression value;
+                converter.PushExpressionReplacement(
+                    Tuple.Create<Expression, Func<JST.IdentifierScope, JST.Expression>>(pattern.Input, _ => input));
+                try
+                {
+                    value = ExpressionConverterBase.Convert(converter, subpattern.Access);
+                }
+                finally
+                {
+                    converter.PopReplacer();
+                }
+
+                if (!NeedsHoisting(subpattern.Pattern))
+                {
+                    conditions.Add(LowerToCondition(converter, subpattern.Pattern, value, subpattern.Type, looseEquals));
+                    continue;
+                }
+
+                var temp = new JST.IdentifierExpression(converter.GetTempVariable(), converter.Scope);
+                conditions.Add(new JST.ExpressionsList(
+                    pattern.Location,
+                    converter.Scope,
+                    new JST.BinaryExpression(pattern.Location, converter.Scope, JST.BinaryOperator.Assignment, temp, value),
+                    LowerToCondition(converter, subpattern.Pattern, temp, subpattern.Type, looseEquals)));
+            }
+
+            return conditions.Count == 0
+                ? new JST.BooleanLiteralExpression(converter.Scope, true)
+                : conditions.Aggregate((left, right) => new JST.BinaryExpression(
+                    pattern.Location,
+                    converter.Scope,
+                    JST.BinaryOperator.LogicalAnd,
+                    left,
+                    right));
+        }
+
+        /// <summary>
+        /// True when the lowered pattern reads its scrutinee more than once, or not at all, so a
+        /// scrutinee with side effects must first be stored in a temp.
+        /// </summary>
+        public static bool NeedsHoisting(Pattern pattern) => pattern switch
+        {
+            // `_ and var x` is `var x`.
+            BinaryPattern { Disjunction: false, Left: DiscardPattern } b => NeedsHoisting(b.Right),
+            BinaryPattern _ => true,
+            RelationalPattern _ => true,
+            DiscardPattern _ => true,
+            RecursivePattern _ => true,
+            NegatedPattern n => NeedsHoisting(n.Inner),
+            _ => false,
+        };
 
         /// <summary>
         /// A constant pattern, for <c>is</c>, a switch arm and a <c>case</c> label alike (ADR 0026).
@@ -295,20 +413,22 @@ namespace NScript.Converter.ExpressionsConverter
         /// type check succeeds, matching switch-arm semantics. <c>is</c> patterns pass <c>null</c>
         /// (their `when` clauses are surfaced via <see cref="DeclarationPattern.WhenExpressionOpt"/>
         /// and dispatched through <see cref="LowerToCondition"/>).
+        /// A pattern without a variable binds the matched value to <paramref name="bindTo"/>, if given.
         /// </summary>
         public static JST.Expression LowerDeclarationPattern(
             IMethodScopeConverter converter,
             DeclarationPattern declarationPattern,
             JST.Expression scrutinee,
             Mono.Cecil.TypeReference scrutineeStaticType,
-            CLR.AST.Expression whenExpression = null)
+            CLR.AST.Expression whenExpression = null,
+            JST.Expression bindTo = null)
         {
             JST.Expression variableAccess = declarationPattern.VariableOpt != null
                 ? ExpressionConverterBase.Convert(converter, declarationPattern.VariableOpt)
-                : null;
+                : bindTo;
 
             JST.Expression typeCheck;
-            if (declarationPattern.VariableOpt == null
+            if (variableAccess == null
                 && (converter.ClrKnownReferences.Object.IsSameDefinition(declarationPattern.TypeReference)
                     || IsSameType(declarationPattern.TypeReference, scrutineeStaticType)))
             {

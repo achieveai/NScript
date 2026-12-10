@@ -37,6 +37,13 @@
 
         JST.Expression GetReplacementExpression(Expression clrExpression);
 
+        /// <summary>
+        /// Until <see cref="PopReplacer"/>, converts each of the given expressions to the JS its function gives.
+        /// </summary>
+        void PushExpressionReplacement(params Tuple<Expression, Func<JST.IdentifierScope, JST.Expression>>[] expressionMappers);
+
+        void PopReplacer();
+
         JST.IIdentifier ResolveLocal(string localName);
 
         JST.IIdentifier ResolveLocalFunction(string localFunctionName);

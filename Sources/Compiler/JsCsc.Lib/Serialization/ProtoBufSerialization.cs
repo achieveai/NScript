@@ -126,9 +126,11 @@ namespace JsCsc.Lib.Serialization
     // Tags are append-only; never reuse retired tags (silent misdeserialisation).
     // 226 — WithExpressionSer (C# 9 `with` expressions)
     // 227 — CollectionExpressionSer (C# 12 collection expressions)
-    // Next free on ExpressionSer: 231.
+    // 231 — PatternInputExpression (the value a RecursivePattern tests)
+    // Next free on ExpressionSer: 232.
     [ProtoInclude(226, typeof(WithExpressionSer))]
     [ProtoInclude(227, typeof(CollectionExpressionSer))]
+    [ProtoInclude(231, typeof(PatternInputExpression))]
     [Serializable]
     public abstract class ExpressionSer
         : AstBase
@@ -1008,6 +1010,18 @@ namespace JsCsc.Lib.Serialization
         public int Type { get; set; }
     }
 
+    /// <summary>
+    /// The value a <see cref="RecursivePattern"/> tests: the receiver of each
+    /// <see cref="SubpatternSer.Access"/>.
+    /// </summary>
+    [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
+    [Serializable]
+    public class PatternInputExpression
+        : ExpressionSer
+    {
+        public int Type { get; set; }
+    }
+
     [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
     [ProtoInclude(151, typeof(TempVariableRefExpression))]
     [Serializable]
@@ -1202,6 +1216,7 @@ namespace JsCsc.Lib.Serialization
     }
 
     // C# 9-13 pattern additions reserve tag block 223-235 for Pattern subtypes.
+    // 226 — RecursivePattern (property, extended property and list patterns). Next free: 227.
     // Tags are append-only; never reuse retired tags (silent misdeserialisation).
     [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
     [ProtoInclude(220, typeof(ConstantPattern))]
@@ -1210,6 +1225,7 @@ namespace JsCsc.Lib.Serialization
     [ProtoInclude(223, typeof(RelationalPattern))]
     [ProtoInclude(224, typeof(BinaryPattern))]
     [ProtoInclude(225, typeof(NegatedPattern))]
+    [ProtoInclude(226, typeof(RecursivePattern))]
     [Serializable]
     public class Pattern: AstBase
     {
@@ -1283,6 +1299,40 @@ namespace JsCsc.Lib.Serialization
     public class NegatedPattern : Pattern
     {
         public Pattern Inner { get; set; }
+    }
+
+    /// <summary>
+    /// A pattern that tests values read from its input: the property pattern
+    /// <c>T { A: p } v</c>, the C# 10 <c>{ A.B: p }</c> (written as <c>{ A: { B: p } }</c>)
+    /// and the C# 11 list pattern <c>[p, .., q]</c> (its Length and elements).
+    /// <see cref="Pattern.RejectsNull"/> is set when the input can be null.
+    /// </summary>
+    [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
+    [Serializable]
+    public class RecursivePattern : Pattern
+    {
+        /// <summary>The type tested before the reads, or 0.</summary>
+        public int DeclaredType { get; set; }
+
+        public LocalVariableSer LocalVariableOpt { get; set; }
+
+        public List<SubpatternSer> Subpatterns { get; set; }
+    }
+
+    /// <summary>
+    /// One read of a <see cref="RecursivePattern"/> and the pattern its value must match.
+    /// </summary>
+    [ProtoContract(ImplicitFields = ImplicitFields.AllPublic)]
+    [Serializable]
+    public class SubpatternSer
+    {
+        /// <summary>An expression over a <see cref="PatternInputExpression"/>.</summary>
+        public ExpressionSer Access { get; set; }
+
+        /// <summary>The static type of the value read.</summary>
+        public int Type { get; set; }
+
+        public Pattern Pattern { get; set; }
     }
 
 

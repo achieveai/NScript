@@ -29,7 +29,7 @@
         private static readonly DiagnosticDescriptor unsupportedPattern = new DiagnosticDescriptor(
             "NSC0170",
             "Unsupported pattern",
-            "Property, positional and list patterns are not supported. Test the members yourself, for example in a 'when' clause.",
+            "Positional and list patterns are not supported. Test the members yourself, for example with a property pattern or in a 'when' clause.",
             "NScript",
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -38,7 +38,7 @@
         private static readonly Regex mayBeUnsupported = new Regex(@"\$|(?<![\p{L}_])(is|switch)\b", RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Errors for holes such as {n:X2} and {n,5} and for patterns such as { N: 1 }, (1, 2) and [1, ..],
+        /// Errors for holes such as {n:X2} and {n,5} and for patterns such as (1, 2) and [1, ..],
         /// except in calls that the serializer omits.
         /// </summary>
         public static IEnumerable<Diagnostic> GetUnsupportedSyntax(Compilation compilation)
@@ -58,8 +58,9 @@
                 ? unsupportedInterpolation
                 : IsUnsupportedPattern(node) ? unsupportedPattern : null;
 
+        // A property pattern is supported; a positional one, as in `(1, 2)` or `Point(1, 2)`, is not.
         private static bool IsUnsupportedPattern(SyntaxNode node)
-            => node is RecursivePatternSyntax
+            => node is RecursivePatternSyntax { PositionalPatternClause: not null }
                 or ListPatternSyntax
                 or VarPatternSyntax { Designation: ParenthesizedVariableDesignationSyntax };
 
