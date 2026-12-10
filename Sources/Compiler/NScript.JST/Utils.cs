@@ -125,15 +125,24 @@
             return strBuilder.ToString();
         }
 
+        /// <summary>
+        /// True when <paramref name="str"/> can follow a dot: an ASCII letter, _ or $ first,
+        /// then letters, digits, _ or $. An empty string is not an identifier.
+        /// </summary>
         public static bool IsValidIdentifier(string str)
         {
-            for (int strIndex = 1; strIndex < str.Length; strIndex++)
+            if (string.IsNullOrEmpty(str))
+            {
+                return false;
+            }
+
+            for (int strIndex = 0; strIndex < str.Length; strIndex++)
             {
                 char ch = str[strIndex];
 
                 if ((ch >= 'A' && ch <= 'Z') ||
                     (ch >= 'a' && ch <= 'z') ||
-                    (ch >= '0' && ch <= '9') ||
+                    (strIndex > 0 && ch >= '0' && ch <= '9') ||
                     ch == '_' || ch == '$')
                 {
                     continue;

@@ -591,6 +591,7 @@
     <EmbeddedResource Include="MethodConverterTests\DynamicConverters\GetSomething.js" />
     <EmbeddedResource Include="MethodConverterTests\DynamicConverters\GetFoo.js" />
     <EmbeddedResource Include="MethodConverterTests\DynamicConverters\CheckIndex.js" />
+    <EmbeddedResource Include="MethodConverterTests\DynamicConverters\CheckNonIdentifierIndex.js" />
     <EmbeddedResource Include="MethodConverterTests\DynamicConverters\CheckMethod.js" />
     <EmbeddedResource Include="MethodConverterTests\DynamicConverters\GetArray.js" />
     <EmbeddedResource Include="MethodConverterTests\DynamicConverters\GetList.js" />

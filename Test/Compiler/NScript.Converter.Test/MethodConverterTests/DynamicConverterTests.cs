@@ -26,6 +26,7 @@ namespace NScript.Converter.Test.MethodConverterTests
 
         [DataTestMethod]
         [DataRow(TestClassNameStr, "CheckIndex", "CheckIndex.js", TestType.All)]
+        [DataRow(TestClassNameStr, "CheckNonIdentifierIndex", "CheckNonIdentifierIndex.js", TestType.All)]
         [DataRow(TestClassNameStr, "CheckMethod", "CheckMethod.js", TestType.All)]
         [DataRow(TestClassNameStr, "GetArray", "GetArray.js", TestType.All)]
         [DataRow(TestClassNameStr, "GetDictionary", "GetDictionary.js", TestType.All)]
