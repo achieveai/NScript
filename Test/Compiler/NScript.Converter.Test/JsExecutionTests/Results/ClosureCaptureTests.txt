@@ -50,3 +50,6 @@ while condition written by lambda 102103104
 nested while 112131
 while condition, nothing captured 4
 for initializer and condition 313233
+toolbar for a abc
+toolbar foreach a abc
+toolbar while a abc
