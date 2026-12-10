@@ -189,5 +189,67 @@ namespace NScript.Utils.Test
                 Directory.Delete(dir, recursive: true);
             }
         }
+
+        /// <summary>
+        /// #185: Mcqdb.NScript.Sdk packed its Linux launchers (Sdk/csc, Sdk/nscript) from a CRLF
+        /// Windows checkout, so the shebang read <c>bash\r</c> and no build could start on Linux.
+        /// .gitattributes pins them to LF; this checks that rule and the bytes of the files the pack picks up.
+        /// </summary>
+        [TestMethod]
+        [TestCategory("Integration")] // One dotnet msbuild evaluation (~1 s).
+        public void SdkPackage_ShellLaunchers_HaveLfLineEndings()
+        {
+            string root = GetRepoRoot();
+            string json = MsBuild(
+                root,
+                Path.Combine(root, "Sources", "Compiler", "NScript.Sdk", "NScript.Sdk.csproj"),
+                "-getItem:None");
+
+            // A packed file with no extension is a shell launcher (csc.cmd and nscript.cmd are the Windows ones).
+            var launchers = JsonDocument.Parse(json).RootElement.GetProperty("Items").GetProperty("None")
+                .EnumerateArray()
+                .Where(item => item.TryGetProperty("Pack", out JsonElement pack)
+                    && string.Equals(pack.GetString(), "true", StringComparison.OrdinalIgnoreCase))
+                .Select(item => item.GetProperty("FullPath").GetString())
+                .Where(path => Path.GetExtension(path).Length == 0)
+                .ToList();
+
+            CollectionAssert.AreEquivalent(new[] { "csc", "nscript" }, launchers.Select(Path.GetFileName).ToList());
+            foreach (string launcher in launchers)
+            {
+                // The rule itself: without it only a Windows autocrlf checkout shows the CR below.
+                StringAssert.EndsWith(Git(root, "check-attr", "eol", "--", launcher).Trim(), ": eol: lf", launcher + " needs eol=lf in .gitattributes");
+
+                byte[] bytes = File.ReadAllBytes(launcher);
+                StringAssert.StartsWith(System.Text.Encoding.ASCII.GetString(bytes, 0, 2), "#!", launcher);
+                Assert.AreEqual(
+                    -1,
+                    Array.IndexOf(bytes, (byte)'\r'),
+                    launcher + " holds a CR; a CRLF shebang fails on Linux. A clone made before the eol=lf rule keeps CRLF: delete the file, then git checkout -- it.");
+            }
+        }
+
+        private static string Git(string workingDirectory, params string[] args)
+        {
+            var psi = new ProcessStartInfo("git")
+            {
+                WorkingDirectory = workingDirectory,
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                CreateNoWindow = true,
+            };
+            foreach (string arg in args)
+            {
+                psi.ArgumentList.Add(arg);
+            }
+
+            using var process = Process.Start(psi);
+            var stderr = process.StandardError.ReadToEndAsync();
+            string stdout = process.StandardOutput.ReadToEnd();
+            process.WaitForExit();
+            Assert.AreEqual(0, process.ExitCode, "git " + string.Join(" ", args) + ": " + stderr.Result);
+            return stdout;
+        }
     }
 }
