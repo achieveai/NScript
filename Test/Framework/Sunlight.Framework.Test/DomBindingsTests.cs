@@ -271,6 +271,38 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(origin, "https://a.test", "Origin");
         }
 
+        // #171: a paste handler reads the event's own data, as the issue's repro does.
+        [Test]
+        public static void PasteHandlerReadsClipboardData(Assert assert)
+        {
+            var element = Window.Instance.Document.CreateElement("div");
+            string text = null;
+            string html = null;
+            Action<Element, ElementEvent> onPaste = (e, evt) =>
+            {
+                evt.PreventDefault();
+                var data = ((ClipboardEvent)evt).ClipboardData;
+                text = data.GetData("text/plain");
+                html = data.GetData("text/html");
+            };
+            element.Bind("paste", onPaste);
+
+            var pasted = new DataTransfer();
+            pasted.SetData("text/plain", "plain");
+            pasted.SetData("text/html", "<b>bold</b>");
+            bool notCanceled = element.DispatchEvent(DomBindingsTests.MakeClipboardEvent("paste", pasted));
+
+            assert.StrictEqual(text, "plain", "text/plain");
+            assert.StrictEqual(html, "<b>bold</b>", "text/html");
+            assert.StrictEqual(notCanceled, false, "PreventDefault cancels the paste");
+
+            bool noData = false;
+            Action<Element, ElementEvent> onCopy = (e, evt) => { noData = ((ClipboardEvent)evt).ClipboardData == null; };
+            element.Bind("copy", onCopy);
+            element.DispatchEvent(DomBindingsTests.MakeBareClipboardEvent("copy"));
+            assert.StrictEqual(noData, true, "a synthetic event made without data has none");
+        }
+
         // #162
         [Test]
         public static void IFrameNameAndLoad(Assert assert)
@@ -605,6 +637,12 @@ namespace Sunlight.Framework.Test
 
         [Script("return new @:MessageEvent('message', { data: data, origin: origin });")]
         private static extern Event MakeMessageEvent(object data, string origin);
+
+        [Script("return new @:ClipboardEvent(name, { clipboardData: data, cancelable: true });")]
+        private static extern MutableEvent MakeClipboardEvent(string name, DataTransfer data);
+
+        [Script("return new @:ClipboardEvent(name);")]
+        private static extern MutableEvent MakeBareClipboardEvent(string name);
 
         [Script("return new @:Event(name);")]
         private static extern MutableEvent MakeMutableEvent(string name);

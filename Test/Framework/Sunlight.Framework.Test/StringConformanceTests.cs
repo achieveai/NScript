@@ -68,5 +68,34 @@ namespace Sunlight.Framework.Test
             assert.Equal(OrdinalSign("é", "é"), -1, "two spellings of e acute are not equal");
             assert.Equal(OrdinalSign("😀", "�"), -1, "UTF-16 code units, not code points");
         }
+
+        // #170
+        [Test]
+        public static void ToLowerAndToUpperUseDotNetNames(Assert assert)
+        {
+            assert.Equal("DIV".ToLower(), "div", "ToLower");
+            assert.Equal("div".ToUpper(), "DIV", "ToUpper");
+            assert.Equal("DIV".ToLowerInvariant(), "div", "ToLowerInvariant");
+            assert.Equal("div".ToUpperInvariant(), "DIV", "ToUpperInvariant");
+            assert.Equal("ÄÖ Straße".ToLower(), "äö straße", "ToLower handles non-ASCII");
+            assert.Equal("äö".ToUpper(), "ÄÖ", "ToUpper handles non-ASCII");
+            assert.Equal("ÄÖ".ToLowerInvariant(), "äö", "ToLowerInvariant handles non-ASCII");
+            assert.Equal("äö".ToUpperInvariant(), "ÄÖ", "ToUpperInvariant handles non-ASCII");
+            assert.Equal("".ToLower(), "", "empty string");
+            assert.Equal("Mixed 1-2".ToLower(), "Mixed 1-2".ToLowerCase(), "ToLower matches ToLowerCase");
+            assert.Equal("Mixed 1-2".ToUpper(), "Mixed 1-2".ToUpperCase(), "ToUpper matches ToUpperCase");
+        }
+
+        // #170: a null receiver throws, like ToLowerCase and like .NET's NullReferenceException.
+        [Test]
+        public static void ToLowerAndToUpperThrowOnNull(Assert assert)
+        {
+            string s = null;
+            assert.Throws(() => s.ToLowerCase(), (object e) => true, "ToLowerCase throws on null");
+            assert.Throws(() => s.ToLower(), (object e) => true, "ToLower throws on null");
+            assert.Throws(() => s.ToUpper(), (object e) => true, "ToUpper throws on null");
+            assert.Throws(() => s.ToLowerInvariant(), (object e) => true, "ToLowerInvariant throws on null");
+            assert.Throws(() => s.ToUpperInvariant(), (object e) => true, "ToUpperInvariant throws on null");
+        }
     }
 }

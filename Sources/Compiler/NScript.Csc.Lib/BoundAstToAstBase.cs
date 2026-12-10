@@ -2659,6 +2659,9 @@
                 ? null
                 : new BinaryExpression
                 {
+                    // The statement takes its location from this expression; without it
+                    // `var x = <init>;` gets no source map entry (#88).
+                    Location = node.Syntax.Location.GetSerLoc(),
                     Operator = (int)CLR.AST.BinaryOperator.Assignment,
                     Left = new LocalVariableRefExpression
                     {
