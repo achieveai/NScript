@@ -490,10 +490,52 @@ namespace RazorSkinParser.Test
             // Should have subscription for "SearchQuery"
             topology.Subscriptions.Should().HaveCount(1);
             topology.Subscriptions[0].PropertyName.Should().Be("SearchQuery");
+            topology.Subscriptions[0].PathSegments.Should().BeNull("a one-hop value keeps its plain subscription");
 
             // Sub-control tracked with property binding
             topology.SubControls.Should().HaveCount(1);
             topology.SubControls[0].PropertyBindings[0].NodeIdx.Should().BeGreaterThan(0);
+            topology.NodeTypes[topology.SubControls[0].PropertyBindings[0].NodeIdx]
+                .Should().Be(GraphNodeTypeConstants.Property, "a one-hop value reads its Property node directly");
+        }
+
+        [TestMethod]
+        public void SubControlNode_MultiDependencyChainedValue_ListensOnEveryHop()
+        {
+            // Issue #184, compound value: @(Model.A.B ?? Model.C) must re-evaluate when B changes.
+            var template = MakeTemplate(
+                new SubControlNode
+                {
+                    TypeName = "Kid",
+                    ResolvedTypeName = "App.Kid",
+                    ElementId = "kid",
+                    PropertyBindings = new List<SubControlPropertyBinding>
+                    {
+                        new SubControlPropertyBinding
+                        {
+                            PropertyName = "DataContext",
+                            Classification = new BindingClassification
+                            {
+                                CSharpExpression = "Model.A.B ?? Model.C",
+                                Mode = BindingMode.OneWay,
+                                SourceKind = BindingSourceKind.DataContext,
+                                Dependencies = new List<ObservableDependency>
+                                {
+                                    new ObservableDependency(BindingSourceKind.DataContext, "A", "A.B"),
+                                    new ObservableDependency(BindingSourceKind.DataContext, "C", "C")
+                                }
+                            }
+                        }
+                    }
+                });
+
+            var topology = GraphTopologyBuilder.Build(template);
+
+            int valueIdx = topology.SubControls.Single().PropertyBindings.Single().NodeIdx;
+            topology.NodeTypes[valueIdx].Should().Be(GraphNodeTypeConstants.Computed);
+            var chained = topology.Subscriptions.Should().ContainSingle(s => s.PathSegments != null).Subject;
+            chained.NodeIdx.Should().Be(valueIdx);
+            chained.PathSegments.Should().Equal("A", "B");
         }
 
         [TestMethod]
