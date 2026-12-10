@@ -215,7 +215,17 @@
         public override AstBase VisitArgListOperator(BoundArgListOperator node, SerializationContext arg) => throw new NotImplementedException();
 
         public override AstBase VisitArrayAccess(BoundArrayAccess node, SerializationContext arg)
-            => new ElementAccessExpression
+            // Roslyn binds `a[range]` on an array as an array access with a Range index.
+            => node.Indices.Length == 1
+                && node.Expression.Type is ArrayTypeSymbol arrayType
+                && IsSystemRange(node.Indices[0].Type as NamedTypeSymbol)
+                ? CallGetSubArray(
+                    arrayType,
+                    (ExpressionSer)Visit(node.Expression, arg),
+                    (ExpressionSer)Visit(node.Indices[0], arg),
+                    node.Syntax.Location.GetSerLoc(),
+                    arg)
+                : new ElementAccessExpression
             {
                 Location = node.Syntax.Location.GetSerLoc(),
                 Left = (ExpressionSer)Visit(node.Expression, arg),
@@ -2067,20 +2077,7 @@
                     $"Expected NamedTypeSymbol for '^x' expression at {node.Syntax.Location}, "
                     + $"but was '{node.Type?.GetType().Name ?? "null"}'.");
             }
-            var ctor = node.MethodOpt
-                ?? indexType
-                    .GetMembers(WellKnownMemberNames.InstanceConstructorName)
-                    .OfType<MethodSymbol>()
-                    .FirstOrDefault(m => m.ParameterCount == 2
-                        && m.Parameters[0].Type.SpecialType == SpecialType.System_Int32
-                        && m.Parameters[1].Type.SpecialType == SpecialType.System_Boolean);
-
-            if (ctor is null)
-            {
-                throw new InvalidOperationException(
-                    "System.Index..ctor(int, bool) is required to lower 'from-end' index expressions ('^x'). "
-                    + "Add the constructor to the mscorlib facade.");
-            }
+            var ctor = node.MethodOpt ?? IndexCtor(indexType);
 
             return new NewExpression
             {
@@ -2109,20 +2106,7 @@
             // because Roslyn may bind it to a 0/1-parameter factory (Range.All,
             // Range.StartAt, Range.EndAt) for open-ended forms, while we want
             // a uniform 2-parameter ctor emission with synthesised boundaries.
-            var ctor = rangeType
-                .GetMembers(WellKnownMemberNames.InstanceConstructorName)
-                .OfType<MethodSymbol>()
-                .FirstOrDefault(m => m.ParameterCount == 2
-                    && IsSystemIndex(m.Parameters[0].Type as NamedTypeSymbol)
-                    && IsSystemIndex(m.Parameters[1].Type as NamedTypeSymbol));
-
-            if (ctor is null)
-            {
-                throw new InvalidOperationException(
-                    "System.Range..ctor(System.Index, System.Index) is required to lower range expressions ('..'). "
-                    + "Add the constructor to the mscorlib facade.");
-            }
-
+            var ctor = RangeCtor(rangeType);
             if (!(ctor.Parameters[0].Type is NamedTypeSymbol indexType))
             {
                 throw new InvalidOperationException(
@@ -2249,9 +2233,20 @@
 
             var receiverExpr = (ExpressionSer)Visit(node.Receiver, arg);
             var rangeExpr = (ExpressionSer)Visit(node.Argument, arg);
+            return CallGetSubArray(arrayType, receiverExpr, rangeExpr, location, arg);
+        }
 
-            var corlib = arrayType.ElementType.ContainingAssembly
-                ?? arrayType.ContainingAssembly;
+        // `RuntimeHelpers.GetSubArray<T>(array, range)`.
+        private static ExpressionSer CallGetSubArray(
+            ArrayTypeSymbol arrayType,
+            ExpressionSer receiverExpr,
+            ExpressionSer rangeExpr,
+            LocationSer location,
+            SerializationContext arg)
+        {
+            // System.Array's assembly: an element type such as Person[] lives in the user's assembly.
+            var corlib = arrayType.BaseTypeNoUseSiteDiagnostics?.ContainingAssembly
+                ?? arrayType.ElementType.ContainingAssembly;
             var runtimeHelpers = corlib?.GetTypeByMetadataName(
                 "System.Runtime.CompilerServices.RuntimeHelpers");
             if (runtimeHelpers is null)
@@ -2713,6 +2708,238 @@
                 Location = node.Syntax.GetSerLoc()
             };
 
+        // A C# 11 list pattern `[p0, p1, .., q] v` is the property pattern `{ Length: 3 (>= 3 with a
+        // slice), [0]: p0, [1]: p1, [Length - 1]: q, slice: s } v` (ADR 0026). Elements are read with
+        // an int index, so `[1]` stays `t[1]`. SerializationHelper rejects what this cannot read (NSC0170).
+        public override AstBase VisitListPattern(BoundListPattern node, SerializationContext arg)
+        {
+            var syntax = node.Syntax;
+            var count = node.Subpatterns.Length;
+            var sliceAt = -1;
+            for (var i = 0; i < count; i++)
+            {
+                if (node.Subpatterns[i] is BoundSlicePattern)
+                {
+                    sliceAt = i;
+                }
+            }
+
+            ExpressionSer Input() => new PatternInputExpression
+            {
+                Type = arg.SymbolSerializer.GetTypeSpecId(node.NarrowedType),
+                Location = syntax.GetSerLoc()
+            };
+            ExpressionSer Length() => node.LengthAccess is BoundArrayLength
+                ? BuildLengthOrCountAccess(node.NarrowedType, Input(), syntax.GetSerLoc(), arg)
+                : (ExpressionSer)Visit(node.LengthAccess, arg);
+
+            var elements = sliceAt < 0 ? count : count - 1;
+            var lengthTest = sliceAt < 0
+                ? (Pattern)new ConstantPattern { ConstantExpression = new IntLiteralExpression { Value = elements } }
+                : new RelationalPattern
+                {
+                    Operator = (int)CLR.AST.BinaryOperator.GreaterThanOrEqual,
+                    ConstantExpression = new IntLiteralExpression { Value = elements }
+                };
+            lengthTest.RejectsNull = true;
+            lengthTest.Location = syntax.GetSerLoc();
+
+            var subpatterns = new List<SubpatternSer>
+            {
+                new SubpatternSer
+                {
+                    Access = Length(),
+                    Type = arg.SymbolSerializer.GetTypeSpecId(node.LengthAccess.Type),
+                    Pattern = lengthTest
+                }
+            };
+
+            for (var i = 0; i < count; i++)
+            {
+                var pattern = node.Subpatterns[i];
+                if (pattern is BoundDiscardPattern || pattern is BoundSlicePattern { Pattern: null or BoundDiscardPattern })
+                {
+                    continue;
+                }
+
+                if (pattern is BoundSlicePattern slice)
+                {
+                    subpatterns.Add(new SubpatternSer
+                    {
+                        Access = ReadSlice(slice, Input(), sliceAt, count - sliceAt - 1, Length, arg),
+                        Type = arg.SymbolSerializer.GetTypeSpecId(slice.Pattern.InputType),
+                        Pattern = (Pattern)Visit(slice.Pattern, arg)
+                    });
+                    continue;
+                }
+
+                // Before the slice, element i; after it, element Length - (count - i).
+                var index = sliceAt < 0 || i < sliceAt
+                    ? (ExpressionSer)new IntLiteralExpression { Value = i }
+                    : new BinaryExpression
+                    {
+                        Operator = (int)CLR.AST.BinaryOperator.Minus,
+                        Left = Length(),
+                        Right = new IntLiteralExpression { Value = count - i },
+                        Location = syntax.GetSerLoc()
+                    };
+                subpatterns.Add(new SubpatternSer
+                {
+                    Access = ReadElement(node.IndexerAccess, Input(), index, syntax, arg),
+                    Type = arg.SymbolSerializer.GetTypeSpecId(pattern.InputType),
+                    Pattern = (Pattern)Visit(pattern, arg)
+                });
+            }
+
+            return new RecursivePattern
+            {
+                LocalVariableOpt = node.VariableAccess is BoundLocal local
+                    ? ((LocalVariableRefExpression)VisitLocal(local, arg)).LocalVariable
+                    : null,
+                RejectsNull = node.InputType.CanContainNull(),
+                Subpatterns = subpatterns,
+                Location = syntax.GetSerLoc()
+            };
+        }
+
+        // Element `index` (an int) of the list pattern input, through the int indexer Roslyn found.
+        private static ExpressionSer ReadElement(
+            BoundExpression indexerAccess,
+            ExpressionSer input,
+            ExpressionSer index,
+            SyntaxNode syntax,
+            SerializationContext arg)
+        {
+            var arguments = new List<MethodCallArg> { new MethodCallArg { Value = index } };
+            return (indexerAccess as BoundImplicitIndexerAccess)?.IndexerOrSliceAccess switch
+            {
+                BoundArrayAccess => new ElementAccessExpression
+                {
+                    Left = input,
+                    Arguments = arguments,
+                    Location = syntax.GetSerLoc()
+                },
+                BoundIndexerAccess intIndexer => new IndexExpression
+                {
+                    Property = arg.SymbolSerializer.GetPropertySpecId(intIndexer.Indexer),
+                    Instance = input,
+                    Arguments = arguments,
+                    Location = syntax.GetSerLoc()
+                },
+                _ => throw new NotSupportedException(
+                    $"A list pattern needs an int indexer to read elements ({syntax.Location}). "
+                    + "See docs/language/csharp9-13-status.md.")
+            };
+        }
+
+        // The `..` part of a list pattern: elements [start, Length - fromEnd). An array is sliced by
+        // RuntimeHelpers.GetSubArray, as `a[start..^fromEnd]` is; a string by Substring.
+        private ExpressionSer ReadSlice(
+            BoundSlicePattern slice,
+            ExpressionSer input,
+            int start,
+            int fromEnd,
+            Func<ExpressionSer> length,
+            SerializationContext arg)
+        {
+            var syntax = slice.Syntax;
+            var location = syntax.GetSerLoc();
+            var inputType = slice.InputType.StrippedType();
+            if (inputType is ArrayTypeSymbol { IsSZArray: true } arrayType)
+            {
+                var range = NewRange((NamedTypeSymbol)slice.ArgumentPlaceholder.Type, start, fromEnd, location, arg);
+                return CallGetSubArray(arrayType, input, range, location, arg);
+            }
+
+            if (inputType.SpecialType == SpecialType.System_String
+                && slice.IndexerAccess is BoundImplicitIndexerAccess { IndexerOrSliceAccess: BoundCall substring })
+            {
+                return new MethodCallExpression
+                {
+                    Method = arg.SymbolSerializer.GetMethodSpecId(substring.Method),
+                    Instance = input,
+                    Arguments = new List<MethodCallArg>
+                    {
+                        new MethodCallArg { Value = new IntLiteralExpression { Value = start } },
+                        new MethodCallArg
+                        {
+                            Value = new BinaryExpression
+                            {
+                                Operator = (int)CLR.AST.BinaryOperator.Minus,
+                                Left = length(),
+                                Right = new IntLiteralExpression { Value = start + fromEnd },
+                                Location = location
+                            }
+                        }
+                    },
+                    Location = location
+                };
+            }
+
+            throw new NotSupportedException(
+                $"A slice in a list pattern can only capture part of an array or a string ({syntax.Location}). "
+                + "See docs/language/csharp9-13-status.md.");
+        }
+
+        // `new Range(new Index(start, false), new Index(fromEnd, true))`, that is `start..^fromEnd`.
+        private static ExpressionSer NewRange(
+            NamedTypeSymbol rangeType,
+            int start,
+            int fromEnd,
+            LocationSer location,
+            SerializationContext arg)
+        {
+            var ctor = RangeCtor(rangeType);
+            var indexType = (NamedTypeSymbol)ctor.Parameters[0].Type;
+            var indexCtor = IndexCtor(indexType);
+            ExpressionSer NewIndex(int value, bool isFromEnd) => new NewExpression
+            {
+                Location = location,
+                Type = arg.SymbolSerializer.GetTypeSpecId(indexType),
+                Method = arg.SymbolSerializer.GetMethodSpecId(indexCtor),
+                Arguments = new List<MethodCallArg>
+                {
+                    new MethodCallArg { Value = new IntLiteralExpression { Value = value } },
+                    new MethodCallArg { Value = new BoolLiteralExpression { Value = isFromEnd } },
+                },
+            };
+
+            return new NewExpression
+            {
+                Location = location,
+                Type = arg.SymbolSerializer.GetTypeSpecId(rangeType),
+                Method = arg.SymbolSerializer.GetMethodSpecId(ctor),
+                Arguments = new List<MethodCallArg>
+                {
+                    new MethodCallArg { Value = NewIndex(start, false) },
+                    new MethodCallArg { Value = NewIndex(fromEnd, true) },
+                },
+            };
+        }
+
+        // System.Index..ctor(int, bool), for `^x` and list pattern slices.
+        private static MethodSymbol IndexCtor(NamedTypeSymbol indexType)
+            => indexType
+                .GetMembers(WellKnownMemberNames.InstanceConstructorName)
+                .OfType<MethodSymbol>()
+                .FirstOrDefault(m => m.ParameterCount == 2
+                    && m.Parameters[0].Type.SpecialType == SpecialType.System_Int32
+                    && m.Parameters[1].Type.SpecialType == SpecialType.System_Boolean)
+                ?? throw new InvalidOperationException(
+                    "System.Index..ctor(int, bool) is required to lower '^x' and list pattern slices. "
+                    + "Add the constructor to the mscorlib facade.");
+
+        // System.Range..ctor(Index, Index), for `x..y` and list pattern slices.
+        private static MethodSymbol RangeCtor(NamedTypeSymbol rangeType)
+            => rangeType
+                .GetMembers(WellKnownMemberNames.InstanceConstructorName)
+                .OfType<MethodSymbol>()
+                .FirstOrDefault(m => m.ParameterCount == 2
+                    && IsSystemIndex(m.Parameters[0].Type as NamedTypeSymbol)
+                    && IsSystemIndex(m.Parameters[1].Type as NamedTypeSymbol))
+                ?? throw new InvalidOperationException(
+                    "System.Range..ctor(System.Index, System.Index) is required to lower '..' and list pattern slices. "
+                    + "Add the constructor to the mscorlib facade.");
 
         public override AstBase VisitLabel(BoundLabel node, SerializationContext arg) => throw new NotImplementedException();
 

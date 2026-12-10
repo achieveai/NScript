@@ -7,8 +7,9 @@ namespace NScript.Csc.Lib.Test
     using Microsoft.VisualStudio.TestTools.UnitTesting;
 
     /// <summary>
-    /// The serializer cannot write positional and list patterns and threw, which ended the compiler
-    /// process with a stack trace. They are errors with file and line; property patterns compile.
+    /// The serializer cannot write positional patterns, nor list patterns it cannot read, and threw,
+    /// which ended the compiler process with a stack trace. They are errors with file and line;
+    /// property patterns and list patterns on arrays, strings and int-indexed lists compile.
     /// </summary>
     [TestClass]
     public class UnsupportedPatternTests
@@ -24,29 +25,43 @@ namespace NScript.Csc.Lib.Test
         [DataRow("bool b = p is Probe(1, 2);", 1)]
         [DataRow("bool b = p is (1, 2);", 1)]
         [DataRow("bool b = p is var (x, y);", 1)]
-        [DataRow("bool b = a is [1, ..];", 1)]
+        [DataRow("bool b = a is [1, ..];", 0)]
+        [DataRow("bool b = a is [1, .., > 2] or [];", 0)]
+        [DataRow("bool b = a is [_, .. var rest, _] && rest.Length > 0;", 0)]
+        [DataRow("bool b = a is [.. [1, 2], 3];", 0)]
+        [DataRow("bool b = ps is [{ N: 1 }, .. var more];", 0)]
+        [DataRow("bool b = str is ['a', .. var tail];", 0)]
+        [DataRow("bool b = l is [1, .., var last] && last > 0;", 0)]
+        [DataRow("bool b = na is [1, ..];", 0)]
+        [DataRow("bool b = na is [1, .. var tail];", 1)]
+        [DataRow("bool b = na is [1, .. _];", 0)]
+        [DataRow("bool b = ix is [1, ..];", 1)]
+        [DataRow("bool b = p is { Self: (1, 2) } && a is [1];", 1)]
         [DataRow("switch (o) { case Probe { N: 1 }: break; case string s: break; }", 0)]
         [DataRow("int r = (n, n) switch { (1, 2) => 1, _ => 0 };", 1)]
-        [DataRow("int r = p switch { { N: 1 } when n is [1] => 1, _ => 0 };", 1)]
+        [DataRow("int r = p switch { { N: 1 } when a is [1] => 1, _ => 0 };", 0)]
+        [DataRow("int r = p switch { { N: 1 } when ix is [1] => 1, _ => 0 };", 1)]
         [DataRow("bool b = 5is { };", 0)]
         [DataRow("On(p is { N: 1 });", 0)]
-        [DataRow("On(p is { N: 1 } && a is [1]);", 1)]
+        [DataRow("On(p is { N: 1 } && ix is [1]);", 1)]
         [DataRow("Off(p is { N: 1 });", 0)]
         [DataRow("var (x, y) = p; (x, y) = (y, x);", 0)]
         [DataRow("bool b = n is > 1 and < 5 or 7 && o is not string && (o is (Probe)) && o is string or Probe;", 0)]
         [DataRow("bool b = o is var _ || n is > 0 or _;", 0)]
         [DataRow("if (p is { N: 1 }", 0, false)]
         [DataRow("switch (n) { case 1 when n > 0: break; case (> 3): break; case var z: break; }", 0)]
-        public void PositionalAndListPatterns_AreErrorsOnTheirLine(string statement, int expected, bool parses = true)
+        public void UnsupportedPatterns_AreErrorsOnTheirLine(string statement, int expected, bool parses = true)
         {
             TestAssemblyLoader.LoadAssemblies();
             var source = $$"""
+                using System;
+                using System.Collections.Generic;
                 using System.Diagnostics;
                 public class Probe
                 {
                     public int N;
                     public Probe Self => this;
-                    public void Body(Probe p, object o, int[] a, int n)
+                    public void Body(Probe p, object o, int[] a, int n, string str, List<int> l, NativeArray<int> na, ByIndex ix, Probe[] ps)
                     {
                         {{statement}}
                     }
@@ -54,6 +69,12 @@ namespace NScript.Csc.Lib.Test
                     public void Deconstruct(out int x, out int y) { x = 1; y = 2; }
                     [Conditional("DROPPED")] public static void Off(bool b) { }
                     public static void On(bool b) { }
+                }
+
+                public class ByIndex
+                {
+                    public int Length => 0;
+                    public int this[Index i] => 0;
                 }
                 """;
             var compilation = CSharpCompilation.Create(
@@ -69,7 +90,7 @@ namespace NScript.Csc.Lib.Test
             {
                 Assert.AreEqual("NSC0170", diagnostic.Id);
                 Assert.AreEqual(DiagnosticSeverity.Error, diagnostic.Severity);
-                StringAssert.StartsWith(diagnostic.ToString(), "Probe.cs(8,");
+                StringAssert.StartsWith(diagnostic.ToString(), "Probe.cs(10,");
             }
 
             if (expected == 0 && parses)

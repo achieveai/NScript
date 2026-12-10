@@ -3,7 +3,9 @@ namespace System.Runtime.CompilerServices
     using System;
     using System.ComponentModel;
 
-    [Extended, EditorBrowsable(EditorBrowsableState.Never), NonScriptable]
+    // A plain script class: GetSubArray runs in JS. [Extended, NonScriptable] made its type
+    // registration name a `System.Runtime.CompilerServices` object that does not exist.
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public class RuntimeHelpers
     {
         public static void InitializeArray(Array array, RuntimeFieldHandle handle)
