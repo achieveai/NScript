@@ -315,6 +315,20 @@
 
         public extern string ToUpperCase();
 
+        // .NET names (#170). JS toLowerCase/toUpperCase ignore the locale, so all four
+        // use invariant casing; .NET's ToLower/ToUpper would use the current culture.
+        [ScriptName("toLowerCase")]
+        public extern string ToLower();
+
+        [ScriptName("toUpperCase")]
+        public extern string ToUpper();
+
+        [ScriptName("toLowerCase")]
+        public extern string ToLowerInvariant();
+
+        [ScriptName("toUpperCase")]
+        public extern string ToUpperInvariant();
+
         public string Trim()
         {
             return this.TrimStart().TrimEnd();
