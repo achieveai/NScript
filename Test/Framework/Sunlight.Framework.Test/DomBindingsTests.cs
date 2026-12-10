@@ -517,17 +517,51 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(area.SelectionEnd, 4, "a range: end");
             assert.StrictEqual(area.SelectionDirection, "backward", "the direction argument");
 
+            area.SetSelectionRange(1, 3);
+            assert.StrictEqual(area.SelectionStart, 1, "a two-argument range: start");
+            assert.StrictEqual(area.SelectionEnd, 3, "a two-argument range: end");
+
+            area.SetSelectionRange(0, 2, "forward");
+            assert.StrictEqual(area.SelectionStart, 0, "a forward range: start");
+            assert.StrictEqual(area.SelectionEnd, 2, "a forward range: end");
+            assert.StrictEqual(area.SelectionDirection, "forward", "the forward direction argument");
+
             area.SelectionDirection = "forward";
             area.SelectionStart = 3;
             area.SelectionEnd = 5;
             assert.StrictEqual(area.Value.Substring(area.SelectionStart.Value, area.SelectionEnd.Value - area.SelectionStart.Value), "de", "the setters move the selection");
             assert.StrictEqual(area.SelectionDirection, "forward", "SelectionDirection sets");
 
+            area.SelectionDirection = "backward";
+            assert.StrictEqual(area.SelectionDirection, "backward", "SelectionDirection sets backward");
+            assert.StrictEqual(area.SelectionStart, 3, "a direction set keeps the start");
+            assert.StrictEqual(area.SelectionEnd, 5, "a direction set keeps the end");
+
             var input = (InputElement)doc.CreateElement("input");
             input.Value = "hello";
             input.Select();
             assert.StrictEqual(input.SelectionStart, 0, "Select on an input: start");
             assert.StrictEqual(input.SelectionEnd, 5, "Select on an input: end");
+
+            input.SetSelectionRange(1, 3);
+            assert.StrictEqual(input.SelectionStart, 1, "a two-argument range on an input: start");
+            assert.StrictEqual(input.SelectionEnd, 3, "a two-argument range on an input: end");
+
+            input.SetSelectionRange(0, 4, "backward");
+            assert.StrictEqual(input.SelectionStart, 0, "a backward range on an input: start");
+            assert.StrictEqual(input.SelectionEnd, 4, "a backward range on an input: end");
+            assert.StrictEqual(input.SelectionDirection, "backward", "the direction argument on an input");
+
+            input.SelectionDirection = "forward";
+            input.SelectionStart = 2;
+            input.SelectionEnd = 4;
+            assert.StrictEqual(input.SelectionStart, 2, "SelectionStart sets on an input");
+            assert.StrictEqual(input.SelectionEnd, 4, "SelectionEnd sets on an input");
+            assert.StrictEqual(input.Value.Substring(input.SelectionStart.Value, input.SelectionEnd.Value - input.SelectionStart.Value), "ll", "the setters move the selection on an input");
+            assert.StrictEqual(input.SelectionDirection, "forward", "SelectionDirection sets on an input");
+
+            input.SelectionDirection = "backward";
+            assert.StrictEqual(input.SelectionDirection, "backward", "SelectionDirection sets backward on an input");
 
             // Email and number inputs have no selection: the browser reads null and throws on a set.
             foreach (string type in new[] { "email", "number" })
