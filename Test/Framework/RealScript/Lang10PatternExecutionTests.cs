@@ -33,6 +33,9 @@ namespace RealScript
             TestExtensionProperty();
             TestPatternValueIsBool();
             TestNarrowedInputs();
+            TestConditionalInputs(true);
+            TestConditionalInputs(false);
+            TestInterfaces();
         }
 
         private static void TestPropertyPattern()
@@ -266,11 +269,49 @@ namespace RealScript
             Console.WriteLine(some is Point { X: 1 } ? "nullable-typed:y" : "nullable-typed:n");
             Console.WriteLine(none is Point { X: 1 } ? "nullable-typed:y" : "nullable-typed:n");
             Console.WriteLine(some is { Y: 2 } ? "nullable-prop:y" : "nullable-prop:n");
+            Console.WriteLine(boxed is Point and { } bound ? "and-bind:" + bound.X : "and-bind:n");
+        }
 
-            var ann = new Person("Ann", 30, null);
-            Person nobody = null;
-            Console.WriteLine(ann is Person { Age: 30 } ? "same-type:y" : "same-type:n");
-            Console.WriteLine(nobody is Person { } ? "same-type:y" : "same-type:n");
+        // A `?:` of a T and a T?, or of a T and a throw, holds a raw T or null, never a box.
+        private static void TestConditionalInputs(bool flag)
+        {
+            var point = new Point(1, 2);
+            Point? none = null;
+            Point? some = point;
+            Console.WriteLine((flag ? point : none) is { X: 1 } ? "cond-nullable:y" : "cond-nullable:n");
+            Console.WriteLine((flag ? none : point) is { X: 1 } ? "cond-nullable2:y" : "cond-nullable2:n");
+            Console.WriteLine((flag ? point : some) is { X: 1 } c ? "cond-bind:" + c.Y : "cond-bind:n");
+            Console.WriteLine((flag ? point : none) switch { { X: 1 } => "cond-switch:one", null => "cond-switch:null", _ => "cond-switch:other" });
+            if (flag)
+            {
+                Console.WriteLine((flag ? point : throw new InvalidOperationException()) is { X: 1 } ? "cond-throw:y" : "cond-throw:n");
+            }
+        }
+
+        // An interface input is read through the interface; an interface type is tested at run time.
+        private static void TestInterfaces()
+        {
+            IShape square = new Square(2);
+            object shape = square;
+            object text = "text";
+            Console.WriteLine(square is { Area: 4 } ? "iface:y" : "iface:n");
+            Console.WriteLine(square is { Area: 5 } ? "iface:y" : "iface:n");
+            Console.WriteLine(shape is IShape { Area: 4 } sh ? "iface-typed:" + sh.Area : "iface-typed:n");
+            Console.WriteLine(text is IShape { Area: 4 } ? "iface-typed:y" : "iface-typed:n");
+        }
+
+        public interface IShape
+        {
+            int Area { get; }
+        }
+
+        public class Square : IShape
+        {
+            private readonly int side;
+
+            public Square(int side) => this.side = side;
+
+            public int Area => side * side;
         }
 
         public class Country

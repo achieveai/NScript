@@ -162,14 +162,16 @@ namespace NScript.Converter.ExpressionsConverter
             var conditions = new List<JST.Expression>();
             var input = scrutinee;
             var declaredType = pattern.DeclaredTypeOpt;
-            var inputType = pattern.Input.ResultType;
+            // `{ } v` reads nothing, so its input has no type; v has the input's type.
+            var inputType = pattern.Input.ResultType ?? pattern.VariableOpt?.ResultType;
             if (declaredType == null
                 && inputType is { IsValueType: true }
                 && !inputType.IsGenericParameter
                 && CanHoldBox(scrutineeStaticType)
-                && pattern.Subpatterns.Any(sub => !(sub.Pattern is DiscardPattern)))
+                && (pattern.VariableOpt != null || pattern.Subpatterns.Any(sub => !(sub.Pattern is DiscardPattern))))
             {
-                // `o is Point and { X: 1 }`: an earlier pattern narrowed o to a struct, but o is still its box.
+                // `o is Point and { X: 1 }` or `o is Point and { } p`: an earlier pattern narrowed o to
+                // a struct, but o is still its box.
                 declaredType = inputType;
             }
 
@@ -365,15 +367,39 @@ namespace NScript.Converter.ExpressionsConverter
 
         /// <summary>
         /// The static type a pattern may trust for its scrutinee. A `?:` reports the type of its first
-        /// branch, so with branches of two types the value is tested at run time.
+        /// branch, so with branches of two types the value is tested at run time; null stands for
+        /// that. A throw branch takes the other's type, and T with T? is a T? (a raw T or null, never
+        /// a box): Stage 1 drops both conversions.
         /// </summary>
         public static Mono.Cecil.TypeReference StaticTypeOf(CLR.AST.Expression scrutinee)
-            => scrutinee is ConditionalOperatorExpression conditional
-                && !(conditional.TrueCase.ResultType is { } trueType
-                    && conditional.FalseCase.ResultType is { } falseType
-                    && IsSameType(trueType, falseType))
-                ? null
-                : scrutinee.ResultType;
+        {
+            if (!(scrutinee is ConditionalOperatorExpression conditional))
+            {
+                return scrutinee.ResultType;
+            }
+
+            if (conditional.TrueCase is ThrowExpression)
+            {
+                return StaticTypeOf(conditional.FalseCase);
+            }
+
+            if (conditional.FalseCase is ThrowExpression)
+            {
+                return StaticTypeOf(conditional.TrueCase);
+            }
+
+            var trueType = StaticTypeOf(conditional.TrueCase);
+            var falseType = StaticTypeOf(conditional.FalseCase);
+            return trueType == null || falseType == null ? null
+                : IsSameType(trueType, falseType) || IsNullableOf(trueType, falseType) ? trueType
+                : IsNullableOf(falseType, trueType) ? falseType
+                : null;
+        }
+
+        private static bool IsNullableOf(Mono.Cecil.TypeReference nullable, Mono.Cecil.TypeReference type)
+            => nullable is Mono.Cecil.GenericInstanceType { GenericArguments: { Count: 1 } arguments } instance
+                && instance.ElementType.FullName == "System.Nullable`1"
+                && IsSameType(arguments[0], type);
 
         // Stage 1 casts an enum constant to its enum to name its type: the number is what is compared.
         private static CLR.AST.Expression StripEnumCast(CLR.AST.Expression constant)
