@@ -11,6 +11,7 @@
     using Microsoft.CodeAnalysis.CSharp.Syntax;
     using Microsoft.CodeAnalysis.Symbols;
     using Microsoft.CodeAnalysis.Emit;
+    using Microsoft.CodeAnalysis.Operations;
     using NScript.Utils;
 
     public static class SerializationHelper
@@ -29,7 +30,15 @@
         private static readonly DiagnosticDescriptor unsupportedPattern = new DiagnosticDescriptor(
             "NSC0170",
             "Unsupported pattern",
-            "Positional and list patterns are not supported. Test the members yourself, for example with a property pattern or in a 'when' clause.",
+            "Positional patterns are not supported. Test the members yourself, for example with a property pattern or in a 'when' clause.",
+            "NScript",
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+        private static readonly DiagnosticDescriptor unsupportedListPattern = new DiagnosticDescriptor(
+            "NSC0170",
+            "Unsupported pattern",
+            "This list pattern is not supported. A list pattern reads an array, a string or a type with an int indexer, and a slice such as '.. var rest' can only capture part of an array or a string.",
             "NScript",
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -38,14 +47,14 @@
         private static readonly Regex mayBeUnsupported = new Regex(@"\$|(?<![\p{L}_])(is|switch)\b", RegexOptions.CultureInvariant);
 
         /// <summary>
-        /// Errors for holes such as {n:X2} and {n,5} and for patterns such as (1, 2) and [1, ..],
-        /// except in calls that the serializer omits.
+        /// Errors for holes such as {n:X2} and {n,5}, for positional patterns such as (1, 2) and for
+        /// list patterns that BoundAstToAstBase cannot read, except in calls that the serializer omits.
         /// </summary>
         public static IEnumerable<Diagnostic> GetUnsupportedSyntax(Compilation compilation)
             => compilation.SyntaxTrees
                 .Where(tree => mayBeUnsupported.IsMatch(tree.GetText().ToString()))
-                .SelectMany(tree => tree.GetRoot().DescendantNodes(node => !IsUnsupportedPattern(node)))
-                .Select(node => (node, error: GetError(node)))
+                .SelectMany(tree => tree.GetRoot().DescendantNodes(node => GetPatternError(node, compilation) == null))
+                .Select(node => (node, error: GetError(node, compilation)))
                 .Where(item => item.error != null)
                 .Where(item => !item.node.Ancestors().Any(node => IsOmittedCall(node, compilation)))
 
@@ -53,16 +62,43 @@
                 .Where(item => item.node.SyntaxTree.GetDiagnostics().All(diag => diag.Severity != DiagnosticSeverity.Error))
                 .Select(item => Diagnostic.Create(item.error, item.node.GetLocation()));
 
-        private static DiagnosticDescriptor GetError(SyntaxNode node)
+        private static DiagnosticDescriptor GetError(SyntaxNode node, Compilation compilation)
             => node is InterpolationSyntax hole && (hole.AlignmentClause != null || hole.FormatClause != null)
                 ? unsupportedInterpolation
-                : IsUnsupportedPattern(node) ? unsupportedPattern : null;
+                : GetPatternError(node, compilation);
 
         // A property pattern is supported; a positional one, as in `(1, 2)` or `Point(1, 2)`, is not.
-        private static bool IsUnsupportedPattern(SyntaxNode node)
-            => node is RecursivePatternSyntax { PositionalPatternClause: not null }
-                or ListPatternSyntax
-                or VarPatternSyntax { Designation: ParenthesizedVariableDesignationSyntax };
+        private static DiagnosticDescriptor GetPatternError(SyntaxNode node, Compilation compilation)
+            => node switch
+            {
+                RecursivePatternSyntax { PositionalPatternClause: not null } => unsupportedPattern,
+                VarPatternSyntax { Designation: ParenthesizedVariableDesignationSyntax } => unsupportedPattern,
+                ListPatternSyntax list when !CanReadList(list, compilation) => unsupportedListPattern,
+                _ => null,
+            };
+
+        // The receivers BoundAstToAstBase.VisitListPattern reads. Elements come through an int indexer,
+        // not a this[Index] one. A slice with a pattern is GetSubArray or Substring: another type's
+        // Slice(int, int) may be NativeArray's JS slice(start, end), which reads a length as an end.
+        private static bool CanReadList(ListPatternSyntax list, Compilation compilation)
+        {
+            if (!(compilation.GetSemanticModel(list.SyntaxTree).GetOperation(list) is IListPatternOperation operation))
+            {
+                return false;
+            }
+
+            var input = operation.NarrowedType;
+            var isArray = input is IArrayTypeSymbol { IsSZArray: true };
+            var hasIntIndexer = operation.IndexerSymbol is IPropertySymbol { Parameters: { Length: 1 } parameters }
+                && parameters[0].Type.SpecialType == SpecialType.System_Int32;
+
+            return (isArray || hasIntIndexer)
+                && operation.Patterns
+                    .OfType<ISlicePatternOperation>()
+                    .All(slice => slice.Pattern is null or IDiscardPatternOperation
+                        || isArray
+                        || input.SpecialType == SpecialType.System_String);
+        }
 
         // The syntax form of BoundAstToAstBase.IsOmittedCall.
         private static bool IsOmittedCall(SyntaxNode node, Compilation compilation)

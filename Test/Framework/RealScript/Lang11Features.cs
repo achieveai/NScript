@@ -96,6 +96,19 @@ public class Lang11Features
         Console.WriteLine(s.B);
     }
 
+    // C# 11 — list patterns and slice patterns. Stage 1 writes `[1, .., var last]` as the
+    // property pattern `{ Length: >= 2, [0]: 1, [Length - 1]: var last }`; a captured slice is
+    // `RuntimeHelpers.GetSubArray` on an array and `Substring` on a string. Runtime-gated by
+    // `Lang11ListPatternExecutionTests`.
+    public static void ListPatterns()
+    {
+        int[] values = { 1, 2, 3 };
+        Console.WriteLine(values is [1, .., var last] ? last : 0);
+        Console.WriteLine(values is [_, .. var rest] ? rest.Length : 0);
+        Console.WriteLine("<a>" is ['<', .. var inner, '>'] ? inner : "");
+        Console.WriteLine(values switch { [] => "empty", [_] => "one", _ => "many" });
+    }
+
     public struct SimpleStruct
     {
         public int A;

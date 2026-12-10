@@ -30,6 +30,7 @@
     <None Remove="JsExecutionTests\Results\Lang9FeatureExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang9PatternExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang10PatternExecutionTests.txt" />
+    <None Remove="JsExecutionTests\Results\Lang11ListPatternExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang13ExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\StringConcatTests.txt" />
     <None Remove="JsExecutionTests\Results\LoneSurrogateTests.txt" />
@@ -215,6 +216,7 @@
     <EmbeddedResource Include="JsExecutionTests\Results\Lang9FeatureExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang9PatternExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang10PatternExecutionTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\Lang11ListPatternExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang13ExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\StringConcatTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\LoneSurrogateTests.txt" />
