@@ -20,6 +20,9 @@ slice-pattern:y
 slice-pattern-miss:n
 slice-length:y
 range:2,3,4
+range-from:3,4,5
+range-to:1,2
+range-end:4,5
 last:40
 last-two:30,40
 first-last:10,40
@@ -75,6 +78,11 @@ once:y calls:1
 str-slice:tag
 str-slice-empty:[]
 str-slice-pattern:y
+str-slice-head:hell
+str-slice-uneven:b
 obj:y
 obj-type:y
 obj-long:n
+generic-int:2
+generic-string:1
+generic-empty:-1

@@ -31,6 +31,7 @@ namespace RealScript
             TestScrutineeReadOnce();
             TestStringSlice();
             TestObjectElements();
+            TestGenericArray();
         }
 
         private static string YesNo(bool value) => value ? "y" : "n";
@@ -93,6 +94,9 @@ namespace RealScript
 
             // The same helper as a C# 8 range: `a[1..^1]` is RuntimeHelpers.GetSubArray.
             Console.WriteLine("range:" + Join(five[1..^1]));
+            Console.WriteLine("range-from:" + Join(five[2..]));
+            Console.WriteLine("range-to:" + Join(five[..2]));
+            Console.WriteLine("range-end:" + Join(five[^2..]));
         }
 
         private static void TestFromEndElements()
@@ -246,6 +250,10 @@ namespace RealScript
             Console.WriteLine("str-slice:" + (text is ['<', .. var inner, '>'] ? inner : "n"));
             Console.WriteLine("str-slice-empty:" + ("<>" is ['<', .. var none, '>'] ? "[" + none + "]" : "n"));
             Console.WriteLine("str-slice-pattern:" + YesNo(text is ['<', .. "tag", '>']));
+
+            // Uneven ends, so swapped start and end offsets would show.
+            Console.WriteLine("str-slice-head:" + ("hello" is [.. var h, 'o'] ? h : "n"));
+            Console.WriteLine("str-slice-uneven:" + ("ab!!" is ['a', .. var m, '!', '!'] ? m : "n"));
         }
 
         private static void TestObjectElements()
@@ -254,6 +262,15 @@ namespace RealScript
             Console.WriteLine("obj:" + YesNo(mixed is [1, "two", null]));
             Console.WriteLine("obj-type:" + YesNo(mixed is [int, string, _]));
             Console.WriteLine("obj-long:" + YesNo(mixed is [1L, ..]));
+        }
+
+        private static int TailLength<T>(T[] values) => values is [_, .. var rest] ? rest.Length : -1;
+
+        private static void TestGenericArray()
+        {
+            Console.WriteLine("generic-int:" + TailLength(new[] { 1, 2, 3 }));
+            Console.WriteLine("generic-string:" + TailLength(new[] { "a", "b" }));
+            Console.WriteLine("generic-empty:" + TailLength(new int[0]));
         }
 
         public class Item

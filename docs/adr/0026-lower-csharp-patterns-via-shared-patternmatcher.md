@@ -112,6 +112,24 @@ Negative:
   path. The matcher is a `static` dispatch with no allocation
   overhead, so this is a non-issue in practice.
 
+## Update (issue #73): property and list patterns
+
+Property and list patterns share one node. No separate list or slice node
+was added.
+
+- `RecursivePattern` (Pattern tag 226) holds an optional type test, a list of
+  `(member read, subpattern)` pairs and an optional designation.
+- Each member read is built on a `PatternInputExpression` (ExpressionSer
+  tag 231). This is a placeholder for the value being matched. The matcher
+  replaces it with a temp that holds the value, so the value is read once.
+- Stage 1 writes a list pattern as that node. Example:
+  `[p0, .., q] v` becomes `{ Length: >= 1, [0]: p0, [Length - 1]: q } v`.
+  A slice with a pattern reads `RuntimeHelpers.GetSubArray` on an array
+  and `Substring` on a string.
+- Shapes Stage 1 cannot read stay build error NSC0170: an indexer that
+  takes only `System.Index`, a slice capture on a type that is neither an
+  array nor a string, and positional patterns.
+
 ## References
 
 - [Issue #47](https://github.com/achieveai/NScript/issues/47) — C# 9–13

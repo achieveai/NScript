@@ -2077,20 +2077,7 @@
                     $"Expected NamedTypeSymbol for '^x' expression at {node.Syntax.Location}, "
                     + $"but was '{node.Type?.GetType().Name ?? "null"}'.");
             }
-            var ctor = node.MethodOpt
-                ?? indexType
-                    .GetMembers(WellKnownMemberNames.InstanceConstructorName)
-                    .OfType<MethodSymbol>()
-                    .FirstOrDefault(m => m.ParameterCount == 2
-                        && m.Parameters[0].Type.SpecialType == SpecialType.System_Int32
-                        && m.Parameters[1].Type.SpecialType == SpecialType.System_Boolean);
-
-            if (ctor is null)
-            {
-                throw new InvalidOperationException(
-                    "System.Index..ctor(int, bool) is required to lower 'from-end' index expressions ('^x'). "
-                    + "Add the constructor to the mscorlib facade.");
-            }
+            var ctor = node.MethodOpt ?? IndexCtor(indexType);
 
             return new NewExpression
             {
@@ -2119,20 +2106,7 @@
             // because Roslyn may bind it to a 0/1-parameter factory (Range.All,
             // Range.StartAt, Range.EndAt) for open-ended forms, while we want
             // a uniform 2-parameter ctor emission with synthesised boundaries.
-            var ctor = rangeType
-                .GetMembers(WellKnownMemberNames.InstanceConstructorName)
-                .OfType<MethodSymbol>()
-                .FirstOrDefault(m => m.ParameterCount == 2
-                    && IsSystemIndex(m.Parameters[0].Type as NamedTypeSymbol)
-                    && IsSystemIndex(m.Parameters[1].Type as NamedTypeSymbol));
-
-            if (ctor is null)
-            {
-                throw new InvalidOperationException(
-                    "System.Range..ctor(System.Index, System.Index) is required to lower range expressions ('..'). "
-                    + "Add the constructor to the mscorlib facade.");
-            }
-
+            var ctor = RangeCtor(rangeType);
             if (!(ctor.Parameters[0].Type is NamedTypeSymbol indexType))
             {
                 throw new InvalidOperationException(
@@ -2873,13 +2847,7 @@
             var inputType = slice.InputType.StrippedType();
             if (inputType is ArrayTypeSymbol { IsSZArray: true } arrayType)
             {
-                var rangeType = (NamedTypeSymbol)slice.ArgumentPlaceholder.Type;
-                var range = NewRange(
-                    rangeType,
-                    index => NewIndex(index, start, fromEnd: false, location, arg),
-                    index => NewIndex(index, fromEnd, fromEnd: true, location, arg),
-                    location,
-                    arg);
+                var range = NewRange((NamedTypeSymbol)slice.ArgumentPlaceholder.Type, start, fromEnd, location, arg);
                 return CallGetSubArray(arrayType, input, range, location, arg);
             }
 
@@ -2913,24 +2881,28 @@
                 + "See docs/language/csharp9-13-status.md.");
         }
 
-        // `new Range(start, end)`, each end built from System.Index.
+        // `new Range(new Index(start, false), new Index(fromEnd, true))`, that is `start..^fromEnd`.
         private static ExpressionSer NewRange(
             NamedTypeSymbol rangeType,
-            Func<NamedTypeSymbol, ExpressionSer> start,
-            Func<NamedTypeSymbol, ExpressionSer> end,
+            int start,
+            int fromEnd,
             LocationSer location,
             SerializationContext arg)
         {
-            var ctor = rangeType
-                .GetMembers(WellKnownMemberNames.InstanceConstructorName)
-                .OfType<MethodSymbol>()
-                .FirstOrDefault(m => m.ParameterCount == 2
-                    && IsSystemIndex(m.Parameters[0].Type as NamedTypeSymbol)
-                    && IsSystemIndex(m.Parameters[1].Type as NamedTypeSymbol))
-                ?? throw new InvalidOperationException(
-                    "System.Range..ctor(System.Index, System.Index) is required to lower a slice pattern. "
-                    + "Add the constructor to the mscorlib facade.");
+            var ctor = RangeCtor(rangeType);
             var indexType = (NamedTypeSymbol)ctor.Parameters[0].Type;
+            var indexCtor = IndexCtor(indexType);
+            ExpressionSer NewIndex(int value, bool isFromEnd) => new NewExpression
+            {
+                Location = location,
+                Type = arg.SymbolSerializer.GetTypeSpecId(indexType),
+                Method = arg.SymbolSerializer.GetMethodSpecId(indexCtor),
+                Arguments = new List<MethodCallArg>
+                {
+                    new MethodCallArg { Value = new IntLiteralExpression { Value = value } },
+                    new MethodCallArg { Value = new BoolLiteralExpression { Value = isFromEnd } },
+                },
+            };
 
             return new NewExpression
             {
@@ -2939,43 +2911,35 @@
                 Method = arg.SymbolSerializer.GetMethodSpecId(ctor),
                 Arguments = new List<MethodCallArg>
                 {
-                    new MethodCallArg { Value = start(indexType) },
-                    new MethodCallArg { Value = end(indexType) },
+                    new MethodCallArg { Value = NewIndex(start, false) },
+                    new MethodCallArg { Value = NewIndex(fromEnd, true) },
                 },
             };
         }
 
-        // `new Index(value, fromEnd)`.
-        private static ExpressionSer NewIndex(
-            NamedTypeSymbol indexType,
-            int value,
-            bool fromEnd,
-            LocationSer location,
-            SerializationContext arg)
-        {
-            var ctor = indexType
+        // System.Index..ctor(int, bool), for `^x` and list pattern slices.
+        private static MethodSymbol IndexCtor(NamedTypeSymbol indexType)
+            => indexType
                 .GetMembers(WellKnownMemberNames.InstanceConstructorName)
                 .OfType<MethodSymbol>()
                 .FirstOrDefault(m => m.ParameterCount == 2
                     && m.Parameters[0].Type.SpecialType == SpecialType.System_Int32
                     && m.Parameters[1].Type.SpecialType == SpecialType.System_Boolean)
                 ?? throw new InvalidOperationException(
-                    "System.Index..ctor(int, bool) is required to lower a slice pattern. "
+                    "System.Index..ctor(int, bool) is required to lower '^x' and list pattern slices. "
                     + "Add the constructor to the mscorlib facade.");
 
-            return new NewExpression
-            {
-                Location = location,
-                Type = arg.SymbolSerializer.GetTypeSpecId(indexType),
-                Method = arg.SymbolSerializer.GetMethodSpecId(ctor),
-                Arguments = new List<MethodCallArg>
-                {
-                    new MethodCallArg { Value = new IntLiteralExpression { Value = value } },
-                    new MethodCallArg { Value = new BoolLiteralExpression { Value = fromEnd } },
-                },
-            };
-        }
-
+        // System.Range..ctor(Index, Index), for `x..y` and list pattern slices.
+        private static MethodSymbol RangeCtor(NamedTypeSymbol rangeType)
+            => rangeType
+                .GetMembers(WellKnownMemberNames.InstanceConstructorName)
+                .OfType<MethodSymbol>()
+                .FirstOrDefault(m => m.ParameterCount == 2
+                    && IsSystemIndex(m.Parameters[0].Type as NamedTypeSymbol)
+                    && IsSystemIndex(m.Parameters[1].Type as NamedTypeSymbol))
+                ?? throw new InvalidOperationException(
+                    "System.Range..ctor(System.Index, System.Index) is required to lower '..' and list pattern slices. "
+                    + "Add the constructor to the mscorlib facade.");
 
         public override AstBase VisitLabel(BoundLabel node, SerializationContext arg) => throw new NotImplementedException();
 
