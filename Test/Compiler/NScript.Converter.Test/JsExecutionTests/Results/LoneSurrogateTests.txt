@@ -4,3 +4,6 @@ pair 55357 56832 2
 const 56320
 reversed 56832 55357
 switch high
+script high 55357 1
+script low 56832 3
+script pair 55357 56832 2

@@ -8,6 +8,7 @@ namespace NScript.Converter.Test.JsExecutionTests
 {
     using System;
     using System.Collections.Generic;
+    using System.Text.RegularExpressions;
     using Mono.Cecil;
     using NScript.Converter.TypeSystemConverter;
     // using NScript.CLR.Test;
@@ -48,7 +49,8 @@ namespace NScript.Converter.Test.JsExecutionTests
 
         /// <summary>
         /// #173: a lone surrogate in a literal survives Stage 1 and is written as a \uXXXX escape,
-        /// in debug and in a minified retail script. A pair stays as it is.
+        /// in debug and in a minified retail script. A pair stays as it is. #198: the same for a
+        /// [Script] body, whose string Stage 2 reads from the attribute blob.
         /// </summary>
         [TestCategory("CI")]
         [DataTestMethod]
@@ -63,6 +65,7 @@ namespace NScript.Converter.Test.JsExecutionTests
             Assert.IsTrue(script.Contains("\"\\uD83D\""), "a lone high surrogate is escaped");
             Assert.IsTrue(script.Contains("\"a\\uDE00b\""), "a lone low surrogate is escaped");
             Assert.IsTrue(script.Contains("\"\uD83D\uDE00\""), "a pair stays as it is");
+            Assert.IsTrue(Regex.IsMatch(script, @"return\s*""\\uD83D"""), "a [Script] body keeps its lone surrogate");
             JsExecutionHelper.ExecuteScript("LoneSurrogateTests", script);
         }
 

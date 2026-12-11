@@ -253,6 +253,8 @@ namespace NScript.CLR
                 return;
             }
 
+            // Cecil reads a lone surrogate in an attribute string as U+FFFD (#198).
+            AttributeStrings.RestoreLoneSurrogates(moduleDefinition);
             string assemblyName = moduleDefinition.Assembly.Name.Name;
 
             if (this.simpleNameToAssemblyName.ContainsKey(assemblyName.ToLowerInvariant()))
