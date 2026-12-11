@@ -45,6 +45,7 @@
     <None Remove="JsExecutionTests\Results\ImportedGenericTests.txt" />
     <None Remove="JsExecutionTests\Results\YieldReturnTests.txt" />
     <None Remove="JsExecutionTests\Results\TupleTests.txt" />
+    <None Remove="JsExecutionTests\Results\IndexerCompoundTests.txt" />
     <None Remove="MethodConverterTests\AsyncAwait\Test1.js" />
     <None Remove="MethodConverterTests\AsyncAwait\Test10.js" />
     <None Remove="MethodConverterTests\AsyncAwait\Test2.js" />
@@ -230,6 +231,7 @@
     <EmbeddedResource Include="JsExecutionTests\Results\TypedCatchTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\ImportedGenericTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\StringInterpolationTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\IndexerCompoundTests.txt" />
     <EmbeddedResource Include="MethodConverterTests\AsyncAwait\Test10.js" />
     <EmbeddedResource Include="MethodConverterTests\AsyncAwait\Test3.static.js" />
     <EmbeddedResource Include="MethodConverterTests\CompilerGeneratedStuff\AddTestEvent.static.js" />

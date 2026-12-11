@@ -1079,14 +1079,18 @@
                         || typeMask == BinaryOperatorKind.StringAndObject
                         || typeMask == BinaryOperatorKind.ObjectAndString)))
             {
-                return new BinaryExpression
-                {
-                    IsLifted = isLifted,
-                    Left = (ExpressionSer)Visit(node.Left, arg),
-                    Right = (ExpressionSer)Visit(node.Right, arg),
-                    Operator = (int)nscriptOp,
-                    Location = node.Syntax.Location.GetSerLoc()
-                };
+                return VisitTargetOnce(
+                    node,
+                    node.Left,
+                    left => new BinaryExpression
+                    {
+                        IsLifted = isLifted,
+                        Left = left,
+                        Right = (ExpressionSer)Visit(node.Right, arg),
+                        Operator = (int)nscriptOp,
+                        Location = node.Syntax.Location.GetSerLoc()
+                    },
+                    arg);
             }
             else
             {
@@ -1638,10 +1642,15 @@
                     arg);
             }
 
-            return ConvertUnaryOperator(
+            return VisitTargetOnce(
+                node,
                 node.Operand,
-                node.MethodOpt,
-                node.OperatorKind,
+                operand => (ExpressionSer)ConvertUnaryOperator(
+                    node.Operand,
+                    node.MethodOpt,
+                    node.OperatorKind,
+                    arg,
+                    operand),
                 arg);
         }
 
@@ -1813,6 +1822,60 @@
             return Sequence(effects, node);
         }
 
+        /// <summary>
+        /// Stage 2 turns <c>x op= y</c>, <c>x++</c> and <c>x ??= y</c> on a property, an indexer
+        /// or an array element into a getter and a setter call, and each converts the receiver
+        /// and the indices again. When one of them has side effects, it goes into a temp first,
+        /// in C# order, so it runs once (#217).
+        /// </summary>
+        private ExpressionSer VisitTargetOnce(
+            BoundExpression node,
+            BoundExpression target,
+            Func<ExpressionSer, ExpressionSer> build,
+            SerializationContext arg)
+        {
+            if (!TargetPartsHaveEffects(target))
+            { return build((ExpressionSer)Visit(target, arg)); }
+
+            var effects = new List<ExpressionSer>();
+            var access = SpillTarget(target, effects, false, arg);
+            effects.Add(build(access.Read()));
+            return Sequence(effects, node);
+        }
+
+        /// <summary>
+        /// True when a receiver or an index of <paramref name="target"/> has side effects.
+        /// </summary>
+        private static bool TargetPartsHaveEffects(BoundExpression target)
+        {
+            BoundExpression receiverOpt;
+            IEnumerable<BoundExpression> indices;
+            switch (target)
+            {
+                case BoundPropertyAccess property when !property.PropertySymbol.IsExtensionBlockMember():
+                    receiverOpt = property.PropertySymbol.IsStatic ? null : property.ReceiverOpt;
+                    indices = Array.Empty<BoundExpression>();
+                    break;
+
+                case BoundIndexerAccess indexer:
+                    receiverOpt = indexer.Indexer.IsStatic ? null : indexer.ReceiverOpt;
+                    indices = indexer.Arguments;
+                    break;
+
+                case BoundArrayAccess array:
+                    receiverOpt = array.Expression;
+                    indices = array.Indices;
+                    break;
+
+                default:
+                    return false;
+            }
+
+            return (receiverOpt is not null and not BoundConditionalReceiver and not BoundBaseReference
+                    && HasEffects(receiverOpt))
+                || indices.Any(HasEffects);
+        }
+
         private sealed class TargetAccess
         {
             public Func<ExpressionSer> Read;
@@ -1882,9 +1945,7 @@
                 case BoundArrayAccess array:
                     var indexEffects = array.Indices.Any(HasEffects);
                     var arrayRef = Once(array.Expression, effects, stable && !indexEffects, arg);
-                    var indices = array.Indices
-                        .Select(index => Once(index, effects, stable, arg))
-                        .ToList();
+                    var indices = OnceInOrder(array.Indices, effects, stable, arg);
                     read = () => new ElementAccessExpression
                     {
                         Left = arrayRef(),
@@ -1892,6 +1953,22 @@
                             .Select(index => new MethodCallArg { IsByRef = false, Value = index() })
                             .ToList(),
                         Location = location
+                    };
+                    break;
+
+                case BoundIndexerAccess indexer:
+                    var argEffects = indexer.Arguments.Any(HasEffects);
+                    var indexerReceiver = indexer.Indexer.IsStatic ? null : Once(indexer.ReceiverOpt, effects, stable && !argEffects, arg);
+                    var argReaders = OnceInOrder(indexer.Arguments, effects, stable, arg);
+                    read = () => new IndexExpression
+                    {
+                        Property = arg.SymbolSerializer.GetPropertySpecId(indexer.Indexer),
+                        Instance = indexerReceiver?.Invoke(),
+                        Arguments = ToArgs(
+                            indexer.Indexer.GetMethod,
+                            indexer.Arguments,
+                            arg,
+                            argument => argReaders[indexer.Arguments.IndexOf(argument)]())
                     };
                     break;
 
@@ -1906,6 +1983,19 @@
                 Write = value => Assign(read(), value, target)
             };
         }
+
+        /// <summary>
+        /// Readers for <paramref name="parts"/>, in order. A part that a later
+        /// part's side effects could change goes into a temp as well.
+        /// </summary>
+        private List<Func<ExpressionSer>> OnceInOrder(
+            IReadOnlyList<BoundExpression> parts,
+            List<ExpressionSer> effects,
+            bool stable,
+            SerializationContext arg)
+            => parts
+                .Select((part, i) => Once(part, effects, stable && !parts.Skip(i + 1).Any(HasEffects), arg))
+                .ToList();
 
         /// <summary>
         /// Calls an extension property accessor's implementation method.
@@ -1936,7 +2026,7 @@
         /// Returns a reader for <paramref name="expression"/>. One with side
         /// effects is evaluated once, into a temp. When not
         /// <paramref name="stable"/>, later code may reassign it, so only a
-        /// constant or <c>this</c> is read again.
+        /// constant, <c>this</c> or <c>base</c> is read again.
         /// </summary>
         private Func<ExpressionSer> Once(
             BoundExpression expression,
@@ -1945,7 +2035,7 @@
             SerializationContext arg)
         {
             if (expression.ConstantValueOpt != null
-                || expression is BoundThisReference
+                || expression is BoundThisReference or BoundBaseReference
                 || (stable && IsRepeatable(expression)))
             { return () => (ExpressionSer)Visit(expression, arg); }
 
@@ -2008,13 +2098,21 @@
 
         /// <summary>
         /// True when reading <paramref name="expression"/> again has no side
-        /// effects. A property getter is a call, so it is not.
+        /// effects. A property getter is a call, so it is not. Built-in
+        /// arithmetic and conversions of such parts are not either (#217).
         /// </summary>
         private static bool IsRepeatable(BoundExpression expression)
             => expression switch
             {
                 BoundLocal or BoundParameter or BoundThisReference => true,
                 BoundFieldAccess field => field.ReceiverOpt == null || IsRepeatable(field.ReceiverOpt),
+                BoundBinaryOperator { BinaryOperatorMethod: null } binary
+                    when (binary.OperatorKind & BinaryOperatorKind.TypeMask) is <= BinaryOperatorKind.Bool or BinaryOperatorKind.Enum
+                    => !HasEffects(binary.Left) && !HasEffects(binary.Right),
+                BoundUnaryOperator { MethodOpt: null } unary
+                    when (unary.OperatorKind & UnaryOperatorKind.TypeMask) is <= UnaryOperatorKind.Bool or UnaryOperatorKind.Enum
+                    => !HasEffects(unary.Operand),
+                BoundConversion { Conversion.IsUserDefined: false } conversion => !HasEffects(conversion.Operand),
                 _ => false
             };
 
@@ -3163,12 +3261,16 @@
             };
 
         public override AstBase VisitNullCoalescingAssignmentOperator(BoundNullCoalescingAssignmentOperator node, SerializationContext arg)
-            => new NullCoalescingAssignmentSer
-            {
-                Location = node.Syntax.GetSerLoc(),
-                Left = (ExpressionSer)Visit(node.LeftOperand, arg),
-                Right = (ExpressionSer)Visit(node.RightOperand, arg)
-            };
+            => VisitTargetOnce(
+                node,
+                node.LeftOperand,
+                left => new NullCoalescingAssignmentSer
+                {
+                    Location = node.Syntax.GetSerLoc(),
+                    Left = left,
+                    Right = (ExpressionSer)Visit(node.RightOperand, arg)
+                },
+                arg);
 
         public override AstBase VisitObjectCreationExpression(BoundObjectCreationExpression node, SerializationContext arg)
         {
@@ -3655,7 +3757,8 @@
             BoundExpression node,
             MethodSymbol methodOpt,
             UnaryOperatorKind op,
-            SerializationContext arg)
+            SerializationContext arg,
+            ExpressionSer operandOpt = null)
         {
             var isLifted = IsLifted(op);
             _ = IsChecked(op);
@@ -3682,7 +3785,7 @@
                 return new UnaryExpression
                 {
                     IsLifted = isLifted,
-                    Expression = (ExpressionSer)Visit(node, arg),
+                    Expression = operandOpt ?? (ExpressionSer)Visit(node, arg),
                     Operator = (int)nscriptOp,
                     Location = node.Syntax.Location.GetSerLoc()
                 };
@@ -3978,7 +4081,18 @@
         public List<MethodCallArg> ToArgs(
             MethodSymbol method,
             IList<BoundExpression> nodes,
-            SerializationContext arg) => Enumerable
+            SerializationContext arg)
+            => ToArgs(method, nodes, arg, node => (ExpressionSer)Visit(node, arg));
+
+        /// <summary>
+        /// Converts the arguments with <paramref name="visit"/>, so a caller that put them in
+        /// temps reads the temps.
+        /// </summary>
+        private List<MethodCallArg> ToArgs(
+            MethodSymbol method,
+            IList<BoundExpression> nodes,
+            SerializationContext arg,
+            Func<BoundExpression, ExpressionSer> visit) => Enumerable
                 .Range(0, method.Parameters.Length)
                 .Select(paramIdx =>
                 {
@@ -4009,7 +4123,7 @@
                                 IsByRef = parameter.RefKind == RefKind.Ref
                                     || parameter.RefKind == RefKind.Out
                                     || parameter.RefKind == RefKind.RefReadOnly,
-                                Value = (ExpressionSer)Visit(nodes[paramIdx], arg)
+                                Value = visit(nodes[paramIdx])
                             };
                         }
 
@@ -4021,7 +4135,7 @@
                                 ElementType = arg.SymbolSerializer.GetTypeSpecId(
                                     ((ArrayTypeSymbol)parameter.Type).ElementType),
                                 Initializers = nodes.Skip(paramIdx)
-                                    .Select(_a => (ExpressionSer)Visit(_a, arg))
+                                    .Select(visit)
                                     .ToList()
                             }
                         };
@@ -4033,7 +4147,7 @@
                             IsByRef = parameter.RefKind == RefKind.Ref
                                 || parameter.RefKind == RefKind.Out
                                 || parameter.RefKind == RefKind.RefReadOnly,
-                            Value = (ExpressionSer)Visit(nodes[paramIdx], arg)
+                            Value = visit(nodes[paramIdx])
                         };
                     }
                     else

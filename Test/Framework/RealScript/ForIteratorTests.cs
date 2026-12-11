@@ -26,7 +26,7 @@ namespace RealScript
             Console.WriteLine("continue in try with finally " + log);
 
             // An iterator whose conversion needs temporaries (`?.`, `??`) beside an element compound
-            // assignment. The index has no side effect: `a[i++] += x` evaluates i++ twice (a separate bug).
+            // assignment. The index has no side effect; IndexerCompoundTests covers one that has (#217).
             st = 0;
             var arr = new int[3];
             int at = 0;

@@ -1,0 +1,16 @@
++= index 5,0,0 T0 at 1 g0s0
+-= index 5,-2,0 T0 at 2 g1s1
+++ index 5,-2,1 T0 at 3 g2s2
+-- index value 5 4,-2,1 T0 at 4 g0s0
+pre ++ index 4,-1,1 T0 at 5 g1s1
+*= index 4,-1,10 T0 at 6 g2s2
++= receiver and index 4,99,10 T0 at 6 ri1g1s1
++= property receiver 4,99,10 T7 at 6 rgTsT
+++ property receiver 4,99,10 T8 at 6 rgTsT
+??= index a,b,- at 2 g0s0g1s1
+list 11,3,3 at 2
+array 11,3,3 at 2
+nested 10,0,0 T0 / 4,99,10 T8 at 1 g0s0
+user operator 6,4 at 1 g0s0g1s1
+two indices 1,0,0,5 at 1 row 0 g00s00ng11s11
+struct 4,1,0 at 2 g0s0g1s1

@@ -1,4 +1,4 @@
 ﻿function DupInstructionBlocks__PostfixPropertyOnPropertyOperation(referenceClass) {
-  var stmtTemp1;
-  TestReferenceClass__get_Property(referenceClass).intField = (TestReferenceClass__set_IntProperty(TestReferenceClass__get_Property(referenceClass), (stmtTemp1 = TestReferenceClass__get_IntProperty(TestReferenceClass__get_Property(referenceClass))) + 1), stmtTemp1);
+  var $24t1, stmtTemp1;
+  TestReferenceClass__get_Property(referenceClass).intField = ($24t1 = TestReferenceClass__get_Property(referenceClass), (TestReferenceClass__set_IntProperty($24t1, (stmtTemp1 = TestReferenceClass__get_IntProperty($24t1)) + 1), stmtTemp1));
 }
