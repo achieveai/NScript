@@ -19,6 +19,13 @@ namespace RealScript
             return DynamicTest.GetFoo()["bar"];
         }
 
+        public static int CheckNonIdentifierIndex()
+        {
+            DynamicTest.GetFoo()["1"] = 1;
+            DynamicTest.GetFoo()[""] = 2;
+            return DynamicTest.GetFoo()["a-b"] + DynamicTest.GetFoo()["$ok_1"];
+        }
+
         public static int CheckMethod()
         {
             return DynamicTest.GetFoo().met();
