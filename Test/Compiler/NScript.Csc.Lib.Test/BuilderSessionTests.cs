@@ -434,6 +434,68 @@ namespace NScript.Csc.Lib.Test
             Assert.IsFalse(js.Contains("Trace__Describe"), "Its argument call must be gone.");
         }
 
+        /// <summary>
+        /// #213: a [JsonType] field error hit while a method converts must keep the type and the
+        /// fix on the UNK0001 line. MSBuild shows only that first line.
+        /// </summary>
+        [TestMethod]
+        [TestCategory("Integration")] // ~17 s fixture setup plus 1 build of a small library.
+        public void JsonTypeFieldError_KeepsReasonOnTheErrorLine()
+        {
+            TestAssemblyLoader.LoadAssemblies();
+            var temp = TestResources.FixtureDirectory;
+            var dir = Path.Combine(temp, "nscript-jsonfield-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            try
+            {
+                string Copy(string name)
+                {
+                    var target = Path.Combine(dir, name);
+                    File.Copy(Path.Combine(temp, name), target);
+                    return target;
+                }
+
+                var refs = new[] { Copy("mscorlib.dll"), Copy("system.core.dll"), Copy("microsoft.csharp.dll") };
+                var lib = CompileLib(
+                    dir,
+                    refs,
+                    ("Program.cs", ProgramSource("var dto = new Dto(); dto.Name = \"x\"; return dto.Name.Length;")),
+                    ("Dto.cs", "namespace RealScript { [System.Runtime.CompilerServices.JsonType] public class Dto { public string Name; } }"));
+
+                using var builder = new Builder(
+                    Path.Combine(dir, "bundle.js"),
+                    1,
+                    lib,
+                    refs,
+                    Array.Empty<IConverterPlugin>(),
+                    (minify: false, uglify: false, optimize: false),
+                    devMode: false);
+                Builder.ResetProcessState();
+                var console = Console.Out;
+                var output = new StringWriter();
+                Console.SetOut(output);
+                bool built;
+                try
+                {
+                    built = builder.Execute(new IConverterPlugin[] { new RootsPlugin() });
+                }
+                finally
+                {
+                    Console.SetOut(console);
+                }
+
+                Assert.IsFalse(built, "The build must fail: " + output);
+                var line = output.ToString().Split('\n').Single(l => l.Contains("error UNK0001:"));
+                StringAssert.Contains(line, "RealScript.Dto");
+                StringAssert.Contains(line, "non-private instance fields");
+                StringAssert.Contains(line, "use extern properties");
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
+
         private static string ProgramSource(string body) =>
             "namespace RealScript { using System; using System.Collections.Generic; public static class Program { public static int Main() { " + body + " } } }";
 
