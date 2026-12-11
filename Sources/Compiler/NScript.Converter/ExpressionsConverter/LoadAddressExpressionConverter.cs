@@ -21,6 +21,14 @@ namespace NScript.Converter.ExpressionsConverter
             IMethodScopeConverter converter,
             LoadAddressExpression expression)
         {
+            // A ref or out parameter already holds a reference object, so passing it on as a ref
+            // or out argument passes that object (#218).
+            if (expression.NestedExpression is VariableAddressReference byRef
+                && byRef.Variable is not ThisVariable)
+            {
+                return ExpressionConverterBase.Convert(converter, byRef.NestedExpression);
+            }
+
             if (expression.NestedExpression is VariableReference)
             {
                 return LoadAddressExpressionConverter.ConvertVaraiableAddress(
