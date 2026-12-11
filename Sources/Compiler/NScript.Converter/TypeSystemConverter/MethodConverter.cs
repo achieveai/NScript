@@ -1546,7 +1546,9 @@ namespace NScript.Converter.TypeSystemConverter
             IIdentifier thisExpression,
             IdentifierScope scope)
         {
-            if (this.IsInstanceStatic)
+            // A method written as a static function (every instance method of an [Extended] type)
+            // has no prototype member to point at: the slot calls the function (#179).
+            if (this.IsInstanceStatic || this.IsGlobalStaticImplementation)
             {
                 var (innerScope, argsStartIdx) = this.GetMethodScope(scope, false);
                 var func = new FunctionExpression(

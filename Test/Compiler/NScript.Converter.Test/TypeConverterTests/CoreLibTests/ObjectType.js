@@ -6,7 +6,7 @@ function Object__Equals(obj1, obj2) {
   return obj1 === obj2;
 }
 function Object__Equalsa(this_, obj2) {
-  return this_ === obj2;
+  return this_ === obj2 || this_ instanceof String && this_.valueOf() === obj2;
 }
 function Object__GetHashCode(this_) {
   return 0;
@@ -32,6 +32,11 @@ Object__GetType = function Object__GetType(this_) {
   return this_.constructor;
 };
 ptyp_ = Object.prototype;
-ptyp_.V_Equals = ptyp_.equals;
-ptyp_.V_GetHashCode = ptyp_.getHashCode;
+ptyp_.V_Equals = function(obj2) {
+  return Object__Equalsa(this, obj2);
+};
+ptyp_.V_GetHashCode = function() {
+  return Object__GetHashCode(this);
+};
+Type__HideMembers(ptyp_);
 Type__RegisterReferenceType(Object, "System.Object", null, []);

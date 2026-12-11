@@ -16,6 +16,18 @@ namespace RealScript
     {
         public static void Main()
         {
+            // A virtual Equals call writes a slot onto Object.prototype; it is not an entry (#179).
+            object any = new object();
+            var empty = new Dictionary();
+            var count = 0;
+            foreach (DictionaryEntry e in empty) count++;
+            Console.WriteLine("empty " + count + (any.Equals(any) ? "" : "!"));
+
+            // Equals on a value held as an object: a string reaches the slot as a JS String wrapper;
+            // a number and a bool are boxes with their own Equals (#179).
+            object text = "a", number = 5, flag = true;
+            Console.WriteLine("primitive equals " + Y(text.Equals("a")) + Y(text.Equals("b")) + Y(number.Equals(5)) + Y(flag.Equals(true)));
+
             var d = new Dictionary();
             d["a"] = 1;
             d["b"] = "two";
@@ -36,5 +48,7 @@ namespace RealScript
             Func<Dictionary, string> keys = x => { var r = ""; foreach (DictionaryEntry e in x) r += e.Key; return r; };
             Console.WriteLine("in lambda " + keys(d));
         }
+
+        private static string Y(bool b) => b ? "y" : "n";
     }
 }

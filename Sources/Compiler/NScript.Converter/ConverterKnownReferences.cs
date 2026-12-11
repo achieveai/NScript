@@ -287,6 +287,11 @@ namespace NScript.Converter
         private MethodReference registerRefTypeMethod;
 
         /// <summary>
+        /// Backing field for HideMembersMethod.
+        /// </summary>
+        private MethodReference hideMembersMethod;
+
+        /// <summary>
         /// Backing field for RegisterStructTypeMethod.
         /// </summary>
         private MethodReference registerStructTypeMethod;
@@ -2729,6 +2734,17 @@ namespace NScript.Converter
                 return this.registerEnumMethod;
             }
         }
+
+        /// <summary>
+        /// Gets Type.HideMembers, which makes the members written on an [Extended] type's
+        /// JavaScript prototype non-enumerable.
+        /// </summary>
+        public MethodReference HideMembersMethod
+            => this.hideMembersMethod ??= this.GetMethodReference(
+                "HideMembers",
+                this.ClrReferences.Void,
+                this.ClrReferences.TypeType,
+                this.ClrReferences.Object);
 
         /// <summary>
         /// Gets the register reference type method.

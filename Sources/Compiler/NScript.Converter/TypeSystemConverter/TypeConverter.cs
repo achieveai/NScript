@@ -1575,6 +1575,11 @@ namespace NScript.Converter.TypeSystemConverter
             { return; }
 
             this.RuntimeManager.Resolve(this.TypeRegistrationMethod);
+            if (this.Context.IsExtended(this.typeDefinition))
+            {
+                this.RuntimeManager.Resolve(this.cnvtKnownRefs.HideMembersMethod);
+            }
+
             if (this.typeDefinition.BaseType != null)
             {
                 this.ResolveTypeToExpression(
@@ -1767,6 +1772,21 @@ namespace NScript.Converter.TypeSystemConverter
                 }
 
                 statements.AddRange(virtualInitializers);
+
+                // The prototype of an [Extended] type is JavaScript's own (Object.prototype, say):
+                // what was written on it must not show in for...in (#179).
+                if (this.Context.IsExtended(this.typeDefinition))
+                {
+                    statements.Add(
+                        new ExpressionStatement(
+                            null,
+                            this.Scope,
+                            MethodCallExpressionConverter.CreateMethodCallExpression(
+                                new MethodCallContext(this.cnvtKnownRefs.HideMembersMethod, null, this.Scope),
+                                new Expression[] { new IdentifierExpression(this.RuntimeManager.ReusablePrototypeIdentifier, this.Scope) },
+                                this,
+                                this.RuntimeManager)));
+                }
             }
             else
             {
