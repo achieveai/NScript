@@ -167,7 +167,7 @@ ptyp_.system__Collections__IList__get_Item = function ArrayImpl__System__Collect
   return this.gv(index);
 };
 ptyp_.system__Collections__IList__set_Item = function ArrayImpl__System__Collections__IList__set_Item(index, value) {
-  this.sv(index, value);
+  this.sv(value, index);
 };
 ptyp_.system__Collections__IList__Add = function ArrayImpl__System__Collections__IList__Add(value) {
   throw NotSupportedException_factory();
@@ -387,7 +387,7 @@ function ArrayG(T, _callStatiConstructor) {
     this.checkIndex(index);
     return Type__BoxTypeInstance(T, this.get_item(index));
   };
-  ptyp_.setValue = function ArrayG$1__SetValue(index, value) {
+  ptyp_.setValue = function ArrayG$1__SetValue(value, index) {
     this.checkIndex(index);
     if (value == null)
       this.set_item(index, Type__GetDefaultValueStatic(T));

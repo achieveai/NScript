@@ -121,7 +121,7 @@
             var keys = this.GetKeys();
             for (int i = 0; i < keys.Length; i++)
             {
-                array.SetValue(i + index, new KeyValuePair<string, object>(keys[i], this[keys[i]]));
+                array.SetValue(new KeyValuePair<string, object>(keys[i], this[keys[i]]), i + index);
             }
         }
 

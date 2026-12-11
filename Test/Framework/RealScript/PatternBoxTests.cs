@@ -26,7 +26,7 @@ namespace RealScript
         private static void W(string s) => Console.WriteLine(s);
         private static int IndexOfA(Array a, object x) => a.IndexOf(x);
         private static bool ContainsA(Array a, object x) => a.Contains(x);
-        private static void SetA(Array a, int i, object v) => a.SetValue(i, v);
+        private static void SetA(Array a, int i, object v) => a.SetValue(v, i);
         private static string Y(bool b) => b ? "y" : "n";
         private static void T(string n, Func<string> f) { try { W(n + " " + f()); } catch (Exception e) { W(n + " threw " + e.Message); } }
         private static string Rel(object o) => o switch { > 5 => "big", int => "int", _ => "-" };

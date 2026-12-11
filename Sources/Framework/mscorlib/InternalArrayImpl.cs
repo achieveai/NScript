@@ -155,7 +155,7 @@ namespace System
 
         // As .NET: an index outside the array throws first; null stores the default; a number box
         // widens into a number array; any other value that is not a T throws before anything is written.
-        public override sealed void SetValue(int index, object value)
+        public override sealed void SetValue(object value, int index)
         {
             this.CheckIndex(index);
             if (value == null)

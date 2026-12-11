@@ -267,7 +267,7 @@
         public extern object GetValue(int index);
 
         [ScriptName("sv")]
-        public extern void SetValue(int index, object value);
+        public extern void SetValue(object value, int index);
 
         extern IEnumerator IEnumerable.GetEnumerator();
 
@@ -347,7 +347,7 @@
         public abstract object GetValue(int index);
 
         [ScriptName("sv")]
-        public abstract void SetValue(int index, object value);
+        public abstract void SetValue(object value, int index);
 
         [ScriptName("cpt")]
         public abstract void CopyTo(Array array, int index);
@@ -375,7 +375,7 @@
             }
             set
             {
-                this.SetValue(index, value);
+                this.SetValue(value, index);
             }
         }
 
