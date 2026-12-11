@@ -111,6 +111,7 @@ namespace NScript.CLR
                         new MemoryStream(image, writable: false),
                         new ReaderParameters(ReadingMode.Deferred) { AssemblyResolver = resolver });
                     refresh.freshModules.Add(fresh);
+                    AttributeStrings.RestoreLoneSurrogates(fresh);
                     if (!context.TryGetModuleDefinition(fresh.Name, out var kept))
                     {
                         reason = "not-loaded " + fresh.Name;

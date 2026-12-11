@@ -438,6 +438,57 @@ namespace NScript.Csc.Lib.Test
             "namespace RealScript { using System; using System.Collections.Generic; public static class Program { public static int Main() { " + body + " } } }";
 
         /// <summary>
+        /// #198: a lone surrogate in a [Script] body of a changed type. The fresh module of a
+        /// refresh must read it as the kept module did, or the type's surface differs and every
+        /// save is a cold build.
+        /// </summary>
+        [TestMethod]
+        [TestCategory("Integration")] // ~17 s fixture setup plus 3 builds of a small library.
+        public void Session_AttributeLoneSurrogate_BodyEditStaysWarm_EqualsCold()
+        {
+            TestAssemblyLoader.LoadAssemblies();
+            var temp = TestResources.FixtureDirectory;
+            var dir = Path.Combine(temp, "nscript-surrogate-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(dir);
+            string Copy(string name)
+            {
+                var target = Path.Combine(dir, name);
+                File.Copy(Path.Combine(temp, name), target);
+                return target;
+            }
+
+            var refs = new[] { Copy("mscorlib.dll"), Copy("system.core.dll"), Copy("microsoft.csharp.dll") };
+            var outJs = Path.Combine(dir, "bundle.js");
+            var coldJs = Path.Combine(Directory.CreateDirectory(Path.Combine(dir, "cold")).FullName, "bundle.js");
+            string Compile(int step) => CompileLib(
+                dir,
+                refs,
+                ("Program.cs", "namespace RealScript { public static class Program { [System.Runtime.CompilerServices.Script(\"return '\\uD83D';\")] private static extern string High(); public static int Main() { return High().Length + " + step + "; } } }"));
+
+            try
+            {
+                var main = Compile(1);
+                using var builder = new Builder(outJs, 1, main, refs, Array.Empty<IConverterPlugin>(), (minify: false, uglify: false, optimize: false), devMode: true);
+                BuildOnce(builder, outJs, out var firstJs, out _);
+                Assert.AreEqual("cold", builder.LastBuildKind);
+                StringAssert.Contains(Encoding.UTF8.GetString(firstJs), "return \"\\uD83D\"", "The [Script] body keeps its lone surrogate.");
+
+                Compile(2);
+                BuildOnce(builder, outJs, out var warmJs, out _);
+                Assert.AreEqual("warm", builder.LastBuildKind, builder.LastBuildReason);
+                Assert.AreEqual("bodies-refreshed", builder.LastBuildReason);
+
+                using var fresh = new Builder(coldJs, 1, main, refs, Array.Empty<IConverterPlugin>(), (minify: false, uglify: false, optimize: false), devMode: true);
+                BuildOnce(fresh, coldJs, out var cold, out _);
+                CollectionAssert.AreEqual(cold, warmJs, "The refreshed .js differs from a cold build.");
+            }
+            finally
+            {
+                Directory.Delete(dir, recursive: true);
+            }
+        }
+
+        /// <summary>
         /// Dot 3 of the save-to-JS plan: a recompile that changes only method bodies keeps the
         /// session; the kept module takes the new bodies in place. The edit adds a lambda (a
         /// new generated member) and calls referenced members whose signatures hold primitives
