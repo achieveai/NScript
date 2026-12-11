@@ -18,7 +18,25 @@ namespace RealScript
 
         public static void Main()
         {
+            // By design NScript differs from .NET here (docs/language/limitations.md): a `continue`
+            // inside a try runs the iterator before the finally. .NET prints "bfi1fi2bfi3".
             int st = 0;
+            var log = "";
+            for (; Step(ref st, out var v); log += "i" + v) { try { if (v == 2) continue; log += "b"; } finally { log += "f"; } }
+            Console.WriteLine("continue in try with finally " + log);
+
+            // An iterator whose conversion needs temporaries (`?.`, `??`) beside an element compound
+            // assignment. The index has no side effect: `a[i++] += x` evaluates i++ twice (a separate bug).
+            st = 0;
+            var arr = new int[3];
+            int at = 0;
+            var node = new Node { V = 1, Next = new Node { V = 2 } };
+            log = "";
+            for (; Step(ref st, out var v); arr[at % 3] += v * 10, at++, log += (node?.V ?? -1) + ",", node = node?.Next, fs.Add(() => v)) { if (v == 2) continue; }
+            Console.WriteLine("iterator with temporaries " + arr[0] + "," + arr[1] + "," + arr[2] + " " + log + " " + at);
+            Check("iterator with temporaries, lambdas");
+
+            st = 0;
             for (; Step(ref st, out var v); fs.Add(() => v)) { }
             Check("lambda in iterator");
 
@@ -107,5 +125,12 @@ namespace RealScript
         private static int[] A() => new int[] { 1, 2, 3 };
 
         private static bool Step(ref int k, out int v) { v = ++k; return k <= 3; }
+
+        private class Node
+        {
+            public int V;
+
+            public Node Next;
+        }
     }
 }

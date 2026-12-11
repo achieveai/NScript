@@ -101,7 +101,8 @@ namespace NScript.Converter.StatementsConverter
                 // JavaScript gives the next run its copy of v before `for`'s iterator, so a run-scoped
                 // loop runs its iterator at the end of the body, and before each `continue` of the loop:
                 // `for (let v; condition;) { body; iterator; }`. Unlike C#, a `continue` inside a
-                // try with a finally runs the iterator before the finally.
+                // try runs the iterator inside it: before the finally, and an exception the iterator
+                // throws goes to the try's catch, after which the body goes on.
                 var bodyRunsIterator = forLoop.RunScoped && iterator != null;
                 var body = ForLoopConverter.ConvertBody(
                     bodyRunsIterator ? forLoop.IncrementStatement : null,
