@@ -185,7 +185,7 @@ if ((string)JSON.Parse(s).Type == "Todo") { ... }
 
 ### No public fields on a `[JsonType]`
 
-A JSON key is an `extern` property: `public extern string Name { get; set; }` reads and writes `obj.name`. A public instance field is a build error (`JSON Type: '...' can't have public instance fields`). NScript keeps fields of these types in a hidden side object that nothing creates for a JSON record, so `new Dto { Name = "x" }` gave JS that does not load and `dto.Name = "x"` threw a `TypeError` (#201).
+A JSON key is an `extern` property: `public extern string Name { get; set; }` reads and writes `obj.name`. A non-private instance field (public, internal or protected) is a build error. With only fields the message is `JSON Type: '...' can't have non-private instance fields`; with an `extern` property as well it is `Imported Type: '...' can not have fields`. NScript keeps fields of these types in a hidden side object that nothing creates for a JSON record, so `new Dto { Name = "x" }` gave JS that does not load and `dto.Name = "x"` threw a `TypeError` (#201). A private field still compiles.
 
 ### `[JsonType]` properties named with `[PreserveCase]` to match server payload
 

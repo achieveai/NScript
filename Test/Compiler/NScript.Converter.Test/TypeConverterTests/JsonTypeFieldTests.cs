@@ -7,27 +7,32 @@ namespace NScript.Converter.Test.TypeConverterTests
 
     /// <summary>
     /// A [JsonType] keeps fields in a hidden side object that nothing creates for it, so a
-    /// public field gave bad JS (#201). The compiler now stops with an error instead.
+    /// non-private field gave bad JS (#201). The compiler now stops with an error instead.
     /// </summary>
     [TestClass]
     public class JsonTypeFieldTests
     {
-        [TestMethod]
-        public void JsonTypeWithPublicField_IsABuildError()
+        [DataTestMethod]
+        [DataRow(FieldAttributes.Public)]
+        [DataRow(FieldAttributes.Assembly)]
+        [DataRow(FieldAttributes.Family)]
+        public void JsonTypeWithNonPrivateField_IsABuildError(FieldAttributes fieldAccess)
         {
             ConverterContext context = ConverterTestHelpers.McsContext;
-            TypeDefinition dto = JsonTypeFieldTests.CreateJsonType(context, FieldAttributes.Public);
+            TypeDefinition dto = JsonTypeFieldTests.CreateJsonType(context, fieldAccess);
 
             var error = Assert.ThrowsException<InvalidDataException>(() => context.GetTypeKind(dto));
             StringAssert.Contains(error.Message, "Fixtures201.Dto");
             StringAssert.Contains(error.Message, "extern");
         }
 
-        [TestMethod]
-        public void JsonTypeWithPrivateField_IsStillAJsonType()
+        [DataTestMethod]
+        [DataRow(FieldAttributes.Private)]
+        [DataRow(FieldAttributes.Public | FieldAttributes.Static)]
+        public void JsonTypeWithPrivateOrStaticField_IsStillAJsonType(FieldAttributes fieldAccess)
         {
             ConverterContext context = ConverterTestHelpers.McsContext;
-            TypeDefinition dto = JsonTypeFieldTests.CreateJsonType(context, FieldAttributes.Private);
+            TypeDefinition dto = JsonTypeFieldTests.CreateJsonType(context, fieldAccess);
 
             Assert.AreEqual(ConverterContext.TypeKind.JSONType, context.GetTypeKind(dto));
         }

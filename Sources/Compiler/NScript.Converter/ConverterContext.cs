@@ -1484,7 +1484,7 @@ namespace NScript.Converter
                         // so field reads, writes and initializers would emit broken JS (#201).
                         throw new InvalidDataException(
                             string.Format(
-                                "JSON Type: '{0}' can't have public instance fields; use extern properties ({{ get; set; }}) for its JSON keys.",
+                                "JSON Type: '{0}' can't have non-private instance fields; use extern properties ({{ get; set; }}) for its JSON keys.",
                                 typeDefinition));
                     }
                     else if (baseType == null
