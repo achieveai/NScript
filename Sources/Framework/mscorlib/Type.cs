@@ -448,6 +448,7 @@
 
         // An [Extended] type writes its members onto a JavaScript prototype, such as Object.prototype.
         // Hidden from for...in, they do not show as keys of every object, nor of a Dictionary (#179).
+        // It hides every enumerable key the prototype has; the native ones of Object, Function and Array are not enumerable.
         [Script(@"
             var keys = @:Object.keys(prototype);
             for (var i = 0; i < keys.length; i++) @:Object.defineProperty(prototype, keys[i], { enumerable: false });

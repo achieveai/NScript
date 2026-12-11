@@ -38,7 +38,8 @@
         public extern static bool Equals<T>(T obj1, T obj2);
 
         [EditorBrowsable(EditorBrowsableState.Never)]
-        [Script("return this === obj2;")]
+        // A string held as an object reaches the virtual slot as a String wrapper (#179).
+        [Script("return this === obj2 || this instanceof @:String && this.valueOf() === obj2;")]
         public extern virtual bool Equals(object obj2);
 
         [EditorBrowsable(EditorBrowsableState.Never)]

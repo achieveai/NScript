@@ -6,7 +6,7 @@ function Object__Equals(obj1, obj2) {
   return obj1 === obj2;
 }
 function Object__Equalsa(this_, obj2) {
-  return this_ === obj2;
+  return this_ === obj2 || this_ instanceof String && this_.valueOf() === obj2;
 }
 function Object__GetHashCode(this_) {
   return 0;
