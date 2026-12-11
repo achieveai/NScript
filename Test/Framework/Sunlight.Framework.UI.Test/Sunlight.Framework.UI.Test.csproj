@@ -109,6 +109,8 @@
     <EmbeddedResource Include="RazorTemplates\RazorRawGetterAutoProps.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorSubDcKid.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorSubDcGetter.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorTwoHopKid.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorTwoHopDc.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\AwbB2IfTop.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\AwbB2IfLoop.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\AwbB4EmptyBeforeLoop.skin.cshtml" />

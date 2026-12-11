@@ -134,6 +134,58 @@ public class TestVM : ObservableObject
         }
 
         [TestMethod]
+        public void SubControlBinding_KeepsTheFullChainOfAMultiHopPath()
+        {
+            // Issue #184: DataContext="@Model.A.B" kept only the root ("A"), so the topology
+            // bound the kid to Model.A instead of Model.A.B.
+            var vmSource = @"
+using Sunlight.Framework.Observables;
+public class Probe : ObservableObject { public string Text { get; set; } }
+public class Middle : ObservableObject { public Probe B { get; set; } }
+public class TestVM : ObservableObject
+{
+    public Middle A { get; set; }
+}";
+            var template = @"
+@model TestVM
+<div><Kid DataContext=""@Model.A.B"" /></div>";
+
+            var ir = BuildAndAnalyze(template, vmSource);
+
+            var dependency = FindNodes<SubControlNode>(ir).Single().PropertyBindings.Single()
+                .Classification.Dependencies.Should().ContainSingle().Subject;
+            dependency.PropertyName.Should().Be("A");
+            dependency.PropertyChain.Should().Be("A.B");
+        }
+
+        [TestMethod]
+        public void SubControlBinding_KeepsTheFullChainOfAMultiHopControlPath()
+        {
+            // Issue #184, Control.* side: @Control.A.B must keep "A.B" as well.
+            var vmSource = @"
+using Sunlight.Framework.Observables;
+public class Probe : ObservableObject { public string Text { get; set; } }
+public class Middle : ObservableObject { public Probe B { get; set; } }
+public class TestVM : ObservableObject { public string Name { get; set; } }
+public class HostControl : ObservableObject
+{
+    public Middle A { get; set; }
+}";
+            var template = @"
+@model TestVM
+@control HostControl
+<div><Kid DataContext=""@Control.A.B"" /></div>";
+
+            var ir = BuildAndAnalyze(template, vmSource);
+
+            var dependency = FindNodes<SubControlNode>(ir).Single().PropertyBindings.Single()
+                .Classification.Dependencies.Should().ContainSingle().Subject;
+            dependency.SourceKind.Should().Be(BindingSourceKind.TemplateParent);
+            dependency.PropertyName.Should().Be("A");
+            dependency.PropertyChain.Should().Be("A.B");
+        }
+
+        [TestMethod]
         public void SubControlBinding_StaysOneTime_WhenSourceIsNotObservable()
         {
             var vmSource = @"

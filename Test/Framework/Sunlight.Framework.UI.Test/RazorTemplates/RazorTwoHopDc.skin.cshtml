@@ -1,0 +1,9 @@
+@model Sunlight.Framework.UI.Test.TwoHopOuter
+
+<div>
+    <div data-test="two-plain"><TwoHopKidView DataContext="@Model.A.B" /></div>
+    <div data-test="two-fired"><TwoHopKidView DataContext="@Model.F.B" /></div>
+    <div data-test="one"><TwoHopKidView DataContext="@Model.AB" /></div>
+    <div data-test="two-root-fired"><TwoHopKidView DataContext="@Model.H.B" /></div>
+    <div data-test="rows">@foreach (var r in Model.Rows) { <div class="row"><TwoHopKidView DataContext="@r.H.B" /></div> }</div>
+</div>
