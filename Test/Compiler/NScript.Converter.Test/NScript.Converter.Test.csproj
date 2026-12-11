@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <None Remove="JsExecutionTests\Results\ClosureCaptureTests.txt" />
+    <None Remove="JsExecutionTests\Results\ForIteratorTests.txt" />
     <None Remove="JsExecutionTests\Results\MethodGroupGenericTests.txt" />
     <None Remove="JsExecutionTests\Results\DictionaryForeachTests.txt" />
     <None Remove="JsExecutionTests\Results\IsObjectTests.txt" />
@@ -201,6 +202,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="JsExecutionTests\Results\ClosureCaptureTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\ForIteratorTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\MethodGroupGenericTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\DictionaryForeachTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\IsObjectTests.txt" />
