@@ -446,6 +446,14 @@
             Type parentType,
             Type[] interfaces);
 
+        // An [Extended] type writes its members onto a JavaScript prototype, such as Object.prototype.
+        // Hidden from for...in, they do not show as keys of every object, nor of a Dictionary (#179).
+        [Script(@"
+            var keys = @:Object.keys(prototype);
+            for (var i = 0; i < keys.length; i++) @:Object.defineProperty(prototype, keys[i], { enumerable: false });
+        ")]
+        internal static extern void HideMembers(object prototype);
+
         [Script(@"
             this.@{[mscorlib]System.Type::IsStruct} = true;
             this.@{[mscorlib]System.Type::FullName} = typeName;

@@ -1,3 +1,4 @@
+empty 0
 loop a=1;b=two;
 captured entry ab
 captured body local a!b!

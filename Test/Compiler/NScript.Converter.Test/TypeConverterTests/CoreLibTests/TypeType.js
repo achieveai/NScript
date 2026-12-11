@@ -185,6 +185,14 @@ function Type__RegisterReferenceType(this_, typeName, parentType, interfaces) {
   if (this_.prototype)
     this_.prototype.constructor = this_;
 }
+function Type__HideMembers(prototype) {
+  var keys, i;
+  keys = Object.keys(prototype);
+  for (i = 0; i < keys.length; i++)
+    Object.defineProperty(prototype, keys[i], {
+      "enumerable": false
+    });
+}
 function Type__RegisterStructType(this_, typeName, interfaces) {
   this_.isStruct = true;
   this_.fullName = typeName;
@@ -362,4 +370,5 @@ ptyp_.toLocaleString = function() {
 ptyp_.toString = function() {
   return Type__ToString(this);
 };
+Type__HideMembers(ptyp_);
 Type__RegisterReferenceType(Function, "System.Type", Object, []);

@@ -16,6 +16,13 @@ namespace RealScript
     {
         public static void Main()
         {
+            // A virtual Equals call writes a slot onto Object.prototype; it is not an entry (#179).
+            object any = new object();
+            var empty = new Dictionary();
+            var count = 0;
+            foreach (DictionaryEntry e in empty) count++;
+            Console.WriteLine("empty " + count + (any.Equals(any) ? "" : "!"));
+
             var d = new Dictionary();
             d["a"] = 1;
             d["b"] = "two";
