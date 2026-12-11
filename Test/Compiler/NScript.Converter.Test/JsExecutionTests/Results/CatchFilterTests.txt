@@ -1,0 +1,13 @@
+throwing filter next 2:A
+throwing filter rethrows outer:Aa
+throwing filter nested middle:A boom;finally;
+null filter 2:A
+throwing then true 2:x boom; 3 boom;
+throwing then rethrow outer:Ar
+throwing in loop t0 c1l1 c2l2
+caught inside filter 1:a
+own variable A
+own variable both captured AB
+own pattern variable Anull
+typed miss next A:a B:b Ex:FE
+typed miss rethrows outer:FEf
