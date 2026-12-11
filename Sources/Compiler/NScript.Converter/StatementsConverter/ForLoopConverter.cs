@@ -21,6 +21,63 @@ namespace NScript.Converter.StatementsConverter
     public static class ForLoopConverter
     {
         /// <summary>
+        /// The loops being converted, innermost first, each with the iterator a `continue` in its
+        /// body runs first: a run-scoped loop's, or null.
+        /// </summary>
+        [System.ThreadStatic]
+        private static Stack<Statement> continueIterators;
+
+        /// <summary>
+        /// Converts a loop's body, in which a `continue` runs <paramref name="iterator"/> first.
+        /// A nested loop passes null, so a `continue` in it is plain.
+        /// </summary>
+        internal static T ConvertBody<T>(Statement iterator, Func<T> convert)
+        {
+            (ForLoopConverter.continueIterators ??= new Stack<Statement>()).Push(iterator);
+            try
+            {
+                return convert();
+            }
+            finally
+            {
+                ForLoopConverter.continueIterators.Pop();
+            }
+        }
+
+        /// <summary>
+        /// The statements a `continue` runs before it jumps: a copy of its loop's iterator, or none.
+        /// </summary>
+        internal static JST.Statement ContinueIterator(IMethodScopeConverter converter)
+            => ForLoopConverter.continueIterators?.Count > 0
+                ? StatementConverterBase.Convert(converter, ForLoopConverter.continueIterators.Peek())
+                : null;
+
+        /// <summary>
+        /// The statements of <paramref name="first"/>, then those of <paramref name="last"/>, in one block.
+        /// </summary>
+        internal static JST.ScopeBlock Join(
+            IMethodScopeConverter converter,
+            NScript.Utils.Location location,
+            JST.Statement first,
+            JST.Statement last)
+        {
+            var statements = new List<JST.Statement>();
+            foreach (var statement in new[] { first, last })
+            {
+                if (statement != null && statement.GetType() == typeof(JST.ScopeBlock))
+                {
+                    statements.AddRange(((JST.ScopeBlock)statement).Statements);
+                }
+                else if (statement != null)
+                {
+                    statements.Add(statement);
+                }
+            }
+
+            return new JST.ScopeBlock(location, converter.Scope, statements);
+        }
+
+        /// <summary>
         /// Converts the specified converter.
         /// </summary>
         /// <param name="converter">The converter.</param>
@@ -39,15 +96,31 @@ namespace NScript.Converter.StatementsConverter
                     : null;
                 var condition = ExpressionConverterBase.Convert(converter, forLoop.Condition);
                 var initializer = StatementConverterBase.Convert(converter, forLoop.InitializeStatement);
+                var iterator = StatementConverterBase.Convert(converter, forLoop.IncrementStatement);
+
+                // JavaScript gives the next run its copy of v before `for`'s iterator, so a run-scoped
+                // loop runs its iterator at the end of the body, and before each `continue` of the loop:
+                // `for (let v; condition;) { body; iterator; }`. Unlike C#, a `continue` inside a
+                // try with a finally runs the iterator before the finally.
+                var bodyRunsIterator = forLoop.RunScoped && iterator != null;
+                var body = ForLoopConverter.ConvertBody(
+                    bodyRunsIterator ? forLoop.IncrementStatement : null,
+                    () => StatementConverterBase.Convert(converter, forLoop.Loop));
+                if (bodyRunsIterator)
+                {
+                    body = ForLoopConverter.Join(converter, forLoop.Loop?.Location ?? forLoop.Location, body, iterator);
+                    iterator = null;
+                }
+
                 JST.Statement loop = new JST.ForLoop(
                     forLoop.Location,
                     converter.Scope,
                     condition,
                     runVariables ?? initializer,
-                    StatementConverterBase.Convert(converter, forLoop.IncrementStatement),
-                    StatementConverterBase.Convert(converter, forLoop.Loop));
+                    iterator,
+                    body);
 
-                // `init; for (let v; condition; iterator)`: each run has its own v, as in C#.
+                // `init; for (let v; condition; ...)`: each run has its own v, as in C#.
                 if (runVariables != null && initializer != null)
                 {
                     loop = new JST.ScopeBlock(
@@ -73,6 +146,11 @@ namespace NScript.Converter.StatementsConverter
         /// <param name="forEachLoop">For each loop.</param>
         /// <returns>Converted foreach loop.</returns>
         public static JST.Statement Convert(
+            IMethodScopeConverter converter,
+            ForEachLoop forEachLoop)
+            => ForLoopConverter.ConvertBody(null, () => ForLoopConverter.ConvertForEach(converter, forEachLoop));
+
+        private static JST.Statement ConvertForEach(
             IMethodScopeConverter converter,
             ForEachLoop forEachLoop)
         {

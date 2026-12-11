@@ -30,9 +30,11 @@ namespace NScript.Converter.StatementsConverter
                 ExpressionsConverter.ExpressionConverterBase.Convert(
                     converter,
                     statement.Condition),
-                StatementConverterBase.Convert(
-                    converter,
-                    statement.LoopBlock));
+                ForLoopConverter.ConvertBody(
+                    null,
+                    () => StatementConverterBase.Convert(
+                        converter,
+                        statement.LoopBlock)));
         }
     }
 }
