@@ -11,3 +11,4 @@ own variable both captured AB
 own pattern variable Anull
 typed miss next A:a B:b Ex:FE
 typed miss rethrows outer:FEf
+nested chain in filtered body inner2:i;outer1:A;

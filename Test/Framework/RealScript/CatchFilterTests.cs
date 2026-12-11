@@ -31,6 +31,7 @@ namespace RealScript
             Console.WriteLine("own pattern variable " + OwnPatternVariable());
             Console.WriteLine("typed miss next " + TypedMissNext(new FilterA("a")) + " " + TypedMissNext(new FilterB("b")) + " " + TypedMissNext(new FormatException("f")));
             Console.WriteLine("typed miss rethrows " + TypedMissRethrows());
+            Console.WriteLine("nested chain in filtered body " + NestedChainInFilteredBody());
         }
 
         private static string Kind(Exception e)
@@ -318,6 +319,41 @@ namespace RealScript
             {
                 return "Ex:" + Kind(e);
             }
+        }
+
+        // A filtered chain inside the block of a filtered catch whose lambda captures `e`: the inner filter is
+        // false and its next catch takes the value, the outer block ends as usual, and the outer later catch does not run.
+        private static string NestedChainInFilteredBody()
+        {
+            var r = "";
+            Func<object> saved = null;
+            try
+            {
+                throw new FilterA("o");
+            }
+            catch (FilterA e) when ((saved = () => e) != null)
+            {
+                try
+                {
+                    throw new FilterB("i");
+                }
+                catch (FilterB b) when (b.Message == "no")
+                {
+                    r += "inner1;";
+                }
+                catch (FilterB b)
+                {
+                    r += "inner2:" + b.Message + ";";
+                }
+
+                r += "outer1:" + Kind((Exception)saved()) + ";";
+            }
+            catch (Exception e)
+            {
+                r += "outer2:" + Kind(e) + ";";
+            }
+
+            return r;
         }
 
         private static string TypedMissRethrows()
