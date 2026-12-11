@@ -96,6 +96,20 @@ namespace NScript.Converter.ExpressionsConverter
                 }
             }
 
+            // `o as T?` (N35, #179): a box of T gives its value, anything else null. As<Nullable<T>>
+            // would test for a Nullable, which no value is at run time.
+            if (expression.CheckType == TypeCheckType.AsType
+                && expression.Type is GenericInstanceType nullableType
+                && nullableType.Resolve().IsSameDefinition(converter.ClrKnownReferences.NullableType)
+                && nullableType.GenericArguments[0] is not GenericParameter
+                && !expression.Expression.ResultType.IsValueType)
+            {
+                return TypeCheckConverter.AsNullable(
+                    converter,
+                    nestedExpression,
+                    nullableType.GenericArguments[0]);
+            }
+
             JST.Expression typeReferenceExpression = null;
             TypeDefinition expressionTypeDefinition = expression.Type.Resolve();
 
@@ -208,6 +222,46 @@ namespace NScript.Converter.ExpressionsConverter
                 new JST.Expression[] { nestedExpression },
                 converter,
                 converter.RuntimeManager);
+        }
+
+        // `(t = o, T.IsInstanceOfType(t) ? Unbox(T, t) : null)`.
+        private static JST.Expression AsNullable(
+            IMethodScopeConverter converter,
+            JST.Expression value,
+            TypeReference valueType)
+        {
+            var location = value.Location;
+            var temp = converter.GetTempVariable();
+            JST.Expression TypeExpression()
+                => JST.IdentifierExpression.Create(location, converter.Scope, converter.Resolve(valueType));
+
+            var isInstance = MethodCallExpressionConverter.CreateMethodCallExpression(
+                new MethodCallContext(TypeExpression(), converter.KnownReferences.IsInstanceOfMethod, false),
+                new JST.Expression[] { new JST.IdentifierExpression(temp, converter.Scope) },
+                converter,
+                converter.RuntimeManager);
+            var unbox = MethodCallExpressionConverter.CreateMethodCallExpression(
+                new MethodCallContext(converter.KnownReferences.UnboxMethod, location, converter.Scope),
+                new JST.Expression[] { TypeExpression(), new JST.IdentifierExpression(temp, converter.Scope) },
+                converter,
+                converter.RuntimeManager);
+            converter.ReleaseTempVariable(temp);
+
+            return new JST.ExpressionsList(
+                location,
+                converter.Scope,
+                new JST.BinaryExpression(
+                    location,
+                    converter.Scope,
+                    JST.BinaryOperator.Assignment,
+                    new JST.IdentifierExpression(temp, converter.Scope),
+                    value),
+                new JST.ConditionalOperatorExpression(
+                    location,
+                    converter.Scope,
+                    isInstance,
+                    unbox,
+                    new JST.NullLiteralExpression(converter.Scope)));
         }
 
         private static bool RequireCast(

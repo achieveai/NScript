@@ -33,9 +33,16 @@
         [ScriptName("toString")]
         public extern virtual string ToString();
 
-        [Script("return obj1 === obj2;")]
+        // As .NET for a box: two equal boxes of one type are equal (#179). Other objects compare by
+        // reference, even when they override Equals.
+        [Script("return obj1 === obj2 || obj1 instanceof @{[mscorlib]System.ValueType} && @{[mscorlib]System.Object::BoxEquals([mscorlib]System.Object, [mscorlib]System.Object)}(obj1, obj2);")]
         [IgnoreGenericArguments]
         public extern static bool Equals<T>(T obj1, T obj2);
+
+        private static bool BoxEquals(object box, object other)
+        {
+            return box.Equals(other);
+        }
 
         [EditorBrowsable(EditorBrowsableState.Never)]
         [Script("return this === obj2;")]

@@ -356,8 +356,8 @@ function ArrayG(T, _callStatiConstructor) {
   ptyp_.indexOfa = function ArrayG$1__IndexOfa(item, startIndex) {
     var array, i, element;
     array = this.innerArray;
-    if (startIndex < 0)
-      startIndex = 0;
+    if (startIndex < 0 || startIndex > array.length)
+      throw ArgumentOutOfRangeException_factory("startIndex");
     if (item == null) {
       if (T.isStruct)
         return -1;
@@ -384,9 +384,11 @@ function ArrayG(T, _callStatiConstructor) {
     this.innerArray.sort(compareCallback);
   };
   ptyp_.getValue = function ArrayG$1__GetValue(index) {
+    this.checkIndex(index);
     return Type__BoxTypeInstance(T, this.get_item(index));
   };
   ptyp_.setValue = function ArrayG$1__SetValue(index, value) {
+    this.checkIndex(index);
     if (value == null)
       this.set_item(index, Type__GetDefaultValueStatic(T));
     else if (T.isInstanceOfType(value))
@@ -395,6 +397,10 @@ function ArrayG(T, _callStatiConstructor) {
       this.set_item(index, ArrayG$1_$T$_.boxedValue(value));
     else
       throw InvalidCastException_factorya();
+  };
+  ptyp_.checkIndex = function ArrayG$1__CheckIndex(index) {
+    if (index < 0 || index >= this.innerArray.length)
+      throw IndexOutOfRangeException_factory();
   };
   ptyp_.indexOfb = function ArrayG$1__IndexOfb(item) {
     return NativeArray$1__IndexOf(this.innerArray, item, 0);
