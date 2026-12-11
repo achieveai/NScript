@@ -9,7 +9,7 @@ function Object__BoxEquals(box, other) {
   return box.V_Equals(other);
 }
 function Object__Equalsa(this_, obj2) {
-  return this_ === obj2;
+  return this_ === obj2 || this_ instanceof String && this_.valueOf() === obj2;
 }
 function Object__GetHashCode(this_) {
   return 0;

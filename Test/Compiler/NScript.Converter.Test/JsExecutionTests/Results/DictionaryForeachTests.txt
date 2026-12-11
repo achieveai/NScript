@@ -1,4 +1,5 @@
 empty 0
+primitive equals ynyy
 loop a=1;b=two;
 captured entry ab
 captured body local a!b!
