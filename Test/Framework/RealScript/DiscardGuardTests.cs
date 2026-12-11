@@ -24,6 +24,24 @@ namespace RealScript
         private static string D(object o) { switch (o) { case var _ when G(o): return "g"; default: return "other"; } }
         private static string E(string s) => s switch { _ when s == null => "null", var _ when s.Length > 2 => "long", _ => "short" };
 
+        // The only arm is `_ when g`: a false guard leaves no arm. .NET throws SwitchExpressionException,
+        // NScript InvalidOperationException, its base (#179).
+#pragma warning disable CS8846
+        private static string Only(object o, bool g) => o switch { _ when g => "yes" };
+#pragma warning restore CS8846
+
+        private static string OnlyFalse()
+        {
+            try
+            {
+                return Only(1, false);
+            }
+            catch (InvalidOperationException)
+            {
+                return "throws";
+            }
+        }
+
         // A guard on a constant case label is kept (N25).
         private static int labelCalls;
 
@@ -41,6 +59,7 @@ namespace RealScript
 
         public static void Main()
         {
+            W("only arm " + Only(1, true) + " " + OnlyFalse());
             W("discard " + A("s") + A(1) + A(null));
             W("var discard " + B("s") + B(1) + B(null));
             W("int " + C(9) + C(1));

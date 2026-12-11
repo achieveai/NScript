@@ -45,6 +45,8 @@ namespace NScript.Csc.Lib.Test
         [DataRow("On(p is { N: 1 });", 0)]
         [DataRow("On(p is { N: 1 } && ix is [1]);", 1)]
         [DataRow("Off(p is { N: 1 });", 0)]
+        [DataRow("Off(p is (1, 2));", 0)]
+        [DataRow("Unwritten(p is (1, 2));", 0)]
         [DataRow("var (x, y) = p; (x, y) = (y, x);", 0)]
         [DataRow("bool b = n is > 1 and < 5 or 7 && o is not string && (o is (Probe)) && o is string or Probe;", 0)]
         [DataRow("bool b = o is var _ || n is > 0 or _;", 0)]
@@ -52,37 +54,7 @@ namespace NScript.Csc.Lib.Test
         [DataRow("switch (n) { case 1 when n > 0: break; case (> 3): break; case var z: break; }", 0)]
         public void UnsupportedPatterns_AreErrorsOnTheirLine(string statement, int expected, bool parses = true)
         {
-            TestAssemblyLoader.LoadAssemblies();
-            var source = $$"""
-                using System;
-                using System.Collections.Generic;
-                using System.Diagnostics;
-                public class Probe
-                {
-                    public int N;
-                    public Probe Self => this;
-                    public void Body(Probe p, object o, int[] a, int n, string str, List<int> l, NativeArray<int> na, ByIndex ix, Probe[] ps)
-                    {
-                        {{statement}}
-                    }
-
-                    public void Deconstruct(out int x, out int y) { x = 1; y = 2; }
-                    [Conditional("DROPPED")] public static void Off(bool b) { }
-                    public static void On(bool b) { }
-                }
-
-                public class ByIndex
-                {
-                    public int Length => 0;
-                    public int this[Index i] => 0;
-                }
-                """;
-            var compilation = CSharpCompilation.Create(
-                "PatternProbe",
-                new[] { CSharpSyntaxTree.ParseText(source, path: "Probe.cs") },
-                new[] { MetadataReference.CreateFromFile(Path.Combine(TestResources.FixtureDirectory, "mscorlib.dll")) },
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-
+            var compilation = UnsupportedPatternTests.Compile(statement);
             var diagnostics = SerializationHelper.GetUnsupportedSyntax(compilation).ToArray();
 
             Assert.AreEqual(expected, diagnostics.Length, string.Join(", ", diagnostics.Select(d => d.ToString())));
@@ -104,6 +76,53 @@ namespace NScript.Csc.Lib.Test
                     .Select(d => d.ToString());
                 Assert.AreEqual(string.Empty, string.Join(", ", errors));
             }
+        }
+
+        /// <summary>Each kind of NSC0170 says what to write instead (#179).</summary>
+        [DataTestMethod]
+        [DataRow("bool b = p is (1, 2);", "'when' clause")]
+        [DataRow("int r = (n, n) switch { (1, 2) => 1, _ => 0 };", "'when' clause")]
+        [DataRow("bool b = ix is [1, ..];", "list pattern reads an array")]
+        public void UnsupportedPatterns_SayWhatToWriteInstead(string statement, string advice)
+        {
+            var diagnostic = SerializationHelper.GetUnsupportedSyntax(UnsupportedPatternTests.Compile(statement)).Single();
+
+            StringAssert.Contains(diagnostic.GetMessage(), advice);
+        }
+
+        private static CSharpCompilation Compile(string statement)
+        {
+            TestAssemblyLoader.LoadAssemblies();
+            var source = $$"""
+                using System;
+                using System.Collections.Generic;
+                using System.Diagnostics;
+                public partial class Probe
+                {
+                    public int N;
+                    public Probe Self => this;
+                    public void Body(Probe p, object o, int[] a, int n, string str, List<int> l, NativeArray<int> na, ByIndex ix, Probe[] ps)
+                    {
+                        {{statement}}
+                    }
+
+                    public void Deconstruct(out int x, out int y) { x = 1; y = 2; }
+                    [Conditional("DROPPED")] public static void Off(bool b) { }
+                    partial void Unwritten(bool b);
+                    public static void On(bool b) { }
+                }
+
+                public class ByIndex
+                {
+                    public int Length => 0;
+                    public int this[Index i] => 0;
+                }
+                """;
+            return CSharpCompilation.Create(
+                "PatternProbe",
+                new[] { CSharpSyntaxTree.ParseText(source, path: "Probe.cs") },
+                new[] { MetadataReference.CreateFromFile(Path.Combine(TestResources.FixtureDirectory, "mscorlib.dll")) },
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
         }
     }
 }

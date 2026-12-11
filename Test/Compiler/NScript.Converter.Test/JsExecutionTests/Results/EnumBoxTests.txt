@@ -7,7 +7,7 @@ type yyy
 arm one one one int1 P0
 label one P -
 label text sz-
-equals yynny
+equals yynnyy
 index 1y
 nullable y1
 plus 10
