@@ -46,6 +46,7 @@ namespace NScript.Csc.Lib.Test
         [DataRow("On(p is { N: 1 } && ix is [1]);", 1)]
         [DataRow("Off(p is { N: 1 });", 0)]
         [DataRow("Off(p is (1, 2));", 0)]
+        [DataRow("Unwritten(p is (1, 2));", 0)]
         [DataRow("var (x, y) = p; (x, y) = (y, x);", 0)]
         [DataRow("bool b = n is > 1 and < 5 or 7 && o is not string && (o is (Probe)) && o is string or Probe;", 0)]
         [DataRow("bool b = o is var _ || n is > 0 or _;", 0)]
@@ -96,7 +97,7 @@ namespace NScript.Csc.Lib.Test
                 using System;
                 using System.Collections.Generic;
                 using System.Diagnostics;
-                public class Probe
+                public partial class Probe
                 {
                     public int N;
                     public Probe Self => this;
@@ -107,6 +108,7 @@ namespace NScript.Csc.Lib.Test
 
                     public void Deconstruct(out int x, out int y) { x = 1; y = 2; }
                     [Conditional("DROPPED")] public static void Off(bool b) { }
+                    partial void Unwritten(bool b);
                     public static void On(bool b) { }
                 }
 

@@ -26,9 +26,9 @@ namespace RealScript
 
         // The only arm is `_ when g`: a false guard leaves no arm. .NET throws SwitchExpressionException,
         // NScript InvalidOperationException, its base (#179).
-#pragma warning disable CS8509
+#pragma warning disable CS8846
         private static string Only(object o, bool g) => o switch { _ when g => "yes" };
-#pragma warning restore CS8509
+#pragma warning restore CS8846
 
         private static string OnlyFalse()
         {
