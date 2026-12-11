@@ -1,0 +1,10 @@
+indexof start ArgumentOutOfRange 0 2 -1 ArgumentOutOfRange
+getvalue 3 IndexOutOfRange IndexOutOfRange
+setvalue IndexOutOfRange IndexOutOfRange IndexOutOfRange InvalidCast 1
+enumerator 3;n
+as nullable 1 1 null null null
+equals yynnnyyn
+list 0123-1yn
+ilist 03yn
+remove y20
+int list 11-1-1y

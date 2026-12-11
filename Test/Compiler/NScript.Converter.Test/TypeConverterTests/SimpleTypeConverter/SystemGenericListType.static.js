@@ -15,6 +15,12 @@ function List(T, _callStatiConstructor) {
   List$1_$T$_.op_Implicita = function List$1__op_Implicita(n) {
     return !n ? null : List$1_$T$_.__ctor(n);
   };
+  List$1_$T$_.isBox = function List$1__IsBox(value) {
+    return value instanceof ValueType;
+  };
+  List$1_$T$_.isCompatible = function List$1__IsCompatible(value) {
+    return T.isInstanceOfType(value) || value == null && !T.isStruct;
+  };
   List$1_$T$_.defaultConstructor = function System_Collections_Generic_List$1_factory() {
     var this_;
     this_ = new List$1_$T$_();
@@ -80,11 +86,19 @@ function List(T, _callStatiConstructor) {
     return this.nativeArray;
   };
   ptyp_.indexOf = function List$1__IndexOf(item) {
-    return NativeArray$1__IndexOf(this.nativeArray, item, 0);
+    var array, index, i;
+    array = this.nativeArray;
+    index = NativeArray$1__IndexOf(array, item, 0);
+    if (index >= 0 || !List$1_$T$_.isBox(item))
+      return index;
+    for (i = 0; i < array.length; i++)
+      if (item.V_Equals(Type__BoxTypeInstance(T, array[i])))
+        return i;
+    return -1;
   };
   ptyp_.system__Collections__IList__IndexOf = function List$1__System__Collections__IList__IndexOf(value) {
-    if (value == null && T.isInstanceOfType(value))
-      return NativeArray$1__IndexOf(this.nativeArray, Type__UnBoxTypeInstance(T, value), 0);
+    if (List$1_$T$_.isCompatible(value))
+      return this.indexOf(Type__UnBoxTypeInstance(T, value));
     return -1;
   };
   ptyp_.insert = function List$1__Insert(index, item) {
@@ -154,7 +168,7 @@ function List(T, _callStatiConstructor) {
     this.nativeArray.length = 0;
   };
   ptyp_.contains = function List$1__Contains(item) {
-    return NativeArray$1__IndexOf(this.nativeArray, item, 0) >= 0;
+    return this.indexOf(item) >= 0;
   };
   ptyp_.copyTo = function List$1__CopyTo(arr, index) {
     var nativeArray, length, i;
@@ -181,13 +195,13 @@ function List(T, _callStatiConstructor) {
   };
   ptyp_.remove = function List$1__Remove(item) {
     var index;
-    index = NativeArray$1__IndexOf(this.nativeArray, item, 0);
+    index = this.indexOf(item);
     if (index >= 0)
       NativeArray$1__RemoveAt(this.nativeArray, index);
     return index >= 0;
   };
   ptyp_.system__Collections__IList__Remove = function List$1__System__Collections__IList__Remove(value) {
-    if (value == null && T.isInstanceOfType(value))
+    if (List$1_$T$_.isCompatible(value))
       this.remove(Type__UnBoxTypeInstance(T, value));
   };
   ptyp_.sort = function List$1__Sort(sortFunction) {

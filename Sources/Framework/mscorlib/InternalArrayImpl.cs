@@ -87,13 +87,14 @@ namespace System
         }
 
         // As .NET: null finds a null; a value of another type finds nothing; a box in an object
-        // array is found by Equals, so an equal box of the same type counts.
+        // array is found by Equals, so an equal box of the same type counts. A start outside
+        // [0, Length] throws (#179).
         public override sealed int IndexOf(object item, int startIndex)
         {
             var array = this.innerArray;
-            if (startIndex < 0)
+            if (startIndex < 0 || startIndex > array.Length)
             {
-                startIndex = 0;
+                throw new ArgumentOutOfRangeException("startIndex");
             }
 
             if (item == null)
@@ -148,13 +149,15 @@ namespace System
 
         public override sealed object GetValue(int index)
         {
+            this.CheckIndex(index);
             return this[index];
         }
 
-        // As .NET: null stores the default; a number box widens into a number array; any other
-        // value that is not a T throws before anything is written.
+        // As .NET: an index outside the array throws first; null stores the default; a number box
+        // widens into a number array; any other value that is not a T throws before anything is written.
         public override sealed void SetValue(int index, object value)
         {
+            this.CheckIndex(index);
             if (value == null)
             {
                 this[index] = default(T);
@@ -175,6 +178,15 @@ namespace System
 
         [Script("return typeof value === 'number';")]
         private static extern bool IsNumber(T value);
+
+        // GetValue and SetValue throw IndexOutOfRangeException, as .NET does (#179).
+        private void CheckIndex(int index)
+        {
+            if (index < 0 || index >= this.innerArray.Length)
+            {
+                throw new IndexOutOfRangeException();
+            }
+        }
 
         [Script("return typeof value.@{[mscorlib]System.ValueType::boxedValue} === 'number';")]
         private static extern bool HoldsNumber(object value);

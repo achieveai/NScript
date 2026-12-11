@@ -3,7 +3,10 @@ function Object__GetType(this_) {
   return this_.constructor;
 }
 function Object__Equals(obj1, obj2) {
-  return obj1 === obj2;
+  return obj1 === obj2 || obj1 instanceof ValueType && Object__BoxEquals(obj1, obj2);
+}
+function Object__BoxEquals(box, other) {
+  return box.V_Equals(other);
 }
 function Object__Equalsa(this_, obj2) {
   return this_ === obj2 || this_ instanceof String && this_.valueOf() === obj2;

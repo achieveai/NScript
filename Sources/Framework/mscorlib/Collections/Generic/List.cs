@@ -138,8 +138,27 @@ namespace System.Collections.Generic
         /// </returns>
         public int IndexOf(T item)
         {
-            return this.nativeArray.IndexOf(item, 0);
+            var array = this.nativeArray;
+            int index = array.IndexOf(item, 0);
+            if (index >= 0 || !List<T>.IsBox(item))
+            {
+                return index;
+            }
+
+            // As .NET: a box is found by Equals, so an equal box of the same type counts (#179).
+            for (int i = 0; i < array.Length; i++)
+            {
+                if (item.Equals(array[i]))
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
+
+        [Script("return value instanceof @{[mscorlib]System.ValueType};")]
+        private static extern bool IsBox(T value);
 
         /// <summary>
         /// Index of the given item.
@@ -150,14 +169,17 @@ namespace System.Collections.Generic
         /// </returns>
         int System.Collections.IList.IndexOf(object value)
         {
-            if (value == null
-                && value is T)
+            if (List<T>.IsCompatible(value))
             {
-                return this.nativeArray.IndexOf((T)value, 0);
+                return this.IndexOf((T)value);
             }
 
             return -1;
         }
+
+        // A value an IList method can take as a T: a T, or null when T is not a struct.
+        private static bool IsCompatible(object value)
+            => value is T || (value == null && !typeof(T).IsStruct);
 
         /// <summary>
         /// Inserts.
@@ -336,7 +358,7 @@ namespace System.Collections.Generic
         /// </returns>
         public bool Contains(T item)
         {
-            return this.nativeArray.IndexOf(item, 0) >= 0;
+            return this.IndexOf(item) >= 0;
         }
 
         /// <summary>
@@ -395,7 +417,7 @@ namespace System.Collections.Generic
         /// </returns>
         public bool Remove(T item)
         {
-            int index = this.nativeArray.IndexOf(item, 0);
+            int index = this.IndexOf(item);
             if (index >= 0)
             {
                 this.nativeArray.RemoveAt(index);
@@ -406,8 +428,7 @@ namespace System.Collections.Generic
 
         void IList.Remove(object value)
         {
-            if (value == null
-                && value is T)
+            if (List<T>.IsCompatible(value))
             {
                 this.Remove((T)value);
             }

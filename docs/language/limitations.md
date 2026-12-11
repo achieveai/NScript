@@ -37,6 +37,7 @@ NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code
 | Local functions | ✅ Supported | Including static local functions. |
 | `using` declarations | ❌ Open work | Listed in C# 8 todos. |
 | Nullable reference types (NRT) | ⚠️ Annotation-only | NScript respects `?` for code-gen but does not enforce non-null at runtime. |
+| Nullable value types (`int?`) as a type test | ⚠️ Partial | `o as X?` on an object gives the value of a box of `X`, else `null`, as .NET. With `X` a type parameter (`o as T?`), or the source a `T` that holds a number, it gives `null`. `IList.IndexOf`, `Contains` and `Remove` on a `List<X?>` find nothing. |
 | Default interface methods | ❌ Open work | Listed in C# 8 todos. |
 | `dynamic` | ❌ Not supported | No DLR equivalent on the JS target. Use `[Script]` or `object` casts. |
 | Reflection (`Type.GetMethod`, `Activator.CreateInstance` with args, `RuntimeTypeHandle`) | ❌ Not supported | Limited surface only — `typeof(T)` works for the runtime type model; full reflection does not. See [framework/core.md](../framework/core.md). |
