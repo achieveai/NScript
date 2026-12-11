@@ -77,7 +77,7 @@ namespace RealScript
             Console.WriteLine("arm " + Arm(c) + " " + Arm(v) + " " + Arm(g) + " " + Arm(i1) + " " + Arm(Plain.Zero));
             Console.WriteLine("label " + Label(c) + " " + Label(Plain.Zero) + " " + Label(i1));
             Console.WriteLine("label text " + ZeroLabel("") + ZeroLabel(Plain.Zero) + ZeroLabel(0));
-            Console.WriteLine("equals " + Y(c.Equals(v)) + Y(g.Equals(Plain.One)) + Y(c.Equals(i1)) + Y(i1.Equals(c)) + Y(c.GetHashCode() == v.GetHashCode()));
+            Console.WriteLine("equals " + Y(c.Equals(v)) + Y(g.Equals(Plain.One)) + Y(c.Equals(i1)) + Y(i1.Equals(c)) + Y(c.GetHashCode() == v.GetHashCode()) + Y(c.GetHashCode() != 0));
             var shades = new[] { Plain.Zero, Plain.One };
             Console.WriteLine("index " + shades.IndexOf(Plain.One) + Y(shades.Contains(Plain.Zero)));
             Plain? n = Plain.One;

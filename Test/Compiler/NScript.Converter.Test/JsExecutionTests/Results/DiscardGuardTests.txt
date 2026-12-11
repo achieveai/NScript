@@ -1,3 +1,4 @@
+only arm yes throws
 discard gotherother
 var discard gotherother
 int bigsmall

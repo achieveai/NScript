@@ -45,12 +45,51 @@ namespace NScript.Csc.Lib.Test
         [DataRow("On(p is { N: 1 });", 0)]
         [DataRow("On(p is { N: 1 } && ix is [1]);", 1)]
         [DataRow("Off(p is { N: 1 });", 0)]
+        [DataRow("Off(p is (1, 2));", 0)]
         [DataRow("var (x, y) = p; (x, y) = (y, x);", 0)]
         [DataRow("bool b = n is > 1 and < 5 or 7 && o is not string && (o is (Probe)) && o is string or Probe;", 0)]
         [DataRow("bool b = o is var _ || n is > 0 or _;", 0)]
         [DataRow("if (p is { N: 1 }", 0, false)]
         [DataRow("switch (n) { case 1 when n > 0: break; case (> 3): break; case var z: break; }", 0)]
         public void UnsupportedPatterns_AreErrorsOnTheirLine(string statement, int expected, bool parses = true)
+        {
+            var compilation = UnsupportedPatternTests.Compile(statement);
+            var diagnostics = SerializationHelper.GetUnsupportedSyntax(compilation).ToArray();
+
+            Assert.AreEqual(expected, diagnostics.Length, string.Join(", ", diagnostics.Select(d => d.ToString())));
+            foreach (var diagnostic in diagnostics)
+            {
+                Assert.AreEqual("NSC0170", diagnostic.Id);
+                Assert.AreEqual(DiagnosticSeverity.Error, diagnostic.Severity);
+                StringAssert.StartsWith(diagnostic.ToString(), "Probe.cs(10,");
+            }
+
+            if (expected == 0 && parses)
+            {
+                // The serializer throws on any such pattern that it reads.
+                var (resources, _) = SerializationHelper.InjectIntoCompilation(compilation);
+                using var output = new MemoryStream();
+                var errors = compilation.Emit(output, manifestResources: resources)
+                    .Diagnostics
+                    .Where(d => d.Severity == DiagnosticSeverity.Error)
+                    .Select(d => d.ToString());
+                Assert.AreEqual(string.Empty, string.Join(", ", errors));
+            }
+        }
+
+        /// <summary>Each kind of NSC0170 says what to write instead (#179).</summary>
+        [DataTestMethod]
+        [DataRow("bool b = p is (1, 2);", "'when' clause")]
+        [DataRow("int r = (n, n) switch { (1, 2) => 1, _ => 0 };", "'when' clause")]
+        [DataRow("bool b = ix is [1, ..];", "list pattern reads an array")]
+        public void UnsupportedPatterns_SayWhatToWriteInstead(string statement, string advice)
+        {
+            var diagnostic = SerializationHelper.GetUnsupportedSyntax(UnsupportedPatternTests.Compile(statement)).Single();
+
+            StringAssert.Contains(diagnostic.GetMessage(), advice);
+        }
+
+        private static CSharpCompilation Compile(string statement)
         {
             TestAssemblyLoader.LoadAssemblies();
             var source = $$"""
@@ -77,33 +116,11 @@ namespace NScript.Csc.Lib.Test
                     public int this[Index i] => 0;
                 }
                 """;
-            var compilation = CSharpCompilation.Create(
+            return CSharpCompilation.Create(
                 "PatternProbe",
                 new[] { CSharpSyntaxTree.ParseText(source, path: "Probe.cs") },
                 new[] { MetadataReference.CreateFromFile(Path.Combine(TestResources.FixtureDirectory, "mscorlib.dll")) },
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-
-            var diagnostics = SerializationHelper.GetUnsupportedSyntax(compilation).ToArray();
-
-            Assert.AreEqual(expected, diagnostics.Length, string.Join(", ", diagnostics.Select(d => d.ToString())));
-            foreach (var diagnostic in diagnostics)
-            {
-                Assert.AreEqual("NSC0170", diagnostic.Id);
-                Assert.AreEqual(DiagnosticSeverity.Error, diagnostic.Severity);
-                StringAssert.StartsWith(diagnostic.ToString(), "Probe.cs(10,");
-            }
-
-            if (expected == 0 && parses)
-            {
-                // The serializer throws on any such pattern that it reads.
-                var (resources, _) = SerializationHelper.InjectIntoCompilation(compilation);
-                using var output = new MemoryStream();
-                var errors = compilation.Emit(output, manifestResources: resources)
-                    .Diagnostics
-                    .Where(d => d.Severity == DiagnosticSeverity.Error)
-                    .Select(d => d.ToString());
-                Assert.AreEqual(string.Empty, string.Join(", ", errors));
-            }
         }
     }
 }
