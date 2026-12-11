@@ -30,6 +30,25 @@ namespace RealScript
             object[] all = { Ext.A, x, p };
             Console.WriteLine("array " + (int)(Ext)all[0] + (int)(Ext)all[1] + (int)(Plain)all[2]);
             TestBoxKeepsType(ox);
+            TestRawNumber(RawOne(), RawTwo());
+        }
+
+        [Script("return 1;")]
+        private static extern object RawOne();
+
+        [Script("return 2;")]
+        private static extern object RawTwo();
+
+        private static T Cast<T>(object o) => (T)o;
+
+        // A raw number, as server JSON gives, casts to an enum (#219).
+        private static void TestRawNumber(object one, object two)
+        {
+            Plain? n = (Plain?)one;
+            Console.WriteLine("raw " + (int)(Plain)one + (int)(Ext)two + (int)Cast<Plain>(one) + (int)n);
+            Console.WriteLine("raw equals " + Y((Plain)one == Plain.One) + Y((Ext)two == Ext.B));
+            object boxed = (Plain)one;
+            Console.WriteLine("raw box " + Y(boxed is Plain) + (int)(Plain)boxed);
         }
 
         private static object Box(Plain p) => p;

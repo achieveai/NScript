@@ -11,3 +11,6 @@ equals yynnyy
 index 1y
 nullable y1
 plus 10
+raw 1211
+raw equals yy
+raw box y1
