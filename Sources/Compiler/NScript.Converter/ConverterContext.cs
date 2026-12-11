@@ -1478,6 +1478,15 @@ namespace NScript.Converter
                                 "JSON Type: '{0}' can't have a constructor",
                                 typeDefinition));
                     }
+                    else if (hasPublicFields)
+                    {
+                        // A JSON type keeps fields in a side object that nothing creates for it,
+                        // so field reads, writes and initializers would emit broken JS (#201).
+                        throw new InvalidDataException(
+                            string.Format(
+                                "JSON Type: '{0}' can't have public instance fields; use extern properties ({{ get; set; }}) for its JSON keys.",
+                                typeDefinition));
+                    }
                     else if (baseType == null
                             || (baseKind != TypeKind.JSONType && !baseType.IsSameDefinition(this.ClrKnownReferences.Object)))
                     {

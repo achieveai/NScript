@@ -389,13 +389,13 @@ namespace RealScript
         [JsonType]
         private class JsonA
         {
-            public int Value;
+            public extern int Value { get; set; }
         }
 
         [JsonType]
         private class JsonB
         {
-            public int Value;
+            public extern int Value { get; set; }
         }
     }
 }
