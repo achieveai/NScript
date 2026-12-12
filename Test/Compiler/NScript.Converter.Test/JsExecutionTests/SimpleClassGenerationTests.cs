@@ -160,6 +160,10 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow(TestType.Debug, "OutPassThroughTests", "Main", false, false, true)]
         [DataRow(TestType.Retail, "OutPassThroughTests", "Main", false, false, false)]
         [DataRow(TestType.Retail, "OutPassThroughTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "NamedArgumentTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "NamedArgumentTests", "Main", false, false, true)]
+        [DataRow(TestType.Retail, "NamedArgumentTests", "Main", false, false, false)]
+        [DataRow(TestType.Retail, "NamedArgumentTests", "Main", false, false, true)]
         public void TestMcs(
             TestType testType,
             string className,

@@ -1,0 +1,30 @@
+indexer set 0,5,0,0 crs01
+indexer get 5 crg01
+indexer += 0,5,7,0 crg10s10
+indexer receiver 0,6,7,0 mcrg01s01
+indexer constants 6 g01
+indexer initializer 0,4,0,0 s01
+indexer later reads earlier 0,6,9,0 i 1 s10
+static method -7 ba
+instance method -7 ba
+default skipped 303 ca
+delegate -7 ba
+local function -7 ba
+constructor 1,2 yx
+constructor with initializer 1,2,3 yxz
+constructor constants with initializer 1,2,3 
+ref 6 b
+out 6 b
+params array 1:2:7 af
+initializer effects 0,6,0,0 kncrvs01
+indexer set value 3 3,6,9,0 crvs00
+value changes a later index 3 3,3,9,0 j 1 cs01
+indexer += field argument 3,13,9,0 g01s01
+constructor ref with initializer 6 1 b
+constructor ref field with initializer 4 bo
+constructor out with initializer 6 2 b
+constructor out native field 6 gets 0 bo
+exception order null 
+exception order constructor null 
+exception order assignment null 
+constructor ref null null 
