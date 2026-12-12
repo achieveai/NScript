@@ -179,9 +179,14 @@ if ((string)JSON.Parse(s).Type == "Todo") { ... }
 
 `obj is IFoo` where `IFoo` is `[PseudoInterfaceType]` is always `true` (or `obj != null`) — there's no runtime metadata to test. Don't pivot logic on pseudo-interface checks.
 
-### `extern` properties / methods only — no bodies
+### Native members are `extern`; managed members live in the side object
 
-`[ImportedType]` and `[JsonType]` types' members must be `extern`. The compiler can't emit a body for a member of a type it doesn't allocate or own. Trying to add a body produces a converter error.
+A member that maps to native JS must be `extern`: a `[JsonType]` JSON key, or an `[ImportedType]` property, method or event. There is no body to emit. A plain member compiles to direct access (`obj.name`, `obj.doThing(x)`). Two kinds go through generated helpers instead:
+
+- A property, parameter or return type that NScript wraps (an array or `List<T>`, for example). The helper converts between the native array and the wrapper, as `TestImportedType__get_TheArray` and `TestImportedType__ProcessData` do.
+- An imported event. `add_`/`remove_` helpers call `EventBinder`.
+
+A member with a body is a managed member, not a native one. It compiles to a helper that takes the object as `this_`. Its private fields, and the backing field of a non-`extern` auto-property, live in the hidden side object described in the next section. A facade with managed members still needs at least one `extern` member: with none, the converter rejects it (`does not have any extern member`). So adding `public string Name { get; set; }` without `extern` next to other `extern` members compiles, but never reads or writes the JSON key `name`, and `JSON.stringify` skips it. Managed members must not be virtual. A `virtual` or `override` member, a constructor body, or a non-private instance field is a converter error. `TestJsonType.js`, `TestImportedType.js` and `PsudoTypeSimple.js` in `ImportedTypeConverterTest` pin the emitted JS.
 
 ### No non-private instance fields on a `[JsonType]`
 
