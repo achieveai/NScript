@@ -4,10 +4,24 @@
       trc1
       .intField
   ,
-    PlusAssignment l:False rt:System.Int32
-      PropertyReference
-        trc1
-        .IntProperty
+    Comma l:False rt:System.Int32
+      Comma l:False rt:System.Int32
+        Assignment l:False rt:System.Int32
+          $t1
+        ,
+          Plus l:False rt:System.Int32
+            PropertyReference
+              trc1
+              .IntProperty
+          ,
+            I32 10
+      ,
+        Assignment l:False rt:System.Int32
+          PropertyReference
+            trc1
+            .IntProperty
+        ,
+          $t1
     ,
-      I32 10;
+      $t1;
 }

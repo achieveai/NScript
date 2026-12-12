@@ -272,6 +272,8 @@
             ? (ExpressionSer)Visit(node.Right, arg)
             : IsExtensionProperty(node.Left)
             ? ExtensionPropertyAssignment(node, arg)
+            : !node.IsRef && IsSetterTarget(node.Left) && !ReferenceEquals(node, statementExpression)
+            ? AssignmentValue(node, arg)
             : new BinaryExpression
             {
                 Left = (ExpressionSer)Visit(node.Left, arg),
@@ -298,6 +300,15 @@
                     arg);
             }
 
+            return AssignmentValue(node, arg);
+        }
+
+        /// <summary>
+        /// <c>x = v</c> used as a value, where the write is a setter call:
+        /// <c>(t = v, set(x, t), t)</c> (#226).
+        /// </summary>
+        private ExpressionSer AssignmentValue(BoundAssignmentOperator node, SerializationContext arg)
+        {
             var effects = new List<ExpressionSer>();
             var access = SpillTarget(node.Left, effects, HasEffects(node.Right), arg);
             // The setter can change what the right side reads, so only a
@@ -1079,6 +1090,25 @@
                         || typeMask == BinaryOperatorKind.StringAndObject
                         || typeMask == BinaryOperatorKind.ObjectAndString)))
             {
+                // A setter call has no value: used as a value, the new value goes into a temp (#226).
+                if (IsSetterTarget(node.Left) && !ReferenceEquals(node, statementExpression))
+                {
+                    return AssignBack(
+                        node,
+                        node.Left,
+                        node.Right,
+                        false,
+                        read => new BinaryExpression
+                        {
+                            IsLifted = isLifted,
+                            Left = read,
+                            Right = (ExpressionSer)Visit(node.Right, arg),
+                            Operator = (int)GetNScriptOperator(op),
+                            Location = node.Syntax.Location.GetSerLoc()
+                        },
+                        arg);
+                }
+
                 return VisitTargetOnce(
                     node,
                     node.Left,
@@ -1613,13 +1643,26 @@
             if (typeMask == UnaryOperatorKind.UserDefined)
             { return UserDefinedIncrement(node, arg); }
 
-            if (IsExtensionProperty(node.Operand))
-            {
-                if (typeMask > UnaryOperatorKind.Bool && typeMask != UnaryOperatorKind.Enum)
-                { throw new NotImplementedException(); }
+            var isExtension = IsExtensionProperty(node.Operand);
 
-                RequireIdentity(node.OperandConversion, node);
-                RequireIdentity(node.ResultConversion, node);
+            // A setter call has no value: a used prefix value goes into a temp (#226). Stage 2
+            // already keeps a postfix value.
+            var keepPrefixValue = !isExtension
+                && !IsPostfix(node)
+                && (typeMask <= UnaryOperatorKind.Bool || typeMask == UnaryOperatorKind.Enum)
+                && IsSetterTarget(node.Operand)
+                && !ReferenceEquals(node, statementExpression);
+
+            if (isExtension || keepPrefixValue)
+            {
+                if (isExtension)
+                {
+                    if (typeMask > UnaryOperatorKind.Bool && typeMask != UnaryOperatorKind.Enum)
+                    { throw new NotImplementedException(); }
+
+                    RequireIdentity(node.OperandConversion, node);
+                    RequireIdentity(node.ResultConversion, node);
+                }
 
                 var opKind = node.OperatorKind & UnaryOperatorKind.OpMask;
                 var isIncrement = opKind == UnaryOperatorKind.PrefixIncrement
@@ -1867,6 +1910,10 @@
                     indices = array.Indices;
                     break;
 
+                // `x[^i]` reads x.Count, a call: the offset always goes into a temp (#228).
+                case BoundImplicitIndexerAccess implicitIndex when IsFromEndTarget(implicitIndex):
+                    return true;
+
                 default:
                     return false;
             }
@@ -1972,6 +2019,24 @@
                     };
                     break;
 
+                // `x[^i]` is `x[i.GetOffset(x.Count)]`: the receiver, the index, then Count, once (#228).
+                case BoundImplicitIndexerAccess implicitIndex when IsFromEndTarget(implicitIndex):
+                    var fromEndReceiver = Once(implicitIndex.Receiver, effects, stable && !HasEffects(implicitIndex.Argument), arg);
+                    var getOffset = ResolveGetOffset((NamedTypeSymbol)implicitIndex.Argument.Type);
+                    var offset = NewTemp(getOffset.ReturnType, arg);
+                    effects.Add(Assign(
+                        offset(),
+                        IndexOffset(
+                            implicitIndex.Receiver.Type,
+                            fromEndReceiver(),
+                            (ExpressionSer)Visit(implicitIndex.Argument, arg),
+                            getOffset,
+                            location,
+                            arg),
+                        target));
+                    read = () => IndexedElement(implicitIndex.Receiver.Type, fromEndReceiver(), offset(), location, arg);
+                    break;
+
                 default:
                     throw new NotSupportedException(
                         $"A compound assignment to '{target.Syntax}' is not supported, at {target.Syntax.Location}.");
@@ -1980,9 +2045,32 @@
             return new TargetAccess
             {
                 Read = read,
-                Write = value => Assign(read(), value, target)
+                Write = value => Assign(read(), value, target),
+                WriteIsCall = IsSetterTarget(target)
             };
         }
+
+        /// <summary>
+        /// True when writing <paramref name="target"/> may call a setter, which has no value:
+        /// a property, an indexer, or <c>x[^i]</c> on one. A <c>?.</c> receiver is left as it is.
+        /// </summary>
+        private static bool IsSetterTarget(BoundExpression target)
+            => target switch
+            {
+                BoundPropertyAccess { PropertySymbol: var property } access
+                    => !property.IsExtensionBlockMember() && access.ReceiverOpt is not BoundConditionalReceiver,
+                BoundIndexerAccess indexer => indexer.ReceiverOpt is not BoundConditionalReceiver,
+                BoundImplicitIndexerAccess implicitIndex => IsFromEndTarget(implicitIndex)
+                    && implicitIndex.Receiver is not BoundConditionalReceiver
+                    && implicitIndex.Receiver.Type is not ArrayTypeSymbol,
+                _ => false
+            };
+
+        /// <summary>
+        /// <c>x[^i]</c> through an <c>int</c> indexer, which NScript lowers to <c>x[i.GetOffset(x.Count)]</c>.
+        /// </summary>
+        private static bool IsFromEndTarget(BoundImplicitIndexerAccess implicitIndex)
+            => implicitIndex.Argument.Type is NamedTypeSymbol argType && IsSystemIndex(argType);
 
         /// <summary>
         /// Readers for <paramref name="parts"/>, in order. A part that a later
@@ -2264,33 +2352,67 @@
             LocationSer location,
             SerializationContext arg)
         {
-            var receiverType = node.Receiver.Type;
-            var receiverExpr = (ExpressionSer)Visit(node.Receiver, arg);
-            var indexExpr = (ExpressionSer)Visit(node.Argument, arg);
+            // The receiver is read for the element and for Count: one with side effects goes
+            // into a temp first, so it runs once (#228).
+            var effects = new List<ExpressionSer>();
+            var receiver = HasEffects(node.Receiver)
+                    && node.Receiver is not (BoundConditionalReceiver or BoundValuePlaceholderBase)
+                ? Once(node.Receiver, effects, false, arg)
+                : SharedReader((ExpressionSer)Visit(node.Receiver, arg));
+            var offset = IndexOffset(
+                node.Receiver.Type,
+                receiver(),
+                (ExpressionSer)Visit(node.Argument, arg),
+                ResolveGetOffset(indexType),
+                location,
+                arg);
 
-            var lengthOrCountExpr = BuildLengthOrCountAccess(receiverType, receiverExpr, location, arg);
-            var getOffset = ResolveGetOffset(indexType);
+            effects.Add(IndexedElement(node.Receiver.Type, receiver(), offset, location, arg));
+            return Sequence(effects, node);
+        }
 
-            var offsetCall = new MethodCallExpression
+        private static Func<ExpressionSer> SharedReader(ExpressionSer expression) => () => expression;
+
+        /// <summary>
+        /// <c>index.GetOffset(receiver.Length)</c>, or <c>.Count</c>.
+        /// </summary>
+        private static ExpressionSer IndexOffset(
+            TypeSymbol receiverType,
+            ExpressionSer receiver,
+            ExpressionSer index,
+            MethodSymbol getOffset,
+            LocationSer location,
+            SerializationContext arg)
+            => new MethodCallExpression
             {
                 Location = location,
                 Method = arg.SymbolSerializer.GetMethodSpecId(getOffset),
-                Instance = indexExpr,
+                Instance = index,
                 Arguments = new List<MethodCallArg>
                 {
-                    new MethodCallArg { Value = lengthOrCountExpr },
+                    new MethodCallArg { Value = BuildLengthOrCountAccess(receiverType, receiver, location, arg) },
                 },
             };
 
+        /// <summary>
+        /// Element <paramref name="offset"/> of an array, or of a receiver with an <c>int</c> indexer.
+        /// </summary>
+        private static ExpressionSer IndexedElement(
+            TypeSymbol receiverType,
+            ExpressionSer receiver,
+            ExpressionSer offset,
+            LocationSer location,
+            SerializationContext arg)
+        {
             if (receiverType is ArrayTypeSymbol)
             {
                 return new ElementAccessExpression
                 {
                     Location = location,
-                    Left = receiverExpr,
+                    Left = receiver,
                     Arguments = new List<MethodCallArg>
                     {
-                        new MethodCallArg { Value = offsetCall },
+                        new MethodCallArg { Value = offset },
                     },
                 };
             }
@@ -2307,10 +2429,10 @@
             return new IndexExpression
             {
                 Property = arg.SymbolSerializer.GetPropertySpecId(indexerProp),
-                Instance = receiverExpr,
+                Instance = receiver,
                 Arguments = new List<MethodCallArg>
                 {
-                    new MethodCallArg { Value = offsetCall },
+                    new MethodCallArg { Value = offset },
                 },
             };
         }
@@ -3261,7 +3383,9 @@
             };
 
         public override AstBase VisitNullCoalescingAssignmentOperator(BoundNullCoalescingAssignmentOperator node, SerializationContext arg)
-            => VisitTargetOnce(
+            => IsSetterTarget(node.LeftOperand) || IsExtensionProperty(node.LeftOperand)
+            ? CoalesceToSetter(node, arg)
+            : VisitTargetOnce(
                 node,
                 node.LeftOperand,
                 left => new NullCoalescingAssignmentSer
@@ -3271,6 +3395,37 @@
                     Right = (ExpressionSer)Visit(node.RightOperand, arg)
                 },
                 arg);
+
+        /// <summary>
+        /// <c>x ??= v</c> on a property or an indexer is <c>x ?? (x = v)</c>: the getter runs
+        /// once, and the setter only when the value is null (#227). Used as a value, the new
+        /// value goes into a temp, since a setter call has none.
+        /// </summary>
+        private ExpressionSer CoalesceToSetter(BoundNullCoalescingAssignmentOperator node, SerializationContext arg)
+        {
+            var effects = new List<ExpressionSer>();
+            var access = SpillTarget(node.LeftOperand, effects, HasEffects(node.RightOperand), arg);
+            var right = (ExpressionSer)Visit(node.RightOperand, arg);
+            ExpressionSer assign;
+            if (ReferenceEquals(node, statementExpression) || !access.WriteIsCall)
+            { assign = access.Write(right); }
+            else
+            {
+                var value = NewTemp(node.Type, arg);
+                assign = Sequence(
+                    new List<ExpressionSer> { Assign(value(), right, node), access.Write(value()), value() },
+                    node);
+            }
+
+            effects.Add(new NullCoalescingOperatorSer
+            {
+                Location = node.Syntax.GetSerLoc(),
+                Left = access.Read(),
+                Right = assign,
+                Type = arg.SymbolSerializer.GetTypeSpecId(node.Type)
+            });
+            return Sequence(effects, node);
+        }
 
         public override AstBase VisitObjectCreationExpression(BoundObjectCreationExpression node, SerializationContext arg)
         {
