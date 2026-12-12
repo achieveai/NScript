@@ -41,3 +41,7 @@ rebind ^1 += 4 a4- b1- caga2sa2
 rebind ^next = 0 a7- b1- xcasa3
 rebind ^next read 1 a1- b1- xcaga3
 rebind ^next += 3 a3- b1- xcaga3sa3
+ref ^next 1,2,7 9,9 x
+ref array ^ 1,56,7 Ai5Ai2i6
+captured ^next = a7- b1- xcasa3
+captured ^next += 9 a9- b1- xcaga3sa3

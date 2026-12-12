@@ -2415,7 +2415,8 @@
         /// <summary>
         /// <c>x[^i]</c> whose receiver must go into a temp first: it has side effects, or the
         /// index has side effects that could reassign it before Count is read (C# reads Count
-        /// on the receiver it already evaluated).
+        /// on the receiver it already evaluated). A lambda can reassign a local, so a local is
+        /// spilled too.
         /// </summary>
         private static bool IsSpilledFromEnd(BoundExpression expression)
             => expression is BoundImplicitIndexerAccess implicitIndex
@@ -2424,8 +2425,7 @@
                 && (HasEffects(implicitIndex.Receiver)
                     || (IndexHasEffects(implicitIndex.Argument)
                         && implicitIndex.Receiver.ConstantValueOpt == null
-                        && implicitIndex.Receiver is not (BoundThisReference or BoundBaseReference)
-                        && !IsUnchangedByCalls(implicitIndex.Receiver)));
+                        && implicitIndex.Receiver is not (BoundThisReference or BoundBaseReference)));
 
         /// <summary>
         /// <c>^n</c> runs code only when <c>n</c> does; any other index, when it has effects.

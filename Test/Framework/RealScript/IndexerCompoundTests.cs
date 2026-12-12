@@ -105,6 +105,7 @@ namespace RealScript
             CoalesceAssign();
             FromEnd();
             Rebind();
+            RefFromEnd();
         }
 
         /// <summary>
@@ -382,6 +383,73 @@ namespace RealScript
             var a2 = ++GetArray(arr)[^1];
             Console.WriteLine("array ^ " + a1 + "," + a2 + " " + arr[0] + "," + arr[1] + "," + arr[2] + " " + log);
             log = "";
+        }
+
+        private static int[] arrCurrent;
+
+        private static int[] arrSpare;
+
+        /// <summary>
+        /// <c>ref x[^i]</c>: the address is of the element C# chose, and the parts run in
+        /// argument order.
+        /// </summary>
+        private static void RefFromEnd()
+        {
+            var first = new int[] { 1, 2, 3 };
+            arrCurrent = first;
+            arrSpare = new int[] { 9, 9 };
+            SetRef(ref arrCurrent[^NextArray()]);
+            Console.WriteLine("ref ^next " + Join(first) + " " + Join(arrSpare) + " " + log);
+            log = "";
+
+            var arr = new int[] { 1, 2, 3 };
+            SetRef(ref GetArray(arr)[^1]);
+            SetPair(Index(5), ref GetArray(arr)[^Index(2)], Index(6));
+            Console.WriteLine("ref array ^ " + Join(arr) + " " + log);
+            log = "";
+
+            // A lambda reassigns the local: C# reads Count on the box it already chose.
+            var cur = new Box("a");
+            var other = new Box("b");
+            var firstBox = cur;
+            cur.Size = 4;
+            Func<int> next = () => { log += "x"; cur = other; return 1; };
+            cur[^next()] = 7;
+            Console.WriteLine("captured ^next = " + firstBox.Dump() + " " + other.Dump() + " " + log);
+            log = "";
+
+            cur = firstBox;
+            var r = cur[^next()] += 2;
+            Console.WriteLine("captured ^next += " + r + " " + firstBox.Dump() + " " + other.Dump() + " " + log);
+            log = "";
+        }
+
+        private static int NextArray()
+        {
+            log += "x";
+            arrCurrent = arrSpare;
+            return 1;
+        }
+
+        private static void SetRef(ref int value)
+        {
+            value = 7;
+        }
+
+        private static void SetPair(int a, ref int value, int b)
+        {
+            value = a * 10 + b;
+        }
+
+        private static string Join(int[] values)
+        {
+            var text = "";
+            for (var i = 0; i < values.Length; i++)
+            {
+                text += (i == 0 ? "" : ",") + values[i];
+            }
+
+            return text;
         }
 
         private static int[] GetArray(int[] array)
