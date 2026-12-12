@@ -261,6 +261,8 @@ function Type__LegacyValue(instance) {
 function Type__UnBoxTypeInstance(type, instance) {
   if (type.isNullable && instance === null)
     return null;
+  else if ((type.isEnum || type.isNullable) && typeof instance !== "object")
+    return instance;
   else if (type.isStruct)
     return instance.boxedValue;
   else
