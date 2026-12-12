@@ -47,6 +47,10 @@ namespace RazorSkinParser.Test
 
         /// <summary>As <see cref="Build(RazorTemplatingPlugin, ClrContext, ConverterContext)"/>, with the caller's scope manager.</summary>
         public static string Build(RazorTemplatingPlugin plugin, ClrContext clrContext, RuntimeScopeManager runtimeScopeManager)
+            => BuildWithMap(plugin, clrContext, runtimeScopeManager).Js;
+
+        /// <summary>As <see cref="Build(RazorTemplatingPlugin, ClrContext, RuntimeScopeManager)"/>, with the source map JSON.</summary>
+        public static (string Js, string Map) BuildWithMap(RazorTemplatingPlugin plugin, ClrContext clrContext, RuntimeScopeManager runtimeScopeManager)
         {
             plugin.Initialize(clrContext, runtimeScopeManager);
             plugin.GetMethodsToEmitPass1();
@@ -57,8 +61,8 @@ namespace RazorSkinParser.Test
                 serializer.Write(statement);
             }
 
-            serializer.Write(writer);
-            return writer.ToString();
+            var map = serializer.WriteWithMap(writer, "skins.js");
+            return (writer.ToString(), map.ToString());
         }
     }
 }
