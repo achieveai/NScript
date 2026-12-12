@@ -1894,15 +1894,26 @@ namespace JsCsc.Lib
 
                 if (argObject.IsByRef)
                 {
-                    rv[iArg] = new LoadAddressExpression(
-                        _clrContext,
-                        rv[iArg].Location,
-                        rv[iArg]);
+                    rv[iArg] = AddressOf(rv[iArg]);
                 }
             }
 
             return rv;
         }
+
+        /// <summary>
+        /// The address of <c>(a, b)</c> is <c>(a, &amp;b)</c>: the earlier parts run where the
+        /// argument is, and only the last part, the variable, is addressed (#228).
+        /// </summary>
+        private Expression AddressOf(Expression expression)
+            => expression is BinaryExpression { Operator: BinaryOperator.Comma } sequence
+                ? new BinaryExpression(
+                    _clrContext,
+                    sequence.Location,
+                    sequence.Left,
+                    AddressOf(sequence.Right),
+                    BinaryOperator.Comma)
+                : new LoadAddressExpression(_clrContext, expression.Location, expression);
 
         private Location LocFromJObject(Serialization.AstBase jObject)
         {

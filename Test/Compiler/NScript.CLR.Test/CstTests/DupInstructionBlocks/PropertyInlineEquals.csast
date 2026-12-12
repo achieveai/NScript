@@ -4,14 +4,29 @@
       referenceClass
       .intField
   ,
-    Assignment l:False rt:System.Int32
-      PropertyReference
-        referenceClass
-        .IntProperty
+    Comma l:False rt:System.Int32
+      Comma l:False rt:System.Int32
+        Comma l:False rt:System.Int32
+          Assignment l:False rt:RealScript.TestReferenceClass
+            $t1
+          ,
+            referenceClass
+        ,
+          Assignment l:False rt:System.Int32
+            $t2
+          ,
+            FieldReference
+              PropertyReference
+                referenceClass
+                .Property
+              .intField
+      ,
+        Assignment l:False rt:System.Int32
+          PropertyReference
+            $t1
+            .IntProperty
+        ,
+          $t2
     ,
-      FieldReference
-        PropertyReference
-          referenceClass
-          .Property
-        .intField;
+      $t2;
 }

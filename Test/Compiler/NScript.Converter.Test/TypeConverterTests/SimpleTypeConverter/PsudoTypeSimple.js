@@ -25,9 +25,10 @@ function PsudoUsage__M1(t) {
   return TestImportedType__ProcessData(t, List_$Int32$_.__ctor(TestImportedType__get_TheArray(t)));
 }
 function PsudoUsage__TestImportedGeneric(tmp) {
+  var $24t1, $24t2;
   if (tmp() == null) {
     tmp.set_Something(ImportedGeneric$1__get_TheArray(tmp).get_item(0));
-    return tmp(tmp.get_Something());
+    return $24t1 = tmp, $24t2 = tmp.get_Something(), $24t1($24t2), $24t2;
   }
   else if (tmp().length == 10) {
     tmp.set_Something(RealScript.ImportedGeneric.hasSomething());

@@ -89,19 +89,11 @@ namespace NScript.Converter.ExpressionsConverter
                     throw new ArgumentOutOfRangeException();
             }
 
-            JST.Expression expr = null;
-            if (!expression.IsLifted)
-            {
-                expr = ExpressionConverterBase.Convert(
-                    converter,
-                    expression.Expression);
-            }
-            else
-            {
-                expr = ExpressionConverterBase.Convert(
-                    converter,
-                    ((FromNullable)expression.Expression).InnerExpression);
-            }
+            JST.Expression expr = ExpressionConverterBase.Convert(
+                converter,
+                expression.Expression is FromNullable fromNullable
+                    ? fromNullable.InnerExpression
+                    : expression.Expression);
 
             JST.IdentifierExpression identExpr = expr as JST.IdentifierExpression;
             JST.Expression valueExpression = expr;
@@ -136,6 +128,7 @@ namespace NScript.Converter.ExpressionsConverter
             }
             else
             {
+                // (tmp = get()) === null ? null : tmp + 1
                 valueExpression = new JST.ConditionalOperatorExpression(
                     location,
                     scope,
@@ -146,7 +139,14 @@ namespace NScript.Converter.ExpressionsConverter
                         valueExpression,
                         new JST.NullLiteralExpression(scope)),
                     new JST.NullLiteralExpression(scope),
-                    identExpr);
+                    new JST.BinaryExpression(
+                        location,
+                        scope,
+                        isIncrement ? JST.BinaryOperator.Plus : JST.BinaryOperator.Minus,
+                        identExpr,
+                        new JST.NumberLiteralExpression(
+                            scope,
+                            1)));
             }
 
             var writerExpression = BinaryExpressionConverter.GetWriteFunction(
