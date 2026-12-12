@@ -183,9 +183,9 @@ if ((string)JSON.Parse(s).Type == "Todo") { ... }
 
 `[ImportedType]` and `[JsonType]` types' members must be `extern`. The compiler can't emit a body for a member of a type it doesn't allocate or own. Trying to add a body produces a converter error.
 
-### No public fields on a `[JsonType]`
+### No non-private instance fields on a `[JsonType]`
 
-A JSON key is an `extern` property: `public extern string Name { get; set; }` reads and writes `obj.name`. A non-private instance field (public, internal or protected) is a build error. With only fields the message is `JSON Type: '...' can't have non-private instance fields`; with an `extern` property as well it is `Imported Type: '...' can not have fields`. NScript keeps fields of these types in a hidden side object that nothing creates for a JSON record, so `new Dto { Name = "x" }` gave JS that does not load and `dto.Name = "x"` threw a `TypeError` (#201). A private field still compiles.
+A JSON key is an `extern` property: `public extern string Name { get; set; }` reads and writes `obj.name`. A non-private instance field (public, internal or protected) is a build error. With only fields the message is `JSON Type: '...' can't have non-private instance fields`; with an `extern` property as well it is `Imported Type: '...' can not have fields`. NScript keeps fields of these types in a hidden side object. Plain JSON construction does not create it; a managed member can create it lazily when it runs. So `new Dto { Name = "x" }` gave JS that does not load and `dto.Name = "x"` threw a `TypeError` (#201). A private field still compiles.
 
 ### `[JsonType]` properties named with `[PreserveCase]` to match server payload
 

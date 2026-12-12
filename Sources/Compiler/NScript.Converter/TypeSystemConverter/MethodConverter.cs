@@ -277,10 +277,12 @@ namespace NScript.Converter.TypeSystemConverter
                 recorder = null;
                 if (!(ex is ApplicationException))
                 {
+                    // Keep the cause in the message: MSBuild shows only its first line.
                     throw new ApplicationException(
                         string.Format(
-                            "Error hit when converting {0} method",
-                            this.methodDefinition),
+                            "Error hit when converting {0} method: {1}",
+                            this.methodDefinition,
+                            ex.Message),
                         ex);
                 }
 

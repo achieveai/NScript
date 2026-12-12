@@ -6,8 +6,8 @@ namespace NScript.Converter.Test.TypeConverterTests
     using Mono.Cecil;
 
     /// <summary>
-    /// A [JsonType] keeps fields in a hidden side object that nothing creates for it, so a
-    /// non-private field gave bad JS (#201). The compiler now stops with an error instead.
+    /// A [JsonType] keeps fields in a hidden side object that plain JSON construction does not
+    /// create, so a non-private field gave bad JS (#201). The compiler now stops with an error instead.
     /// </summary>
     [TestClass]
     public class JsonTypeFieldTests
@@ -23,7 +23,8 @@ namespace NScript.Converter.Test.TypeConverterTests
 
             var error = Assert.ThrowsException<InvalidDataException>(() => context.GetTypeKind(dto));
             StringAssert.Contains(error.Message, "Fixtures201.Dto");
-            StringAssert.Contains(error.Message, "extern");
+            StringAssert.Contains(error.Message, "non-private instance fields");
+            StringAssert.Contains(error.Message, "use extern properties");
         }
 
         [DataTestMethod]
