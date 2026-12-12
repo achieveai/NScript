@@ -629,6 +629,39 @@ namespace Sunlight.Framework.Test
             });
         }
 
+        // #215: the browser calls a FileReader handler with a ProgressEvent. The events give the
+        // handler the reader and that event, as XMLHttpRequest's do.
+        [Test]
+        public static void FileReaderEventsGetTheReaderAndProgressEvent(Assert assert)
+        {
+            var done = assert.Async(2);
+            var reader = new FileReader();
+            var seen = "";
+            reader.OnLoadStart += (r, e) => seen += r == reader && e.Total == 3 ? "start;" : "start?;";
+            reader.OnProgress += (r, e) => seen += r == reader && e.Loaded == 3 ? "progress;" : "progress?;";
+            reader.OnLoad += (r, e) =>
+            {
+                seen += r == reader && e.LengthComputable ? "load;" : "load?;";
+                assert.StrictEqual((string)r.Result, "abc", "the reader holds the text");
+            };
+            reader.OnLoadEnd += (r, e) =>
+            {
+                assert.StrictEqual(seen + (r == reader ? "end" : "end?"), "start;progress;load;end", "each handler gets the reader and the event");
+                done();
+            };
+            reader.ReadAsBinaryString(DomBindingsTests.MakeTextFile("a.txt", "abc"));
+
+            var aborted = new FileReader();
+            aborted.OnLoadStart += (r, e) => r.Abort();
+            aborted.OnAbort += (r, e) =>
+            {
+                assert.StrictEqual(r, aborted, "OnAbort gets the reader");
+                assert.IsTrue(DomBindingsTests.IsProgressEvent(e), "OnAbort gets the progress event");
+                done();
+            };
+            aborted.ReadAsBinaryString(DomBindingsTests.MakeTextFile("b.txt", "abc"));
+        }
+
         // The type is read inside the delegate, so one bad name does not hide the others.
         private static void CheckConstructor(Assert assert, string tag, string typeName, Func<Type> getType)
         {
@@ -677,6 +710,12 @@ namespace Sunlight.Framework.Test
 
         [Script("return new @:File([], name);")]
         private static extern File MakeFile(string name);
+
+        [Script("return new @:File([text], name);")]
+        private static extern File MakeTextFile(string name, string text);
+
+        [Script("return e instanceof @:ProgressEvent;")]
+        private static extern bool IsProgressEvent(object e);
 
         [Script("return new @:Event(name);")]
         private static extern Event MakeEvent(string name);
