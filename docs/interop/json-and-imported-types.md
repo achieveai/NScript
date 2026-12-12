@@ -181,9 +181,12 @@ if ((string)JSON.Parse(s).Type == "Todo") { ... }
 
 ### Native members are `extern`; managed members live in the side object
 
-A member that maps to native JS must be `extern`: a `[JsonType]` JSON key, or an `[ImportedType]` property, method or event. The compiler emits a direct access (`obj.name`, `obj.processData(...)`) and has no body to emit.
+A member that maps to native JS must be `extern`: a `[JsonType]` JSON key, or an `[ImportedType]` property, method or event. There is no body to emit. A plain member compiles to direct access (`obj.name`, `obj.doThing(x)`). Two kinds go through generated helpers instead:
 
-A member with a body is a managed member, not a native one. It compiles to a helper that takes the object as `this_`. Its private fields, and the backing field of a non-`extern` auto-property, live in the hidden side object described in the next section. So `public string Name { get; set; }` without `extern` compiles, but never reads or writes the JSON key `name`, and `JSON.stringify` skips it. Managed members must not be virtual. A `virtual` or `override` member, a constructor body, or a non-private instance field is a converter error. `TestJsonType.js` and `TestImportedType.js` in `ImportedTypeConverterTest` pin the emitted JS.
+- A property, parameter or return type that NScript wraps (an array or `List<T>`, for example). The helper converts between the native array and the wrapper, as `TestImportedType__get_TheArray` and `TestImportedType__ProcessData` do.
+- An imported event. `add_`/`remove_` helpers call `EventBinder`.
+
+A member with a body is a managed member, not a native one. It compiles to a helper that takes the object as `this_`. Its private fields, and the backing field of a non-`extern` auto-property, live in the hidden side object described in the next section. A facade with managed members still needs at least one `extern` member: with none, the converter rejects it (`does not have any extern member`). So adding `public string Name { get; set; }` without `extern` next to other `extern` members compiles, but never reads or writes the JSON key `name`, and `JSON.stringify` skips it. Managed members must not be virtual. A `virtual` or `override` member, a constructor body, or a non-private instance field is a converter error. `TestJsonType.js`, `TestImportedType.js` and `PsudoTypeSimple.js` in `ImportedTypeConverterTest` pin the emitted JS.
 
 ### No non-private instance fields on a `[JsonType]`
 
