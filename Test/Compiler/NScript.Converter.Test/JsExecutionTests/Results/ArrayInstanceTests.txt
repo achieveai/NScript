@@ -5,5 +5,7 @@ reverse 2,1,9,
 values 1 x b
 setvalue 0,2,0,
 untyped 1 3 3
+string copyto null a=1 b=2
+number copyto null 3=30 4=40
 enum array 00 light
 enum default 0 0
