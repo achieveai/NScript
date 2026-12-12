@@ -2206,7 +2206,7 @@
         /// order into temps, to be passed in parameter order (#229). Only a constant or
         /// <c>this</c> is read again, or a local or a parameter that nothing after it can
         /// change. A <c>ref</c> or <c>out</c> argument keeps its storage: only the parts of
-        /// its address go into temps.
+        /// its address go into temps, and the address is read where C# takes it.
         /// </summary>
         private List<Func<ExpressionSer>> WrittenOrder(
             MethodSymbol method,
@@ -2221,9 +2221,17 @@
                     var refKind = method.Parameters[argsToParams[i]].RefKind;
                     if (refKind is RefKind.Ref or RefKind.Out or RefKind.RefReadOnly)
                     {
-                        return argument is BoundFieldAccess or BoundArrayAccess
-                            ? SpillTarget(argument, effects, true, arg).Read
-                            : () => (ExpressionSer)Visit(argument, arg);
+                        if (argument is not (BoundFieldAccess or BoundArrayAccess))
+                        { return () => (ExpressionSer)Visit(argument, arg); }
+
+                        // C# takes the address here: a null receiver or array throws before
+                        // the later arguments run, so read it once at this point.
+                        var access = SpillTarget(argument, effects, true, arg);
+                        if (argument is BoundArrayAccess
+                            || argument is BoundFieldAccess { FieldSymbol.IsStatic: false, ReceiverOpt: not BoundThisReference })
+                        { effects.Add(access.Read()); }
+
+                        return access.Read;
                     }
 
                     var stable = !laterEffects && !arguments.Skip(i + 1).Any(HasEffects);

@@ -104,14 +104,73 @@ namespace RealScript
                 var e1 = pair[b: none.Next, a: (Pair)wrong];
                 Show("exception order none");
             }
-            catch (InvalidCastException)
+            catch (Exception e)
             {
-                Show("exception order cast");
+                Show("exception order " + Kind(e));
             }
-            catch (Exception)
+
+            try
             {
-                Show("exception order null");
+                new Duo(b: none.Next, a: (Pair)wrong) { Z = 1 };
+                Show("exception order constructor none");
             }
+            catch (Exception e)
+            {
+                Show("exception order constructor " + Kind(e));
+            }
+
+            // The last index fails before the right side does.
+            try
+            {
+                var e2 = pair[b: pair, a: none.Next] = (Pair)wrong;
+                Show("exception order assignment none");
+            }
+            catch (Exception e)
+            {
+                Show("exception order assignment " + Kind(e));
+            }
+
+            // A ref to a field of null fails where it is written, before later arguments run.
+            Cell missing = null;
+            try
+            {
+                new Bumper(target: ref missing.Value, by: V("b", 4)) { Z = 1 };
+                Show("constructor ref null none");
+            }
+            catch (Exception e)
+            {
+                Show("constructor ref null " + Kind(e));
+            }
+        }
+
+        /// <summary>
+        /// A bad cast or a null read. NScript throws a bare string for a bad cast, which has no
+        /// message; .NET's message says "cast".
+        /// </summary>
+        private static string Kind(Exception e)
+        {
+            var message = e.Message;
+            return string.IsNullOrEmpty(message) || message.ToLower().IndexOf("cast") >= 0 ? "cast" : "null";
+        }
+
+        private class Duo
+        {
+            public Duo(Pair a, Pair b)
+            {
+                log += "d";
+            }
+
+            public int Z { get; set; }
+        }
+
+        private class Bumper
+        {
+            public Bumper(int by, ref int target)
+            {
+                target += by;
+            }
+
+            public int Z { get; set; }
         }
 
         private class Cell
@@ -129,7 +188,11 @@ namespace RealScript
         {
             public Pair Next = null;
 
-            public int this[Pair a, Pair b] => 1;
+            public Pair this[Pair a, Pair b]
+            {
+                get { return a; }
+                set { log += "s"; }
+            }
         }
 
         private static int[] Numbers(string name, int[] values)

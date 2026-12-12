@@ -24,3 +24,6 @@ constructor ref with initializer 6 1 b
 constructor ref field with initializer 4 bo
 constructor out with initializer 6 2 b
 exception order null 
+exception order constructor null 
+exception order assignment null 
+constructor ref null null 
