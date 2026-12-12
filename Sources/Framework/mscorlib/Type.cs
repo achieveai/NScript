@@ -544,12 +544,12 @@
         [Script(@"return instance instanceof @{[mscorlib]System.Enum} ? instance.@{[mscorlib]System.ValueType::boxedValue} : instance;")]
         private extern static object LegacyValue(object instance);
 
-        // An enum or nullable may arrive unboxed, as a raw number from JSON: it is already the value (#219).
+        // A box is an object. A value that is not, such as a raw number or bool from JSON, is already
+        // the value (#219, #232).
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsNullable} && instance === null) {
               return null;
-            } else if ((type.@{[mscorlib]System.Type::IsEnum} || type.@{[mscorlib]System.Type::IsNullable})
-                && typeof instance !== ""object"") {
+            } else if (typeof instance !== ""object"") {
               return instance;
             } else if (type.@{[mscorlib]System.Type::IsStruct}) {
               return instance.@{[mscorlib]System.ValueType::boxedValue};
