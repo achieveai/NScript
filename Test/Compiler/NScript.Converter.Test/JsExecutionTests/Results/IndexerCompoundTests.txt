@@ -24,4 +24,5 @@ value used lifted null,2,5 5 gVsVgVsVsVgVsVgVsVgVsVgV
 ^i ++ 1,3,13 Ri2cg1s1
 ^1 *= value 26 1,3,26 Rcg2s2
 ^3 read 1 Rcg0
+^2 = 1,7,26 Rcs1
 list ^1 0,7 LL

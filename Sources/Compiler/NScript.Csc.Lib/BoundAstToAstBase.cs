@@ -272,7 +272,8 @@
             ? (ExpressionSer)Visit(node.Right, arg)
             : IsExtensionProperty(node.Left)
             ? ExtensionPropertyAssignment(node, arg)
-            : !node.IsRef && IsSetterTarget(node.Left) && !ReferenceEquals(node, statementExpression)
+            : !node.IsRef && IsSetterTarget(node.Left)
+                && (!ReferenceEquals(node, statementExpression) || node.Left is BoundImplicitIndexerAccess)
             ? AssignmentValue(node, arg)
             : new BinaryExpression
             {
@@ -305,12 +306,20 @@
 
         /// <summary>
         /// <c>x = v</c> used as a value, where the write is a setter call:
-        /// <c>(t = v, set(x, t), t)</c> (#226).
+        /// <c>(t = v, set(x, t), t)</c> (#226). As a statement (only <c>x[^i] = v</c> comes
+        /// here), the parts of <c>x</c> still go into temps, as a read of <c>x[^i]</c> does,
+        /// but no value is kept.
         /// </summary>
         private ExpressionSer AssignmentValue(BoundAssignmentOperator node, SerializationContext arg)
         {
             var effects = new List<ExpressionSer>();
             var access = SpillTarget(node.Left, effects, HasEffects(node.Right), arg);
+            if (ReferenceEquals(node, statementExpression))
+            {
+                effects.Add(access.Write((ExpressionSer)Visit(node.Right, arg)));
+                return Sequence(effects, node);
+            }
+
             // The setter can change what the right side reads, so only a
             // constant is read again after it.
             var value = Once(node.Right, effects, false, arg);

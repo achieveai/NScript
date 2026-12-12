@@ -192,6 +192,10 @@ namespace RealScript
             Console.WriteLine("^3 read " + read + " " + log);
             log = "";
 
+            GetRow(row)[^2] = 7;
+            Console.WriteLine("^2 = " + row.Dump() + " " + log);
+            log = "";
+
             var list = new System.Collections.Generic.List<int>();
             list.Add(1);
             list.Add(2);
