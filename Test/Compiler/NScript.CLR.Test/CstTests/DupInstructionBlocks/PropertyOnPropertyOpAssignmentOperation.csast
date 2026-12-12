@@ -1,10 +1,16 @@
 ﻿ParamBlock(RealScript.TestReferenceClass trc1, System.Int32 i2) ExplicitBlock {
-  MulAssignment l:False rt:System.Int32
-    PropertyReference
+  Comma l:False rt:System.Int32
+    Assignment l:False rt:RealScript.TestReferenceClass
+      $t1
+    ,
       PropertyReference
         trc1
         .Property
-      .IntProperty
   ,
-    i2;
+    MulAssignment l:False rt:System.Int32
+      PropertyReference
+        $t1
+        .IntProperty
+    ,
+      i2;
 }

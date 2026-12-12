@@ -6,10 +6,16 @@
         .Property
       .intField
   ,
-    PostIncrement, is:False
-      PropertyReference
+    Comma l:False rt:System.Int32
+      Assignment l:False rt:RealScript.TestReferenceClass
+        $t1
+      ,
         PropertyReference
           referenceClass
           .Property
-        .IntProperty;
+    ,
+      PostIncrement, is:False
+        PropertyReference
+          $t1
+          .IntProperty;
 }
