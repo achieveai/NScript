@@ -261,12 +261,20 @@ function Type__LegacyValue(instance) {
 function Type__UnBoxTypeInstance(type, instance) {
   if (type.isNullable && instance === null)
     return null;
-  else if ((type.isEnum || type.isNullable) && typeof instance !== "object")
-    return instance;
+  else if (typeof instance !== "object")
+    return Type__RawValue(type, instance);
   else if (type.isStruct)
     return instance.boxedValue;
   else
     return instance;
+}
+function Type__RawValue(type, instance) {
+  if (!type.isStruct || type.isNullable || typeof instance === typeof type.getDefaultValue())
+    return instance;
+  return Type__InvalidRawValue(type);
+}
+function Type__InvalidRawValue(type) {
+  throw InvalidCastException_factory("Unable to cast a raw value to " + type.fullName + ".");
 }
 function Type__GetDefaultConstructor(type) {
   if (type.isStruct)
