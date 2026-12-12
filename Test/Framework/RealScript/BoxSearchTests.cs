@@ -12,7 +12,7 @@ namespace RealScript
     /// <summary>
     /// Array and list searches, GetValue / SetValue bounds, `as T?` and object.Equals on boxes (#179).
     /// Expected output is .NET 8's, with the .NET Array.IndexOf / SetValue(value, index) calls in place
-    /// of NScript's instance IndexOf and SetValue(index, value).
+    /// of NScript's instance IndexOf and SetValue(value, index).
     /// </summary>
     public static class BoxSearchTests
     {
@@ -24,7 +24,7 @@ namespace RealScript
             Array a = arr;
             Console.WriteLine("indexof start " + T(() => a.IndexOf(1, -1)) + " " + T(() => a.IndexOf(1, 0)) + " " + T(() => a.IndexOf(3, 2)) + " " + T(() => a.IndexOf(1, 3)) + " " + T(() => a.IndexOf(1, 4)));
             Console.WriteLine("getvalue " + T(() => a.GetValue(2)) + " " + T(() => a.GetValue(3)) + " " + T(() => a.GetValue(-1)));
-            Console.WriteLine("setvalue " + T(() => { a.SetValue(-1, 1); return "set"; }) + " " + T(() => { a.SetValue(3, 1); return "set"; }) + " " + T(() => { a.SetValue(7, "bad"); return "set"; }) + " " + T(() => { a.SetValue(0, "bad"); return "set"; }) + " " + arr[0]);
+            Console.WriteLine("setvalue " + T(() => { a.SetValue(1, -1); return "set"; }) + " " + T(() => { a.SetValue(1, 3); return "set"; }) + " " + T(() => { a.SetValue("bad", 7); return "set"; }) + " " + T(() => { a.SetValue("bad", 0); return "set"; }) + " " + arr[0]);
 
             var enumerator = ((Array)new[] { 3 }).GetEnumerator();
             var seen = "";

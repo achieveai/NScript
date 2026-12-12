@@ -123,7 +123,7 @@ namespace System.Collections.Generic
             ArrayG<string> keys = (ArrayG<string>)this.Keys;
             for (int i = 0; i < keys.Length; i++)
             {
-                array.SetValue(i + index, new KeyValuePair<string, TValue>(keys[i], this[keys[i]]));
+                array.SetValue(new KeyValuePair<string, TValue>(keys[i], this[keys[i]]), i + index);
             }
         }
 

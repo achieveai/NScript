@@ -382,7 +382,7 @@ namespace System.Collections.Generic
             var length = nativeArray.Length;
             for (int i = 0; i < length; i++)
             {
-                array.SetValue(i + index, nativeArray[i]);
+                array.SetValue(nativeArray[i], i + index);
             }
         }
 

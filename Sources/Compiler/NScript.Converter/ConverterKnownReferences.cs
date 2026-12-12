@@ -2103,8 +2103,8 @@ namespace NScript.Converter
                         "SetValue",
                         this.ClrReferences.Void,
                         this.ClrReferences.SystemArray,
-                        this.ClrReferences.Int32,
-                        this.ClrReferences.Object);
+                        this.ClrReferences.Object,
+                        this.ClrReferences.Int32);
                 }
 
                 return this.arraySetValue;
@@ -2319,8 +2319,8 @@ namespace NScript.Converter
                         "SetValue",
                         this.ClrReferences.Void,
                         this.ArrayImplBase,
-                        this.ClrReferences.Int32,
-                        this.ClrReferences.Object);
+                        this.ClrReferences.Object,
+                        this.ClrReferences.Int32);
                 }
 
                 return this.arrayImplSetValue;

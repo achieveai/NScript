@@ -33,8 +33,12 @@ namespace RealScript
             copy.Reverse();
             Console.WriteLine("reverse " + Join(copy));
             var letters = (string[])words.Clone();
-            letters.SetValue(1, "x");
+            letters.SetValue("x", 1);
             Console.WriteLine("values " + numbers.GetValue(1) + " " + letters[1] + " " + words[1]);
+            // SetValue takes the value, then the index, as .NET does (#216).
+            var slots = new int[3];
+            slots.SetValue(2, 1);
+            Console.WriteLine("setvalue " + Join(slots));
             Console.WriteLine("untyped " + untyped.IndexOf(1) + " " + untyped.Length + " " + ((int[])untyped.Clone()).Length);
 
             var shades = new Shade[2];

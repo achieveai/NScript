@@ -182,7 +182,7 @@ function List(T, _callStatiConstructor) {
     nativeArray = this.nativeArray;
     length = nativeArray.length;
     for (i = 0; i < length; i++)
-      array.sv(i + index, Type__BoxTypeInstance(T, nativeArray[i]));
+      array.sv(Type__BoxTypeInstance(T, nativeArray[i]), i + index);
   };
   ptyp_.system__Collections__ICollection__get_IsSynchronized = function List$1__System__Collections__ICollection__get_IsSynchronized() {
     return false;
