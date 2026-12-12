@@ -514,7 +514,7 @@ namespace NScript.RazorSkin.CodeGen
                     // Property nodes may carry the topology's internal "X" / "!X" mini-format
                     // (bare dependency name), which only TryBuildResolvedPropertyGetter knows.
                     // Everything else (bare loop variable, literals, static Type.Member) is C#.
-                    return TryBuildResolvedPropertyGetter(getterExpression)
+                    return TryBuildResolvedPropertyGetter(getterExpression, GetterLocation(nodeIndex))
                         ?? BuildBindingExpressionGetter(getterExpression, GetterLocation(nodeIndex));
                 }
 
@@ -538,8 +538,9 @@ namespace NScript.RazorSkin.CodeGen
         }
 
         /// <summary>
-        /// The template location of graph node <paramref name="nodeIndex"/> for diagnostics, or
-        /// the template's fallback location when the IR had none.
+        /// The template location of graph node <paramref name="nodeIndex"/>, or the template's
+        /// fallback location when the IR had none. The node's getter function maps to it, so a
+        /// breakpoint in the getter shows the binding's own template line.
         /// </summary>
         private Location GetterLocation(int nodeIndex)
             => _topology.GetterLocations?[nodeIndex] ?? _fallbackLocation;
@@ -548,9 +549,9 @@ namespace NScript.RazorSkin.CodeGen
         /// Builds <c>function(dc, tp) { return &lt;expr&gt;; }</c> for a C# binding expression.
         /// Every name is resolved through <see cref="ResolveBindingPath"/>; unsupported
         /// forms throw <see cref="RazorSubControlDiagnosticException"/> (build error) at
-        /// <paramref name="diagnosticLocation"/>.
+        /// <paramref name="location"/>, which the function also maps to.
         /// </summary>
-        private Expression BuildBindingExpressionGetter(string csharpExpression, Location diagnosticLocation)
+        private Expression BuildBindingExpressionGetter(string csharpExpression, Location location)
         {
             var getterScope = new IdentifierScope(_scope, new[] { "dc", "tp" }, false);
             var body = BindingExpressionConverter.Convert(
@@ -558,11 +559,11 @@ namespace NScript.RazorSkin.CodeGen
                 getterScope,
                 segments => ResolveBindingPath(segments, getterScope),
                 (receiver, method, arguments) => ResolveInvocation(receiver, method, arguments, getterScope),
-                diagnosticLocation);
+                location);
 
-            var fn = new FunctionExpression(_fallbackLocation, _scope, getterScope,
+            var fn = new FunctionExpression(location, _scope, getterScope,
                 getterScope.ParameterIdentifiers, null);
-            fn.AddStatement(new ReturnStatement(_fallbackLocation, getterScope, body));
+            fn.AddStatement(new ReturnStatement(location, getterScope, body));
             return fn;
         }
 
@@ -832,7 +833,7 @@ namespace NScript.RazorSkin.CodeGen
         /// Returns: function(dc) { return dc.get_propStr1(); } with all identifiers resolved.
         /// Returns null if the property cannot be resolved (falls back to raw string).
         /// </summary>
-        private Expression TryBuildResolvedPropertyGetter(string propertyName)
+        private Expression TryBuildResolvedPropertyGetter(string propertyName, Location location)
         {
             if (_clrContext == null || string.IsNullOrEmpty(_modelTypeName))
                 return null;
@@ -902,8 +903,8 @@ namespace NScript.RazorSkin.CodeGen
             }
 
             // Wrap in: function(dc) { return <expr>; }
-            var fn = new FunctionExpression(_fallbackLocation, _scope, getterScope, getterScope.ParameterIdentifiers, null);
-            fn.AddStatement(new ReturnStatement(_fallbackLocation, getterScope, currentExpr));
+            var fn = new FunctionExpression(location, _scope, getterScope, getterScope.ParameterIdentifiers, null);
+            fn.AddStatement(new ReturnStatement(location, getterScope, currentExpr));
             return fn;
         }
 
@@ -1457,13 +1458,13 @@ namespace NScript.RazorSkin.CodeGen
                         methodCall = new MethodCallExpression(null, innerScope, methodAccess, eParam, evParam);
                     }
 
-                    var innerFn = new FunctionExpression(_fallbackLocation, outerScope, innerScope,
+                    var innerFn = new FunctionExpression(eventLocation, outerScope, innerScope,
                         innerScope.ParameterIdentifiers, null);
-                    innerFn.AddStatement(new ExpressionStatement(_fallbackLocation, innerScope, methodCall));
+                    innerFn.AddStatement(new ExpressionStatement(eventLocation, innerScope, methodCall));
 
-                    var outerFn = new FunctionExpression(_fallbackLocation, _scope, outerScope,
+                    var outerFn = new FunctionExpression(eventLocation, _scope, outerScope,
                         outerScope.ParameterIdentifiers, null);
-                    outerFn.AddStatement(new ReturnStatement(_fallbackLocation, outerScope, innerFn));
+                    outerFn.AddStatement(new ReturnStatement(eventLocation, outerScope, innerFn));
                     return outerFn;
                 }
 
@@ -1481,7 +1482,7 @@ namespace NScript.RazorSkin.CodeGen
             var lambdaArrow = parentInvocation.IndexOf("=>", StringComparison.Ordinal);
             if (lambdaArrow >= 0)
                 parentInvocation = parentInvocation.Substring(lambdaArrow + 2).Trim();
-            var parentMethodResult = TryEmitParentMethodInvocation(parentInvocation);
+            var parentMethodResult = TryEmitParentMethodInvocation(parentInvocation, eventLocation);
             if (parentMethodResult != null)
                 return parentMethodResult;
 
@@ -1515,13 +1516,13 @@ namespace NScript.RazorSkin.CodeGen
                         methodCall = new MethodCallExpression(null, innerScope, methodAccess);
                     }
 
-                    var innerFn = new FunctionExpression(_fallbackLocation, outerScope, innerScope,
+                    var innerFn = new FunctionExpression(eventLocation, outerScope, innerScope,
                         innerScope.ParameterIdentifiers, null);
-                    innerFn.AddStatement(new ExpressionStatement(_fallbackLocation, innerScope, methodCall));
+                    innerFn.AddStatement(new ExpressionStatement(eventLocation, innerScope, methodCall));
 
-                    var outerFn = new FunctionExpression(_fallbackLocation, _scope, outerScope,
+                    var outerFn = new FunctionExpression(eventLocation, _scope, outerScope,
                         outerScope.ParameterIdentifiers, null);
-                    outerFn.AddStatement(new ReturnStatement(_fallbackLocation, outerScope, innerFn));
+                    outerFn.AddStatement(new ReturnStatement(eventLocation, outerScope, innerFn));
                     return outerFn;
                 }
             }
@@ -1658,7 +1659,7 @@ namespace NScript.RazorSkin.CodeGen
         /// Generated JS: function(dc) { return function(e, ev) { dc[0].method(dc[2], e, ev); }; }
         /// where dc[0] = parent DataContext (tuple element 0), dc[2] = loop item (tuple element 2).
         /// </summary>
-        private Expression TryEmitParentMethodInvocation(string handlerExpression)
+        private Expression TryEmitParentMethodInvocation(string handlerExpression, Location location)
         {
             // Only applies inside foreach item templates with a known model type
             if (!IsItemGraph || string.IsNullOrEmpty(_rootModelTypeName) || _clrContext == null)
@@ -1732,13 +1733,13 @@ namespace NScript.RazorSkin.CodeGen
                 methodCall = new MethodCallExpression(null, innerScope, methodAccess, itemAccess, eParam, evParam);
             }
 
-            var innerFn = new FunctionExpression(_fallbackLocation, outerScope, innerScope,
+            var innerFn = new FunctionExpression(location, outerScope, innerScope,
                 innerScope.ParameterIdentifiers, null);
-            innerFn.AddStatement(new ExpressionStatement(_fallbackLocation, innerScope, methodCall));
+            innerFn.AddStatement(new ExpressionStatement(location, innerScope, methodCall));
 
-            var outerFn = new FunctionExpression(_fallbackLocation, _scope, outerScope,
+            var outerFn = new FunctionExpression(location, _scope, outerScope,
                 outerScope.ParameterIdentifiers, null);
-            outerFn.AddStatement(new ReturnStatement(_fallbackLocation, outerScope, innerFn));
+            outerFn.AddStatement(new ReturnStatement(location, outerScope, innerFn));
             return outerFn;
         }
 

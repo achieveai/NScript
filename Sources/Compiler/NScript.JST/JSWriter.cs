@@ -853,11 +853,13 @@ namespace NScript.JST
                     ? ((GenericStrToken)token).OriginalName
                     : null;
 
+                // Razor template locations use 0-based columns; a node at column 0 would map
+                // to column -1, which is not a valid source position.
                 sink.AddSource(
                     state.Line,
                     state.Column,
                     lastLocation.StartLine - 1,
-                    lastLocation.StartColumn - 1,
+                    Math.Max(0, lastLocation.StartColumn - 1),
                     lastLocation.FileName,
                     originalName);
             }
