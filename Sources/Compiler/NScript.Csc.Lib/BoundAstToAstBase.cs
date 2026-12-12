@@ -2413,14 +2413,27 @@
         private static Func<ExpressionSer> SharedReader(ExpressionSer expression) => () => expression;
 
         /// <summary>
-        /// <c>x[^i]</c> whose receiver has side effects, so a read of it puts the receiver
-        /// into a temp first.
+        /// <c>x[^i]</c> whose receiver must go into a temp first: it has side effects, or the
+        /// index has side effects that could reassign it before Count is read (C# reads Count
+        /// on the receiver it already evaluated).
         /// </summary>
         private static bool IsSpilledFromEnd(BoundExpression expression)
             => expression is BoundImplicitIndexerAccess implicitIndex
                 && IsFromEndTarget(implicitIndex)
                 && implicitIndex.Receiver is not (BoundConditionalReceiver or BoundValuePlaceholderBase)
-                && HasEffects(implicitIndex.Receiver);
+                && (HasEffects(implicitIndex.Receiver)
+                    || (IndexHasEffects(implicitIndex.Argument)
+                        && implicitIndex.Receiver.ConstantValueOpt == null
+                        && implicitIndex.Receiver is not (BoundThisReference or BoundBaseReference)
+                        && !IsUnchangedByCalls(implicitIndex.Receiver)));
+
+        /// <summary>
+        /// <c>^n</c> runs code only when <c>n</c> does; any other index, when it has effects.
+        /// </summary>
+        private static bool IndexHasEffects(BoundExpression index)
+            => index is BoundFromEndIndexExpression fromEnd
+                ? HasEffects(fromEnd.Operand)
+                : HasEffects(index);
 
         /// <summary>
         /// <c>index.GetOffset(receiver.Length)</c>, or <c>.Count</c>.

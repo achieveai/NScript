@@ -38,3 +38,6 @@ rebind index += 3 a3- b1- ga1sa1
 rebind ^1 = 0 a7- b1- casa2
 rebind ^1 = value 8 a8- b1- casa2
 rebind ^1 += 4 a4- b1- caga2sa2
+rebind ^next = 0 a7- b1- xcasa3
+rebind ^next read 1 a1- b1- xcaga3
+rebind ^next += 3 a3- b1- xcaga3sa3

@@ -259,6 +259,29 @@ namespace RealScript
             Reset();
             var r7 = current[end] += 3;
             Rebound("rebind ^1 +=", r7);
+
+            // The index moves the receiver to a shorter box: C# reads Count on the first one.
+            Reset();
+            boxA.Size = 4;
+            current[^Next()] = 7;
+            Rebound("rebind ^next =", 0);
+
+            Reset();
+            boxA.Size = 4;
+            var r8 = current[^Next()];
+            Rebound("rebind ^next read", r8);
+
+            Reset();
+            boxA.Size = 4;
+            var r9 = current[^Next()] += 2;
+            Rebound("rebind ^next +=", r9);
+        }
+
+        private static int Next()
+        {
+            log += "x";
+            current = spare;
+            return 1;
         }
 
         private static void Reset()
@@ -282,6 +305,8 @@ namespace RealScript
 
             private int number = 1;
 
+            public int Size = 3;
+
             private string text;
 
             public Box(string name)
@@ -303,7 +328,7 @@ namespace RealScript
 
             public int Count
             {
-                get { log += "c" + name; current = spare; return 3; }
+                get { log += "c" + name; current = spare; return Size; }
             }
 
             public int this[int i]
