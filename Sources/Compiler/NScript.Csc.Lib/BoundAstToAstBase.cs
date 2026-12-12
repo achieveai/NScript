@@ -2202,6 +2202,18 @@
                 || argument is BoundThisReference or BoundLocal or BoundParameter;
 
         /// <summary>
+        /// A type that stands for a JavaScript object ([Extended], [ImportedType], [JsonType],
+        /// [PseudoInterfaceType], or one with extern members): its fields can be accessors.
+        /// </summary>
+        private static bool IsNativeType(NamedTypeSymbol type)
+            => type.GetAttributes().Any(attribute => attribute.AttributeClass.ToDisplayString()
+                    is "System.Runtime.CompilerServices.ExtendedAttribute"
+                    or "System.Runtime.CompilerServices.ImportedTypeAttribute"
+                    or "System.Runtime.CompilerServices.JsonTypeAttribute"
+                    or "System.Runtime.CompilerServices.PseudoInterfaceTypeAttribute")
+                || type.GetMembers().OfType<MethodSymbol>().Any(method => method.IsExtern);
+
+        /// <summary>
         /// Readers for <paramref name="arguments"/> named out of order, evaluated in written
         /// order into temps, to be passed in parameter order (#229). Only a constant or
         /// <c>this</c> is read again, or a local or a parameter that nothing after it can
@@ -2225,10 +2237,14 @@
                         { return () => (ExpressionSer)Visit(argument, arg); }
 
                         // C# takes the address here: a null receiver or array throws before
-                        // the later arguments run, so read it once at this point.
+                        // the later arguments run, so read it once at this point. A field of a
+                        // native type may be a JS accessor, whose getter must not run: it is not
+                        // read, and fails only when written.
                         var access = SpillTarget(argument, effects, true, arg);
                         if (argument is BoundArrayAccess
-                            || argument is BoundFieldAccess { FieldSymbol.IsStatic: false, ReceiverOpt: not BoundThisReference })
+                            || (argument is BoundFieldAccess { FieldSymbol: var field, ReceiverOpt: not BoundThisReference }
+                                && !field.IsStatic
+                                && !IsNativeType(field.ContainingType)))
                         { effects.Add(access.Read()); }
 
                         return access.Read;

@@ -23,6 +23,7 @@ indexer += field argument 3,13,9,0 g01s01
 constructor ref with initializer 6 1 b
 constructor ref field with initializer 4 bo
 constructor out with initializer 6 2 b
+constructor out native field 6 gets 0 bo
 exception order null 
 exception order constructor null 
 exception order assignment null 

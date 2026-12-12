@@ -95,6 +95,12 @@ namespace RealScript
             var setter = new Setter(by: V("b", 5), output: out var o2) { Z = 2 };
             Show("constructor out with initializer " + o2 + " " + setter.Z);
 
+            // A native field can be a JS accessor: an out argument writes it and never reads it.
+            var native = NamedArgumentNative.Create();
+            new Setter(by: V("b", 5), output: out Of(native).Value) { Z = 2 };
+            var gets = NamedArgumentNative.Gets(native);
+            Show("constructor out native field " + native.Value + " gets " + gets);
+
             // The first argument as written throws first: a null read before a bad cast.
             var pair = new Pair();
             Pair none = null;
@@ -182,6 +188,12 @@ namespace RealScript
         {
             log += "o";
             return cell;
+        }
+
+        private static NamedArgumentNative Of(NamedArgumentNative native)
+        {
+            log += "o";
+            return native;
         }
 
         private class Pair
