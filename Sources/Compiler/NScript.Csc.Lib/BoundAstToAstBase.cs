@@ -272,8 +272,9 @@
             ? (ExpressionSer)Visit(node.Right, arg)
             : IsExtensionProperty(node.Left)
             ? ExtensionPropertyAssignment(node, arg)
-            : !node.IsRef && IsSetterTarget(node.Left)
-                && (!ReferenceEquals(node, statementExpression) || node.Left is BoundImplicitIndexerAccess)
+            : !node.IsRef
+                && ((IsSetterTarget(node.Left) && !ReferenceEquals(node, statementExpression))
+                    || IsSpilledFromEnd(node.Left))
             ? AssignmentValue(node, arg)
             : new BinaryExpression
             {
@@ -306,15 +307,15 @@
 
         /// <summary>
         /// <c>x = v</c> used as a value, where the write is a setter call:
-        /// <c>(t = v, set(x, t), t)</c> (#226). As a statement (only <c>x[^i] = v</c> comes
-        /// here), the parts of <c>x</c> still go into temps, as a read of <c>x[^i]</c> does,
-        /// but no value is kept.
+        /// <c>(t = v, set(x, t), t)</c> (#226). <c>x[^i] = v</c> whose receiver has side
+        /// effects comes here too: a read of it is a sequence, which cannot be written to, so
+        /// the receiver and the offset go into temps before the write.
         /// </summary>
         private ExpressionSer AssignmentValue(BoundAssignmentOperator node, SerializationContext arg)
         {
             var effects = new List<ExpressionSer>();
             var access = SpillTarget(node.Left, effects, HasEffects(node.Right), arg);
-            if (ReferenceEquals(node, statementExpression))
+            if (ReferenceEquals(node, statementExpression) || !access.WriteIsCall)
             {
                 effects.Add(access.Write((ExpressionSer)Visit(node.Right, arg)));
                 return Sequence(effects, node);
@@ -1848,8 +1849,16 @@
             SerializationContext arg)
         {
             var effects = new List<ExpressionSer>();
-            var access = SpillTarget(target, effects, HasEffects(valueOpt), arg);
             var valueUsed = !ReferenceEquals(node, statementExpression);
+
+            // Used as a value, the getter runs on its own before the setter: a getter that
+            // reassigns a field must not move the setter to another receiver (#226).
+            var access = SpillTarget(
+                target,
+                effects,
+                HasEffects(valueOpt),
+                arg,
+                valueUsed && (IsSetterTarget(target) || IsExtensionProperty(target)));
 
             if (valueUsed && isPostfix)
             {
@@ -1948,13 +1957,16 @@
         /// Splits <paramref name="target"/> into a reader and a writer. When a
         /// later part has side effects (<paramref name="laterEffects"/>, or an
         /// index), every earlier part goes into a temp, so a later part that
-        /// reassigns it cannot change what C# already evaluated.
+        /// reassigns it cannot change what C# already evaluated. With
+        /// <paramref name="callBetween"/>, the getter runs before the write
+        /// reads the parts again, so only a local or a parameter is read again.
         /// </summary>
         private TargetAccess SpillTarget(
             BoundExpression target,
             List<ExpressionSer> effects,
             bool laterEffects,
-            SerializationContext arg)
+            SerializationContext arg,
+            bool callBetween = false)
         {
             var stable = !laterEffects;
             var location = target.Syntax.Location.GetSerLoc();
@@ -1963,7 +1975,7 @@
             {
                 case BoundPropertyAccess { PropertySymbol: var property } extension
                     when property.IsExtensionBlockMember():
-                    var extReceiver = property.IsStatic ? null : Once(extension.ReceiverOpt, effects, stable, arg);
+                    var extReceiver = property.IsStatic ? null : Once(extension.ReceiverOpt, effects, stable, arg, callBetween);
                     return new TargetAccess
                     {
                         Read = () => AccessorCall(property.GetMethod, extReceiver, null, location, arg),
@@ -1976,7 +1988,7 @@
                     break;
 
                 case BoundFieldAccess field:
-                    var fieldReceiver = field.FieldSymbol.IsStatic ? null : Once(field.ReceiverOpt, effects, stable, arg);
+                    var fieldReceiver = field.FieldSymbol.IsStatic ? null : Once(field.ReceiverOpt, effects, stable, arg, callBetween);
                     read = () => new FieldExpression
                     {
                         Field = arg.SymbolSerializer.GetFieldSpecId(
@@ -1988,7 +2000,7 @@
                     break;
 
                 case BoundPropertyAccess property:
-                    var propertyReceiver = property.PropertySymbol.IsStatic ? null : Once(property.ReceiverOpt, effects, stable, arg);
+                    var propertyReceiver = property.PropertySymbol.IsStatic ? null : Once(property.ReceiverOpt, effects, stable, arg, callBetween);
                     read = () => new PropertyExpression
                     {
                         Property = arg.SymbolSerializer.GetPropertySpecId(property.PropertySymbol),
@@ -2000,8 +2012,8 @@
 
                 case BoundArrayAccess array:
                     var indexEffects = array.Indices.Any(HasEffects);
-                    var arrayRef = Once(array.Expression, effects, stable && !indexEffects, arg);
-                    var indices = OnceInOrder(array.Indices, effects, stable, arg);
+                    var arrayRef = Once(array.Expression, effects, stable && !indexEffects, arg, callBetween);
+                    var indices = OnceInOrder(array.Indices, effects, stable, arg, callBetween);
                     read = () => new ElementAccessExpression
                     {
                         Left = arrayRef(),
@@ -2014,8 +2026,8 @@
 
                 case BoundIndexerAccess indexer:
                     var argEffects = indexer.Arguments.Any(HasEffects);
-                    var indexerReceiver = indexer.Indexer.IsStatic ? null : Once(indexer.ReceiverOpt, effects, stable && !argEffects, arg);
-                    var argReaders = OnceInOrder(indexer.Arguments, effects, stable, arg);
+                    var indexerReceiver = indexer.Indexer.IsStatic ? null : Once(indexer.ReceiverOpt, effects, stable && !argEffects, arg, callBetween);
+                    var argReaders = OnceInOrder(indexer.Arguments, effects, stable, arg, callBetween);
                     read = () => new IndexExpression
                     {
                         Property = arg.SymbolSerializer.GetPropertySpecId(indexer.Indexer),
@@ -2029,8 +2041,14 @@
                     break;
 
                 // `x[^i]` is `x[i.GetOffset(x.Count)]`: the receiver, the index, then Count, once (#228).
+                // Count is a call that runs before the write, as a getter does.
                 case BoundImplicitIndexerAccess implicitIndex when IsFromEndTarget(implicitIndex):
-                    var fromEndReceiver = Once(implicitIndex.Receiver, effects, stable && !HasEffects(implicitIndex.Argument), arg);
+                    var fromEndReceiver = Once(
+                        implicitIndex.Receiver,
+                        effects,
+                        stable && !HasEffects(implicitIndex.Argument),
+                        arg,
+                        callBetween || implicitIndex.Receiver.Type is not ArrayTypeSymbol);
                     var getOffset = ResolveGetOffset((NamedTypeSymbol)implicitIndex.Argument.Type);
                     var offset = NewTemp(getOffset.ReturnType, arg);
                     effects.Add(Assign(
@@ -2089,9 +2107,10 @@
             IReadOnlyList<BoundExpression> parts,
             List<ExpressionSer> effects,
             bool stable,
-            SerializationContext arg)
+            SerializationContext arg,
+            bool callBetween = false)
             => parts
-                .Select((part, i) => Once(part, effects, stable && !parts.Skip(i + 1).Any(HasEffects), arg))
+                .Select((part, i) => Once(part, effects, stable && !parts.Skip(i + 1).Any(HasEffects), arg, callBetween))
                 .ToList();
 
         /// <summary>
@@ -2123,17 +2142,20 @@
         /// Returns a reader for <paramref name="expression"/>. One with side
         /// effects is evaluated once, into a temp. When not
         /// <paramref name="stable"/>, later code may reassign it, so only a
-        /// constant, <c>this</c> or <c>base</c> is read again.
+        /// constant, <c>this</c> or <c>base</c> is read again. With
+        /// <paramref name="callBetween"/>, a getter runs before the next read, so a field is
+        /// not read again either.
         /// </summary>
         private Func<ExpressionSer> Once(
             BoundExpression expression,
             List<ExpressionSer> effects,
             bool stable,
-            SerializationContext arg)
+            SerializationContext arg,
+            bool callBetween = false)
         {
             if (expression.ConstantValueOpt != null
                 || expression is BoundThisReference or BoundBaseReference
-                || (stable && IsRepeatable(expression)))
+                || (stable && (callBetween ? IsUnchangedByCalls(expression) : IsRepeatable(expression))))
             { return () => (ExpressionSer)Visit(expression, arg); }
 
             var temp = NewTemp(expression.Type, arg);
@@ -2212,6 +2234,14 @@
                 BoundConversion { Conversion.IsUserDefined: false } conversion => !HasEffects(conversion.Operand),
                 _ => false
             };
+
+        /// <summary>
+        /// True when a call cannot change what <paramref name="expression"/> reads: a local or
+        /// a parameter. A getter can reassign a field, so a field is read before it (#226).
+        /// </summary>
+        private static bool IsUnchangedByCalls(BoundExpression expression)
+            => expression is BoundLocal { LocalSymbol.RefKind: RefKind.None }
+                or BoundParameter { ParameterSymbol.RefKind: RefKind.None };
 
         private static bool HasEffects(BoundExpression expressionOpt)
             => expressionOpt != null
@@ -2362,10 +2392,10 @@
             SerializationContext arg)
         {
             // The receiver is read for the element and for Count: one with side effects goes
-            // into a temp first, so it runs once (#228).
+            // into a temp first, so it runs once (#228). A write goes to SpillTarget instead
+            // (IsSpilledFromEnd), since the sequence below cannot be written to.
             var effects = new List<ExpressionSer>();
-            var receiver = HasEffects(node.Receiver)
-                    && node.Receiver is not (BoundConditionalReceiver or BoundValuePlaceholderBase)
+            var receiver = IsSpilledFromEnd(node)
                 ? Once(node.Receiver, effects, false, arg)
                 : SharedReader((ExpressionSer)Visit(node.Receiver, arg));
             var offset = IndexOffset(
@@ -2381,6 +2411,16 @@
         }
 
         private static Func<ExpressionSer> SharedReader(ExpressionSer expression) => () => expression;
+
+        /// <summary>
+        /// <c>x[^i]</c> whose receiver has side effects, so a read of it puts the receiver
+        /// into a temp first.
+        /// </summary>
+        private static bool IsSpilledFromEnd(BoundExpression expression)
+            => expression is BoundImplicitIndexerAccess implicitIndex
+                && IsFromEndTarget(implicitIndex)
+                && implicitIndex.Receiver is not (BoundConditionalReceiver or BoundValuePlaceholderBase)
+                && HasEffects(implicitIndex.Receiver);
 
         /// <summary>
         /// <c>index.GetOffset(receiver.Length)</c>, or <c>.Count</c>.
@@ -3413,7 +3453,9 @@
         private ExpressionSer CoalesceToSetter(BoundNullCoalescingAssignmentOperator node, SerializationContext arg)
         {
             var effects = new List<ExpressionSer>();
-            var access = SpillTarget(node.LeftOperand, effects, HasEffects(node.RightOperand), arg);
+
+            // The getter runs before the setter, so the setter must not read a field again.
+            var access = SpillTarget(node.LeftOperand, effects, HasEffects(node.RightOperand), arg, true);
             var right = (ExpressionSer)Visit(node.RightOperand, arg);
             ExpressionSer assign;
             if (ReferenceEquals(node, statementExpression) || !access.WriteIsCall)

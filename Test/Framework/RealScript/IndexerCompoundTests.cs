@@ -104,6 +104,7 @@ namespace RealScript
             ValueUsed();
             CoalesceAssign();
             FromEnd();
+            Rebind();
         }
 
         /// <summary>
@@ -144,6 +145,14 @@ namespace RealScript
             var n3 = m.Value += 2;
             Console.WriteLine("value used lifted " + (n1 == null ? "null" : "" + n1) + "," + n2 + "," + n3 + " " + m.Value + " " + log);
             log = "";
+
+            var m2 = new Maybe();
+            m2.Value = 1;
+            log = "";
+            var n4 = ++m2.Value;
+            var n5 = --m2.Value;
+            Console.WriteLine("value used lifted prefix " + n4 + "," + n5 + " " + m2.Value + " " + log);
+            log = "";
         }
 
         /// <summary>
@@ -168,6 +177,142 @@ namespace RealScript
             var r4 = m.Name ??= "q";
             Console.WriteLine("??= property " + r3 + "," + r4 + " " + m.Value + "," + m.Name + " " + log);
             log = "";
+
+            // The right side runs only on a miss, between the getter and the setter.
+            var names2 = new Names();
+            names2[0] = "x";
+            log = "";
+            var r5 = names2[0] ??= Load("y");
+            var r6 = names2[1] ??= Load("z");
+            names2[2] ??= Load("w");
+            names2[2] ??= Load("v");
+            var m2 = new Maybe();
+            m2.Name ??= Load("n");
+            var r7 = m2.Name ??= Load("q");
+            var r8 = m2.Value ??= Load(4);
+            Console.WriteLine("??= lazy " + r5 + "," + r6 + "," + r7 + "," + r8 + " " + names2.Dump() + " " + log);
+            log = "";
+        }
+
+        private static string Load(string value)
+        {
+            log += "L" + value;
+            return value;
+        }
+
+        private static int Load(int value)
+        {
+            log += "L" + value;
+            return value;
+        }
+
+        private static Box current;
+
+        private static Box spare;
+
+        private static Box boxA;
+
+        private static Box boxB;
+
+        private static int slot;
+
+        /// <summary>
+        /// A getter (or Count) that reassigns the receiver field: C# already chose the receiver
+        /// and the index, so the setter still runs on the first box.
+        /// </summary>
+        private static void Rebind()
+        {
+            Reset();
+            var r1 = current.Number += 5;
+            Rebound("rebind +=", r1);
+
+            Reset();
+            var r2 = ++current.Number;
+            Rebound("rebind pre ++", r2);
+
+            Reset();
+            var r3 = current.Number++;
+            Rebound("rebind post ++", r3);
+
+            Reset();
+            var r4 = current.Text ??= "t";
+            Rebound("rebind ??= value", r4);
+
+            Reset();
+            current.Text ??= "t";
+            Rebound("rebind ??=", 0);
+
+            Reset();
+            slot = 1;
+            var r5 = current[slot] += 2;
+            Rebound("rebind index +=", r5);
+
+            Reset();
+            Index end = ^1;
+            current[end] = 7;
+            Rebound("rebind ^1 =", 0);
+
+            Reset();
+            var r6 = current[end] = 8;
+            Rebound("rebind ^1 = value", r6);
+
+            Reset();
+            var r7 = current[end] += 3;
+            Rebound("rebind ^1 +=", r7);
+        }
+
+        private static void Reset()
+        {
+            boxA = new Box("a");
+            boxB = new Box("b");
+            current = boxA;
+            spare = boxB;
+            log = "";
+        }
+
+        private static void Rebound(string name, object value)
+        {
+            Console.WriteLine(name + " " + value + " " + boxA.Dump() + " " + boxB.Dump() + " " + log);
+            log = "";
+        }
+
+        private class Box
+        {
+            private readonly string name;
+
+            private int number = 1;
+
+            private string text;
+
+            public Box(string name)
+            {
+                this.name = name;
+            }
+
+            public int Number
+            {
+                get { log += "g" + name; current = spare; slot = 9; return number; }
+                set { log += "s" + name; number = value; }
+            }
+
+            public string Text
+            {
+                get { log += "g" + name; current = spare; return text; }
+                set { log += "s" + name; text = value; }
+            }
+
+            public int Count
+            {
+                get { log += "c" + name; current = spare; return 3; }
+            }
+
+            public int this[int i]
+            {
+                get { log += "g" + name + i; current = spare; slot = 9; return number; }
+                set { log += "s" + name + i; number = value; }
+            }
+
+            public string Dump() => name + number + (text ?? "-");
         }
 
         /// <summary>
@@ -203,6 +348,21 @@ namespace RealScript
             GetList(list)[^2]--;
             Console.WriteLine("list ^1 " + list[0] + "," + list[1] + " " + log);
             log = "";
+
+            // An array element is not a setter, but a receiver with side effects still runs once.
+            var arr = new int[] { 1, 2, 3 };
+            GetArray(arr)[^1] = 7;
+            var a1 = GetArray(arr)[^2] = 5;
+            GetArray(arr)[^3] += 10;
+            var a2 = ++GetArray(arr)[^1];
+            Console.WriteLine("array ^ " + a1 + "," + a2 + " " + arr[0] + "," + arr[1] + "," + arr[2] + " " + log);
+            log = "";
+        }
+
+        private static int[] GetArray(int[] array)
+        {
+            log += "A";
+            return array;
         }
 
         private static Row GetRow(Row row)
