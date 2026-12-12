@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using FluentAssertions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using NScript.Converter;
@@ -11,9 +12,11 @@ using NScript.RazorSkin;
 namespace RazorSkinParser.Test
 {
     /// <summary>
-    /// Issue #90: a binding's getter must map to the binding's own template line, not to the
-    /// template's first line or to the enclosing @foreach. Builds the Sunlight.Framework.UI.Test
-    /// skins, decodes the source map and checks known lines. Needs the Debug framework build.
+    /// Issue #90: a binding's getter and an event's handler must map to their own template line,
+    /// not to the template's first line or to the enclosing @foreach. Builds the
+    /// Sunlight.Framework.UI.Test skins, decodes the source map and checks the mapping that covers
+    /// each generated getter or handler call. The framework and UI test builds must match this
+    /// test assembly's configuration (Debug or Release).
     /// </summary>
     [TestClass]
     public class RazorSourceMapLineTests
@@ -31,46 +34,78 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
-        public void ForeachItemBindings_MapToTheirOwnLines()
+        public void ForeachCollectionGetter_MapsToForeachLine()
         {
-            // RazorForeachBindings.skin.cshtml: @foreach on line 4, @item.Name on 7,
-            // @item.IsComplete on 8, class="@(item.IsComplete ? "done" : "pending")" on 9.
-            var lines = MappedLines("RazorForeachBindings.skin.cshtml");
+            // RazorForeachBindings.skin.cshtml line 4: @foreach (var item in Model.Items)
+            const string template = "RazorForeachBindings.skin.cshtml";
+            var line = SingleLine(template, l => l.Contains("return ") && l.Contains("Items"));
 
-            lines.Should().Contain(new[] { 4, 7, 8, 9 },
-                "each binding's getter maps to its line, and the collection getter to the @foreach line");
+            MappingAt(line, "return ").Should().Be((template, 4));
+        }
+
+        [TestMethod]
+        public void ForeachItemGetters_MapToTheirOwnLines()
+        {
+            // Line 7: @item.Name; line 8: @item.IsComplete.
+            const string template = "RazorForeachBindings.skin.cshtml";
+            var name = SingleLine(template, l => l.Contains("return ") && l.Contains("Name"));
+            var isComplete = SingleLine(template, l => l.Contains("return ") && l.Contains("IsComplete") && !l.Contains("?"));
+
+            MappingAt(name, "return ").Should().Be((template, 7));
+            MappingAt(isComplete, "return ").Should().Be((template, 8));
         }
 
         [TestMethod]
         public void TernaryAttributeGetter_MapsToItsLine()
         {
             // Line 9: <span class="@(item.IsComplete ? "done" : "pending")">status</span>
-            var getterLines = JsLinesWhere(line => line.Contains("\"done") && line.Contains("\"pending"));
-            getterLines.Should().NotBeEmpty("the ternary getter must be emitted");
+            const string template = "RazorForeachBindings.skin.cshtml";
+            var line = SingleLine(template, l => l.Contains("\"done\"") && l.Contains("\"pending\""));
 
-            foreach (var jsLine in getterLines)
+            MappingAt(line, "return ").Should().Be((template, 9));
+            MappingAt(line, "?").Should().Be((template, 9));
+            MappingAt(line, "\"done\"").Should().Be((template, 9));
+        }
+
+        [TestMethod]
+        public void IfPredicateGetters_MapToIfLine()
+        {
+            // RazorTodoApp.skin.cshtml line 10: @if (item.IsComplete), inside @foreach.
+            var inLoop = SingleLine("RazorTodoApp.skin.cshtml", l => l.Contains("return ") && l.Contains("IsComplete"));
+            MappingAt(inLoop, "return ").Should().Be(("RazorTodoApp.skin.cshtml", 10));
+
+            // RazorIfBindings.skin.cshtml line 4: @if (Model.IsActive), at the top level.
+            var topLevel = SingleLine("RazorIfBindings.skin.cshtml", l => l.Contains("return ") && l.Contains("IsActive"));
+            MappingAt(topLevel, "return ").Should().Be(("RazorIfBindings.skin.cshtml", 4));
+        }
+
+        [TestMethod]
+        public void MethodGroupHandler_WrapperAndCall_MapToItsLine()
+        {
+            // RazorEventClick.skin.cshtml line 4: onclick="@Model.IncrementClick"
+            AssertHandlerMapsTo("RazorEventClick.skin.cshtml", "incrementclick(", 4);
+        }
+
+        [TestMethod]
+        public void LambdaHandler_WrapperAndCall_MapToItsLine()
+        {
+            // RazorEventLambda.skin.cshtml line 4: onclick="@((e) => Model.IncrementClick())"
+            AssertHandlerMapsTo("RazorEventLambda.skin.cshtml", "incrementclick(", 4);
+        }
+
+        [TestMethod]
+        public void ItemArgumentHandlers_WrapperAndCall_MapToTheirLines()
+        {
+            // AwbR147NestedHandler.skin.cshtml: Model.OpenTab(item) on 6, Model.OpenTab(tab) on 10,
+            // Model.OpenTab(item) from the inner loop on 11.
+            const string template = "AwbR147NestedHandler.skin.cshtml";
+            var calls = LinesOf(template, l => l.IndexOf("opentab(", StringComparison.OrdinalIgnoreCase) >= 0);
+            calls.Select(call => MappingAt(call, "opentab(").Line).Should().Equal(6, 10, 11);
+            foreach (var call in calls)
             {
-                SourceLinesOn(jsLine, "RazorForeachBindings.skin.cshtml").Should().Equal(new[] { 9 },
-                    "the ternary getter must map to the attribute's line only");
+                MappingAt(WrapperOf(call), "return ").Should().Be(MappingAt(call, "opentab("),
+                    "the handler's wrapper maps where its call does");
             }
-        }
-
-        [TestMethod]
-        public void TopLevelAndIfBindings_MapToTheirOwnLines()
-        {
-            // RazorTodoApp.skin.cshtml: @Model.Count on line 5, @foreach on 8, @if (item.IsComplete) on 10.
-            MappedLines("RazorTodoApp.skin.cshtml").Should().Contain(new[] { 5, 8, 10 });
-
-            // RazorIfBindings.skin.cshtml: @if (Model.IsActive) on line 4, @Model.Name inside it on 6.
-            MappedLines("RazorIfBindings.skin.cshtml").Should().Contain(new[] { 4, 6 });
-        }
-
-        [TestMethod]
-        public void EventHandlerWrappers_MapToTheirLines()
-        {
-            // Line 4 holds only the handler: a method group in one template, a lambda in the other.
-            MappedLines("RazorEventClick.skin.cshtml").Should().Contain(4);
-            MappedLines("RazorEventLambda.skin.cshtml").Should().Contain(4);
         }
 
         [TestMethod]
@@ -81,19 +116,65 @@ namespace RazorSkinParser.Test
                 .Should().BeEmpty("a source map column is never negative");
         }
 
-        private static SortedSet<int> MappedLines(string template)
-            => new SortedSet<int>(built.Segments.Where(s => s.Source.EndsWith(template, StringComparison.Ordinal))
-                .Select(s => s.SourceLine));
+        private static void AssertHandlerMapsTo(string template, string call, int line)
+        {
+            var callLine = SingleLine(template, l => l.IndexOf(call, StringComparison.OrdinalIgnoreCase) >= 0);
+            MappingAt(callLine, call).Should().Be((template, line), "the handler call maps to the event's line");
+            MappingAt(WrapperOf(callLine), "return ").Should().Be((template, line), "the outer wrapper maps to the event's line");
+        }
 
-        private static int[] JsLinesWhere(Func<string, bool> predicate)
-            => Enumerable.Range(0, built.Js.Length).Where(i => predicate(built.Js[i])).ToArray();
+        /// <summary>The generated lines of <paramref name="template"/>'s factory function.</summary>
+        private static IEnumerable<int> FactoryLines(string template)
+        {
+            var name = template.Substring(0, template.IndexOf('.'));
+            var start = Array.FindIndex(built.Js, l => Regex.IsMatch(l, @"^function " + name + @"_factory\b"));
+            start.Should().BeGreaterOrEqualTo(0, "the skin factory of " + template + " must be emitted");
+            var end = Array.FindIndex(built.Js, start + 1, l => l.StartsWith("function ", StringComparison.Ordinal));
+            return Enumerable.Range(start, (end < 0 ? built.Js.Length : end) - start);
+        }
 
-        private static int[] SourceLinesOn(int jsLine, string template)
-            => built.Segments.Where(s => s.JsLine == jsLine && s.Source.EndsWith(template, StringComparison.Ordinal))
-                .Select(s => s.SourceLine).Distinct().ToArray();
+        private static int[] LinesOf(string template, Func<string, bool> predicate)
+            => FactoryLines(template).Where(i => predicate(built.Js[i])).ToArray();
 
-        /// <summary>A mapping: 0-based generated line to a 1-based source line and 0-based column.</summary>
-        private record Segment(int JsLine, string Source, int SourceLine, int SourceColumn);
+        private static int SingleLine(string template, Func<string, bool> predicate)
+        {
+            var lines = LinesOf(template, predicate);
+            lines.Should().HaveCount(1, "exactly one generated line of " + template + " must match");
+            return lines[0];
+        }
+
+        /// <summary>The nearest line at or above <paramref name="callLine"/> that returns the handler.</summary>
+        private static int WrapperOf(int callLine)
+        {
+            for (int i = callLine; i >= 0; i--)
+                if (built.Js[i].Contains("return function"))
+                    return i;
+            throw new AssertFailedException("no wrapper above generated line " + callLine);
+        }
+
+        /// <summary>
+        /// The template and 1-based line of the mapping that covers the first <paramref name="token"/>
+        /// on generated line <paramref name="jsLine"/>: the last segment at or before its column.
+        /// </summary>
+        private static (string Template, int Line) MappingAt(int jsLine, string token)
+        {
+            var column = built.Js[jsLine].IndexOf(token, StringComparison.OrdinalIgnoreCase);
+            column.Should().BeGreaterOrEqualTo(0, "'" + token + "' must be on generated line " + jsLine);
+            var segment = built.Segments
+                .Where(s => s.JsLine == jsLine && s.JsColumn <= column)
+                .OrderBy(s => s.JsColumn)
+                .LastOrDefault();
+            segment.Should().NotBeNull("generated line " + jsLine + " must be mapped at column " + column);
+            if (!segment.MapsToSource)
+                return (null, 0);
+            return (segment.Source.Substring(segment.Source.LastIndexOf('/') + 1), segment.SourceLine);
+        }
+
+        /// <summary>
+        /// A mapping from a 0-based generated line and column. A source mapping carries the
+        /// source, its 1-based line and 0-based column; a generated-only one carries none.
+        /// </summary>
+        private record Segment(int JsLine, int JsColumn, bool MapsToSource, string Source, int SourceLine, int SourceColumn);
 
         private static List<Segment> Decode(string mapJson)
         {
@@ -103,15 +184,21 @@ namespace RazorSkinParser.Test
             int file = 0, line = 0, column = 0, jsLine = 0;
             foreach (var group in doc.RootElement.GetProperty("mappings").GetString().Split(';'))
             {
+                int jsColumn = 0;
                 foreach (var segment in group.Split(',').Where(s => s.Length > 0))
                 {
                     var fields = DecodeVlq(segment);
+                    jsColumn += fields[0];
                     if (fields.Count >= 4)
                     {
                         file += fields[1];
                         line += fields[2];
                         column += fields[3];
-                        segments.Add(new Segment(jsLine, sources[file], line + 1, column));
+                        segments.Add(new Segment(jsLine, jsColumn, true, sources[file], line + 1, column));
+                    }
+                    else
+                    {
+                        segments.Add(new Segment(jsLine, jsColumn, false, null, 0, 0));
                     }
                 }
 
