@@ -270,6 +270,8 @@
         public override AstBase VisitAssignmentOperator(BoundAssignmentOperator node, SerializationContext arg)
             => node.Left is BoundDiscardExpression
             ? (ExpressionSer)Visit(node.Right, arg)
+            : IsReorderedWithEffects(node.Left)
+            ? ReorderedIndexerAssignment(node, arg)
             : IsExtensionProperty(node.Left)
             ? ExtensionPropertyAssignment(node, arg)
             : new BinaryExpression
@@ -441,7 +443,7 @@
             {
                 return new DelegateInvocationExpression
                 {
-                    Arguments = ToArgs(node.Method, node.Arguments, arg),
+                    Arguments = ToArgs(node.Method, node.Arguments, arg, argumentOrdering),
                     Location = node.Syntax.Location.GetSerLoc(),
                     Instance = (ExpressionSer)Visit(node.ReceiverOpt, arg),
                     ArgumentOrderOpt = argumentOrdering
@@ -455,7 +457,7 @@
                     MethodName = node.Method.Name,
                     ReturnType = arg.SymbolSerializer.GetTypeSpecId(
                                 node.Method.ReturnType),
-                    Arguments = ToArgs(node.Method, node.Arguments, arg),
+                    Arguments = ToArgs(node.Method, node.Arguments, arg, argumentOrdering),
                     TypeParameters = new List<int>(),
                     Location = node.Syntax.Location.GetSerLoc(),
                     ArgumentOrderOpt = argumentOrdering
@@ -477,7 +479,7 @@
             {
                 Method = arg.SymbolSerializer.GetMethodSpecId(
                         node.Method),
-                Arguments = ToArgs(node.Method, node.Arguments, arg),
+                Arguments = ToArgs(node.Method, node.Arguments, arg, argumentOrdering),
                 Location = node.Syntax.Location.GetSerLoc(),
                 Instance = !isStatic
                         ? (ExpressionSer)Visit(node.ReceiverOpt, arg)
@@ -1968,7 +1970,9 @@
                             indexer.Indexer.GetMethod,
                             indexer.Arguments,
                             arg,
-                            argument => argReaders[indexer.Arguments.IndexOf(argument)]())
+                            argument => argReaders[indexer.Arguments.IndexOf(argument)](),
+                            ReorderedOrNull(indexer.ArgsToParamsOpt),
+                            true)
                     };
                     break;
 
@@ -2131,15 +2135,59 @@
         }
 
         public override AstBase VisitIndexerAccess(BoundIndexerAccess node, SerializationContext arg)
-            => new IndexExpression
+        {
+            if (IsReorderedWithEffects(node))
+            {
+                var effects = new List<ExpressionSer>();
+                effects.Add(SpillTarget(node, effects, false, arg).Read());
+                return Sequence(effects, node);
+            }
+
+            return new IndexExpression
             {
                 Property = arg.SymbolSerializer.GetPropertySpecId(node.Indexer),
                 Instance = node.ReceiverOpt != null ? (ExpressionSer)Visit(node.ReceiverOpt, arg) : null,
                 Arguments = ToArgs(
                     node.Indexer.GetMethod,
                     node.Arguments,
-                    arg)
+                    arg,
+                    argument => (ExpressionSer)Visit(argument, arg),
+                    ReorderedOrNull(node.ArgsToParamsOpt),
+                    true)
             };
+        }
+
+        /// <summary>
+        /// An indexer with named arguments out of order, one of which has side effects. C#
+        /// evaluates the arguments as written and passes them in parameter order, so they go
+        /// into temps first (#229).
+        /// </summary>
+        private static bool IsReorderedWithEffects(BoundExpression expression)
+            => expression is BoundIndexerAccess indexer
+                && ReorderedOrNull(indexer.ArgsToParamsOpt) != null
+                && indexer.Arguments.Any(HasEffects);
+
+        /// <summary>
+        /// <c>m[col: c(), row: r()] = v</c>: the arguments go into temps, then the setter runs.
+        /// Used as a value, the value is kept too, since a setter call has none.
+        /// </summary>
+        private ExpressionSer ReorderedIndexerAssignment(BoundAssignmentOperator node, SerializationContext arg)
+        {
+            var effects = new List<ExpressionSer>();
+            var access = SpillTarget(node.Left, effects, HasEffects(node.Right), arg);
+            if (ReferenceEquals(node, statementExpression))
+            {
+                effects.Add(access.Write((ExpressionSer)Visit(node.Right, arg)));
+            }
+            else
+            {
+                var value = Once(node.Right, effects, false, arg);
+                effects.Add(access.Write(value()));
+                effects.Add(value());
+            }
+
+            return Sequence(effects, node);
+        }
 
         // -----------------------------------------------------------------
         // C# 8 indices and ranges (Phase F6 back-fill).
@@ -3280,29 +3328,40 @@
                 ? 0
                 : arg.SymbolSerializer.GetMethodSpecId(node.Constructor);
 
-            var arguments = ToArgs(node.Constructor, node.Arguments, arg);
-
+            var argumentOrdering = ReorderedOrNull(node.ArgsToParamsOpt);
             if (node.InitializerExpressionOpt == null)
             {
-                var argumentOrdering = (node.ArgsToParamsOpt != null
-                    && node.ArgsToParamsOpt.Length != 0
-                    && IsJumbled(node.ArgsToParamsOpt.ToList()))
-                    ? node.ArgsToParamsOpt.ToList()
-                    : null;
-
                 return new NewExpression
                 {
                     Location = location,
                     Type = type,
                     Method = method,
-                    Arguments = arguments,
+                    Arguments = ToArgs(node.Constructor, node.Arguments, arg, argumentOrdering),
                     ArgumentOrderOpt = argumentOrdering
                 };
             }
 
+            // With an initializer there is no ArgumentOrderOpt: arguments named out of order are
+            // passed in parameter order, after temps for those C# must evaluate first (#229).
+            var effects = new List<ExpressionSer>();
+            List<MethodCallArg> arguments;
+            if (argumentOrdering == null)
+            { arguments = ToArgs(node.Constructor, node.Arguments, arg); }
+            else
+            {
+                var readers = OnceInOrder(node.Arguments, effects, true, arg);
+                arguments = ToArgs(
+                    node.Constructor,
+                    node.Arguments,
+                    arg,
+                    argument => readers[node.Arguments.IndexOf(argument)](),
+                    argumentOrdering,
+                    true);
+            }
+
             if (node.InitializerExpressionOpt is BoundObjectInitializerExpression)
             {
-                return new NewInitializerExpression
+                return AfterEffects(effects, node, new NewInitializerExpression
                 {
                     Location = location,
                     Type = type,
@@ -3339,7 +3398,10 @@
                                     rv.PropertyArgs = ToArgs(
                                         propertySymbol.GetMethod,
                                         initializerMember.Arguments,
-                                        arg);
+                                        arg,
+                                        argument => (ExpressionSer)Visit(argument, arg),
+                                        ReorderedOrNull(initializerMember.ArgsToParamsOpt),
+                                        true);
                                 }
 
                                 return rv;
@@ -3350,11 +3412,11 @@
                             }
                         })
                         .ToList()
-                };
+                });
             }
             else
             {
-                return new NewCollectionInitializerExpression
+                return AfterEffects(effects, node, new NewCollectionInitializerExpression
                 {
                     Location = location,
                     Type = type,
@@ -3381,8 +3443,17 @@
                             }
                         })
                         .ToList()
-                };
+                });
             }
+        }
+
+        /// <summary>
+        /// <paramref name="expression"/>, after <paramref name="effects"/> when there are any.
+        /// </summary>
+        private static ExpressionSer AfterEffects(List<ExpressionSer> effects, BoundNode node, ExpressionSer expression)
+        {
+            effects.Add(expression);
+            return Sequence(effects, node);
         }
 
         public override AstBase VisitObjectInitializerExpression(BoundObjectInitializerExpression node, SerializationContext arg) => throw new NotImplementedException();
@@ -3866,7 +3937,10 @@
                         rv.PropertyArgs = ToArgs(
                             propertySymbol.GetMethod,
                             initializerMember.Arguments,
-                            arg);
+                            arg,
+                            argument => (ExpressionSer)Visit(argument, arg),
+                            ReorderedOrNull(initializerMember.ArgsToParamsOpt),
+                            true);
                     }
 
                     return rv;
@@ -4071,7 +4145,7 @@
             return new MethodCallExpression
             {
                 Method = arg.SymbolSerializer.GetMethodSpecId(implementation),
-                Arguments = ToArgs(implementation, arguments, arg),
+                Arguments = ToArgs(implementation, arguments, arg, argumentOrdering),
                 Location = syntax.Location.GetSerLoc(),
                 Instance = null,
                 ArgumentOrderOpt = argumentOrdering
@@ -4083,6 +4157,76 @@
             IList<BoundExpression> nodes,
             SerializationContext arg)
             => ToArgs(method, nodes, arg, node => (ExpressionSer)Visit(node, arg));
+
+        /// <summary>
+        /// Arguments of a call whose named arguments may be out of order
+        /// (<paramref name="argsToParamsOpt"/>). They stay in written order: Stage 2 reorders
+        /// them with the call's ArgumentOrderOpt.
+        /// </summary>
+        private List<MethodCallArg> ToArgs(
+            MethodSymbol method,
+            IList<BoundExpression> nodes,
+            SerializationContext arg,
+            IList<int> argsToParamsOpt)
+            => ToArgs(method, nodes, arg, node => (ExpressionSer)Visit(node, arg), argsToParamsOpt, false);
+
+        /// <summary>
+        /// Named arguments out of order: argument <c>i</c> is for parameter
+        /// <c>argsToParams[i]</c> and takes that parameter's ref kind. In written order for
+        /// Stage 2 to reorder, or, when <paramref name="parameterOrder"/>, in parameter order
+        /// for an indexer or a constructor with an initializer, which have no ArgumentOrderOpt
+        /// (#229). The caller keeps C# evaluation order (written order) with temps.
+        /// </summary>
+        private List<MethodCallArg> ToArgs(
+            MethodSymbol method,
+            IList<BoundExpression> nodes,
+            SerializationContext arg,
+            Func<BoundExpression, ExpressionSer> visit,
+            IList<int> argsToParamsOpt,
+            bool parameterOrder)
+        {
+            // An expanded params array maps several arguments to one parameter: not handled here.
+            if (argsToParamsOpt == null || nodes.Count != method.Parameters.Length)
+            { return ToArgs(method, nodes, arg, visit); }
+
+            var args = nodes
+                .Select((node, i) =>
+                {
+                    var parameter = method.Parameters[argsToParamsOpt[i]];
+                    var value = visit(node);
+                    if (parameter.IsParams && node.Type is { } type && !type.Equals(parameter.Type))
+                    {
+                        value = new ArrayCreationExpression
+                        {
+                            ArrayType = arg.SymbolSerializer.GetTypeSpecId(parameter.Type),
+                            ElementType = arg.SymbolSerializer.GetTypeSpecId(
+                                ((ArrayTypeSymbol)parameter.Type).ElementType),
+                            Initializers = new List<ExpressionSer> { value }
+                        };
+                    }
+
+                    return new MethodCallArg
+                    {
+                        IsByRef = parameter.RefKind == RefKind.Ref
+                            || parameter.RefKind == RefKind.Out
+                            || parameter.RefKind == RefKind.RefReadOnly,
+                        Value = value
+                    };
+                })
+                .ToList();
+
+            return parameterOrder
+                ? args.Select((value, i) => (value, i)).OrderBy(_ => argsToParamsOpt[_.i]).Select(_ => _.value).ToList()
+                : args;
+        }
+
+        /// <summary>
+        /// The parameter of each argument when named arguments are out of order, else null.
+        /// </summary>
+        private static List<int> ReorderedOrNull(System.Collections.Immutable.ImmutableArray<int> argsToParamsOpt)
+            => !argsToParamsOpt.IsDefaultOrEmpty && IsJumbled(argsToParamsOpt)
+                ? argsToParamsOpt.ToList()
+                : null;
 
         /// <summary>
         /// Converts the arguments with <paramref name="visit"/>, so a caller that put them in
