@@ -1859,6 +1859,10 @@
                     indices = Array.Empty<BoundExpression>();
                     break;
 
+                // A read of it is a sequence of temps, which cannot be written to (#229).
+                case BoundIndexerAccess jumbled when IsReorderedWithEffects(jumbled):
+                    return true;
+
                 case BoundIndexerAccess indexer:
                     receiverOpt = indexer.Indexer.IsStatic ? null : indexer.ReceiverOpt;
                     indices = indexer.Arguments;
@@ -1958,6 +1962,30 @@
                     };
                     break;
 
+                // Named arguments out of order: C# evaluates them as written, the indexer takes
+                // them in parameter order (#229).
+                case BoundIndexerAccess jumbled when ReorderedOrNull(jumbled.ArgsToParamsOpt) is { } order:
+                    // Only a local or a parameter is read again: an argument, or a getter
+                    // before the write, can reassign a field.
+                    var receiverStable = stable
+                        && jumbled.ReceiverOpt is BoundLocal or BoundParameter
+                        && !jumbled.Arguments.Any(HasEffects);
+                    var jumbledReceiver = jumbled.Indexer.IsStatic ? null : Once(jumbled.ReceiverOpt, effects, receiverStable, arg);
+                    var jumbledArgs = WrittenOrder(jumbled.Indexer.GetMethod, jumbled.Arguments, order, effects, laterEffects, arg);
+                    read = () => new IndexExpression
+                    {
+                        Property = arg.SymbolSerializer.GetPropertySpecId(jumbled.Indexer),
+                        Instance = jumbledReceiver?.Invoke(),
+                        Arguments = ToArgs(
+                            jumbled.Indexer.GetMethod,
+                            jumbled.Arguments,
+                            arg,
+                            argument => jumbledArgs[jumbled.Arguments.IndexOf(argument)](),
+                            order,
+                            true)
+                    };
+                    break;
+
                 case BoundIndexerAccess indexer:
                     var argEffects = indexer.Arguments.Any(HasEffects);
                     var indexerReceiver = indexer.Indexer.IsStatic ? null : Once(indexer.ReceiverOpt, effects, stable && !argEffects, arg);
@@ -1970,9 +1998,7 @@
                             indexer.Indexer.GetMethod,
                             indexer.Arguments,
                             arg,
-                            argument => argReaders[indexer.Arguments.IndexOf(argument)](),
-                            ReorderedOrNull(indexer.ArgsToParamsOpt),
-                            true)
+                            argument => argReaders[indexer.Arguments.IndexOf(argument)]())
                     };
                     break;
 
@@ -2158,14 +2184,54 @@
         }
 
         /// <summary>
-        /// An indexer with named arguments out of order, one of which has side effects. C#
-        /// evaluates the arguments as written and passes them in parameter order, so they go
-        /// into temps first (#229).
+        /// An indexer with named arguments out of order, one of which is more than a constant,
+        /// a local or a parameter. C# evaluates the arguments as written and passes them in
+        /// parameter order, so they go into temps first (#229): one with side effects runs in
+        /// order, and one that can throw (a field read, a cast) throws in order.
         /// </summary>
         private static bool IsReorderedWithEffects(BoundExpression expression)
             => expression is BoundIndexerAccess indexer
                 && ReorderedOrNull(indexer.ArgsToParamsOpt) != null
-                && indexer.Arguments.Any(HasEffects);
+                && !indexer.Arguments.All(IsPlainArgument);
+
+        /// <summary>
+        /// A constant, <c>this</c>, a local or a parameter: reading it cannot throw or run code.
+        /// </summary>
+        private static bool IsPlainArgument(BoundExpression argument)
+            => argument.ConstantValueOpt != null
+                || argument is BoundThisReference or BoundLocal or BoundParameter;
+
+        /// <summary>
+        /// Readers for <paramref name="arguments"/> named out of order, evaluated in written
+        /// order into temps, to be passed in parameter order (#229). Only a constant or
+        /// <c>this</c> is read again, or a local or a parameter that nothing after it can
+        /// change. A <c>ref</c> or <c>out</c> argument keeps its storage: only the parts of
+        /// its address go into temps.
+        /// </summary>
+        private List<Func<ExpressionSer>> WrittenOrder(
+            MethodSymbol method,
+            IList<BoundExpression> arguments,
+            IList<int> argsToParams,
+            List<ExpressionSer> effects,
+            bool laterEffects,
+            SerializationContext arg)
+            => arguments
+                .Select((argument, i) =>
+                {
+                    var refKind = method.Parameters[argsToParams[i]].RefKind;
+                    if (refKind is RefKind.Ref or RefKind.Out or RefKind.RefReadOnly)
+                    {
+                        return argument is BoundFieldAccess or BoundArrayAccess
+                            ? SpillTarget(argument, effects, true, arg).Read
+                            : () => (ExpressionSer)Visit(argument, arg);
+                    }
+
+                    var stable = !laterEffects && !arguments.Skip(i + 1).Any(HasEffects);
+                    return IsPlainArgument(argument) && (stable || argument is not (BoundLocal or BoundParameter))
+                        ? () => (ExpressionSer)Visit(argument, arg)
+                        : Once(argument, effects, false, arg);
+                })
+                .ToList();
 
         /// <summary>
         /// <c>m[col: c(), row: r()] = v</c>: the arguments go into temps, then the setter runs.
@@ -3349,7 +3415,7 @@
             { arguments = ToArgs(node.Constructor, node.Arguments, arg); }
             else
             {
-                var readers = OnceInOrder(node.Arguments, effects, true, arg);
+                var readers = WrittenOrder(node.Constructor, node.Arguments, argumentOrdering, effects, false, arg);
                 arguments = ToArgs(
                     node.Constructor,
                     node.Arguments,
@@ -3395,13 +3461,11 @@
                                         ? arg.SymbolSerializer.GetMethodSpecId(propertySymbol.GetMethod)
                                         : 0;
 
-                                    rv.PropertyArgs = ToArgs(
+                                    rv.PropertyArgs = InitializerIndexArgs(
                                         propertySymbol.GetMethod,
-                                        initializerMember.Arguments,
-                                        arg,
-                                        argument => (ExpressionSer)Visit(argument, arg),
-                                        ReorderedOrNull(initializerMember.ArgsToParamsOpt),
-                                        true);
+                                        initializerMember,
+                                        HasEffects(assignOp.Right),
+                                        arg);
                                 }
 
                                 return rv;
@@ -3445,6 +3509,44 @@
                         .ToList()
                 });
             }
+        }
+
+        /// <summary>
+        /// The index arguments of <c>[col: c(), row: r()] = v</c> in an object initializer, in
+        /// parameter order. Named out of order, they go into temps in written order inside the
+        /// first argument, so they run after the constructor and before <c>v</c>, as in C#
+        /// (#229).
+        /// </summary>
+        private List<MethodCallArg> InitializerIndexArgs(
+            MethodSymbol getMethod,
+            BoundObjectInitializerMember member,
+            bool valueEffects,
+            SerializationContext arg)
+        {
+            var order = ReorderedOrNull(member.ArgsToParamsOpt);
+            if (order == null || member.Arguments.All(IsPlainArgument))
+            {
+                return ToArgs(
+                    getMethod,
+                    member.Arguments,
+                    arg,
+                    argument => (ExpressionSer)Visit(argument, arg),
+                    order,
+                    true);
+            }
+
+            var effects = new List<ExpressionSer>();
+            var readers = WrittenOrder(getMethod, member.Arguments, order, effects, valueEffects, arg);
+            var args = ToArgs(
+                getMethod,
+                member.Arguments,
+                arg,
+                argument => readers[member.Arguments.IndexOf(argument)](),
+                order,
+                true);
+            effects.Add(args[0].Value);
+            args[0].Value = Sequence(effects, member);
+            return args;
         }
 
         /// <summary>

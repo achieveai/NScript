@@ -14,3 +14,13 @@ constructor 1,2 yx
 constructor with initializer 1,2,3 yxz
 constructor constants with initializer 1,2,3 
 ref 6 b
+out 6 b
+params array 1:2:7 af
+initializer effects 0,6,0,0 kncrvs01
+indexer set value 3 3,6,9,0 crvs00
+value changes a later index 3 3,3,9,0 j 1 cs01
+indexer += field argument 3,13,9,0 g01s01
+constructor ref with initializer 6 1 b
+constructor ref field with initializer 4 bo
+constructor out with initializer 6 2 b
+exception order null 

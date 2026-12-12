@@ -63,6 +63,121 @@ namespace RealScript
             int r = 1;
             AddTo(by: V("b", 5), target: ref r);
             Show("ref " + r);
+
+            SetTo(by: V("b", 5), target: out var output);
+            Show("out " + output);
+
+            Show("params array " + Pack(rest: Numbers("a", new[] { 7, 8 }), first: V("f", 1)));
+
+            // An initializer's index arguments run after the constructor and before the value.
+            var board = new Board(V("k", 1)) { [col: V("c", 1), row: V("r", 0)] = V("v", 6) };
+            Show("initializer effects " + board.Dump());
+
+            var w = m[col: V("c", 0), row: V("r", 0)] = V("v", 3);
+            Show("indexer set value " + w + " " + m.Dump());
+
+            int j = 0;
+            var w2 = m[col: V("c", 1), row: j] = (j = 1) + 2;
+            Show("value changes a later index " + w2 + " " + m.Dump() + " j " + j);
+
+            var at = new Cell { Value = 1 };
+            m[col: at.Value, row: 0] += 10;
+            Show("indexer += field argument " + m.Dump());
+
+            int r2 = 1;
+            var adder = new Adder(by: V("b", 5), target: ref r2) { Z = 1 };
+            Show("constructor ref with initializer " + r2 + " " + adder.Z);
+
+            var cell = new Cell();
+            new Adder(by: V("b", 4), target: ref Of(cell).Value) { Z = 1 };
+            Show("constructor ref field with initializer " + cell.Value);
+
+            var setter = new Setter(by: V("b", 5), output: out var o2) { Z = 2 };
+            Show("constructor out with initializer " + o2 + " " + setter.Z);
+
+            // The first argument as written throws first: a null read before a bad cast.
+            var pair = new Pair();
+            Pair none = null;
+            object wrong = "x";
+            try
+            {
+                var e1 = pair[b: none.Next, a: (Pair)wrong];
+                Show("exception order none");
+            }
+            catch (InvalidCastException)
+            {
+                Show("exception order cast");
+            }
+            catch (Exception)
+            {
+                Show("exception order null");
+            }
+        }
+
+        private class Cell
+        {
+            public int Value;
+        }
+
+        private static Cell Of(Cell cell)
+        {
+            log += "o";
+            return cell;
+        }
+
+        private class Pair
+        {
+            public Pair Next = null;
+
+            public int this[Pair a, Pair b] => 1;
+        }
+
+        private static int[] Numbers(string name, int[] values)
+        {
+            log += name;
+            return values;
+        }
+
+        private static string Pack(int first, params int[] rest) => first + ":" + rest.Length + ":" + rest[0];
+
+        private static void SetTo(out int target, int by) => target = by + 1;
+
+        private class Adder
+        {
+            public Adder(ref int target, int by)
+            {
+                target += by;
+            }
+
+            public int Z { get; set; }
+        }
+
+        private class Setter
+        {
+            public Setter(out int output, int by)
+            {
+                output = by + 1;
+            }
+
+            public int Z { get; set; }
+        }
+
+        private class Board
+        {
+            private int[] data = new int[4];
+
+            public Board(int k)
+            {
+                log += "n";
+            }
+
+            public int this[int row, int col]
+            {
+                get { log += "g" + row + col; return data[row * 2 + col]; }
+                set { log += "s" + row + col; data[row * 2 + col] = value; }
+            }
+
+            public string Dump() => data[0] + "," + data[1] + "," + data[2] + "," + data[3];
         }
 
         private static int V(string name, int value)
