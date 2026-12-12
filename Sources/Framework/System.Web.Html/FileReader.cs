@@ -44,41 +44,38 @@ namespace System.Web.Html
         /// </returns>
         public extern FileReader();
 
-        [ScriptName("onabort")]
-        /// <summary>
-        /// Event queue for all listeners interested in OnAbort events.
-        /// </summary>
-        public extern Action<FileReader> OnAbort { get; set; }
+        // The browser fires these with a ProgressEvent. As events, they reach the handler as
+        // (reader, event) through EventBinder, as XMLHttpRequest's do (#215).
 
-        [ScriptName("onerror")]
         /// <summary>
-        /// Event queue for all listeners interested in OnError events.
+        /// Fires when a read is aborted.
         /// </summary>
-        public extern Action<FileReader, ErrorEvent> OnError { get; set; }
+        public extern event Action<FileReader, ProgressEvent> OnAbort;
 
-        [ScriptName("onload")]
         /// <summary>
-        /// Event queue for all listeners interested in OnLoad events.
+        /// Fires when a read fails.
         /// </summary>
-        public extern Action<FileReader> OnLoad { get; set; }
+        public extern event Action<FileReader, ProgressEvent> OnError;
 
-        [ScriptName("onloadend")]
         /// <summary>
-        /// Event queue for all listeners interested in OnLoadEnd events.
+        /// Fires when a read completes successfully.
         /// </summary>
-        public extern Action<FileReader> OnLoadEnd { get; set; }
+        public extern event Action<FileReader, ProgressEvent> OnLoad;
 
-        [ScriptName("onloadstart")]
         /// <summary>
-        /// Event queue for all listeners interested in OnLoadStart events.
+        /// Fires when a read ends, after load, error or abort.
         /// </summary>
-        public extern Action<FileReader> OnLoadStart { get; set; }
+        public extern event Action<FileReader, ProgressEvent> OnLoadEnd;
 
-        [ScriptName("onprogress")]
         /// <summary>
-        /// Event queue for all listeners interested in OnProgress events.
+        /// Fires when a read starts.
         /// </summary>
-        public extern Action<FileReader, ProgressEvent> OnProgress { get; set; }
+        public extern event Action<FileReader, ProgressEvent> OnLoadStart;
+
+        /// <summary>
+        /// Fires while a read runs.
+        /// </summary>
+        public extern event Action<FileReader, ProgressEvent> OnProgress;
 
         /// <summary>
         /// Aborts this object.
