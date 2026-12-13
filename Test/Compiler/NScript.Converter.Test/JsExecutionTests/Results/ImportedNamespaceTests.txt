@@ -1,0 +1,2 @@
+ctor 3
+static 8

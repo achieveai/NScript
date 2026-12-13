@@ -48,6 +48,24 @@ namespace NScript.Converter.Test.JsExecutionTests
         }
 
         /// <summary>
+        /// #239: an imported type's [ScriptNamespace] holds with [ScriptName], for its constructor
+        /// and its static members. There is no global SvgDrawer.
+        /// </summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void ImportedTypeKeepsItsScriptNamespace(bool isDebug)
+        {
+            string script = JsExecutionHelper.GetScript(
+                isDebug,
+                true,
+                Tuple.Create("ImportedNamespaceTests", "Main"));
+            Assert.IsTrue(script.Contains("new awbSmiles.SvgDrawer("), "the constructor keeps the namespace");
+            JsExecutionHelper.ExecuteScript("ImportedNamespaceTests", script);
+        }
+
+        /// <summary>
         /// #173: a lone surrogate in a literal survives Stage 1 and is written as a \uXXXX escape,
         /// in debug and in a minified retail script. A pair stays as it is. #198: the same for a
         /// [Script] body, whose string Stage 2 reads from the attribute blob.

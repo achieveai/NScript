@@ -648,7 +648,13 @@ namespace NScript.Converter
                 if (attribute.AttributeType.IsSame(
                     this.KnownReferences.ScriptNameAttribute))
                 {
-                    return (string)attribute.ConstructorArguments[0].Value;
+                    // A [ScriptNamespace] still holds: the name is only the type's own part.
+                    string scriptName = (string)attribute.ConstructorArguments[0].Value;
+                    var scriptNamespace = typeDefinition.CustomAttributes.SelectAttribute(
+                        this.KnownReferences.ScriptNamespaceAttribute);
+                    return scriptNamespace == null
+                        ? scriptName
+                        : (string)scriptNamespace.ConstructorArguments[0].Value + '.' + scriptName;
                 }
 
                 if (attribute.AttributeType.IsSame(
