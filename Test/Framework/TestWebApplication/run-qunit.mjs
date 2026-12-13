@@ -176,7 +176,9 @@ server.listen(0, async () => {
     const allResults = [];
 
     for (const suite of QUNIT_SUITES) {
-      const page = await browser.newPage();
+      // ClipboardFileBindingsTests reads the clipboard back; without the grant the read is refused.
+      const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+      const page = await context.newPage();
       page.on('console', msg => {
         if (msg.type() === 'error') console.error('[browser]', msg.text());
       });
@@ -227,7 +229,7 @@ server.listen(0, async () => {
         }
       }
 
-      await page.close();
+      await context.close();
     }
 
     if (allResults.every(x => x.results.passed)) {
