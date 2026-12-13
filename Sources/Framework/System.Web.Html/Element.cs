@@ -674,7 +674,9 @@ namespace System.Web.Html
         /// </summary>
         /// <param name="eventObject"> The event. </param>
         /// <returns>
-        /// false when a handler canceled a cancelable event, else true.
+        /// false if the event is canceled, else true. An event canceled before this dispatch
+        /// (for example, dispatched again after a handler canceled it) returns false even when
+        /// no handler runs.
         /// </returns>
         public extern bool DispatchEvent(Event eventObject);
 

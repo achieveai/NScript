@@ -43,6 +43,14 @@ namespace System
         public extern bool Cancelable
         { get; }
 
+        /// <summary>
+        /// True when the event can cross shadow-root boundaries into the light DOM, as set by
+        /// <see cref="EventInit.Composed"/>. It is fixed when the event is made, so it is
+        /// already true before the event is dispatched.
+        /// </summary>
+        public extern bool Composed
+        { get; }
+
         public extern EventTarget CurrentTarget
         { get; }
 

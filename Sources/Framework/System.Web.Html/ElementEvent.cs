@@ -172,13 +172,19 @@ namespace System.Web.Html
 
         /// <summary>
         /// The other element of a focus, blur or mouse over/out event: the one losing or
-        /// gaining focus, or the one the pointer left or entered. Null when there is none.
+        /// gaining focus, or the one the pointer left or entered. Every mouse, pointer and
+        /// focus event has it, and it is null when there is none (as on a click). It is
+        /// undefined only when the native event lacks the member, as on keydown, input or
+        /// change; compare with null using <c>==</c>, which is true for both.
         /// </summary>
         public extern Element RelatedTarget
         { get; }
 
         /// <summary>
-        /// True when a key or input event happens inside an IME composition.
+        /// True when a key or input event happens inside an IME composition. Only native
+        /// KeyboardEvent and InputEvent objects have it; on other events it is undefined, not
+        /// false, so <c>evt.IsComposing == false</c> is false there. Test
+        /// <c>evt.IsComposing</c> or <c>!evt.IsComposing</c> instead.
         /// </summary>
         public extern bool IsComposing
         { get; }

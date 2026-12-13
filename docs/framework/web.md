@@ -67,7 +67,13 @@ bool notCanceled = editor.DispatchEvent(keyDown);
 // emits: editor.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }))
 ```
 
-Each init is a `[JsonType]`, so only the keys you set reach the browser. A handler still gets an `ElementEvent`; cast it (`(InputEvent)evt`) to read a type's own members. The cast and `is` check nothing at run time, so tell event kinds apart by `evt.Type`.
+Each init is a `[JsonType]`, so only the keys you set reach the browser. A handler still gets an `ElementEvent`; cast it (`(InputEvent)evt`) to read a type's own members.
+
+- `ElementEvent` flattens the members of every event kind. A member is undefined, not false or null, only when the native event lacks it. `IsComposing` exists only on key and input events, so `evt.IsComposing == false` is false on a click; test `!evt.IsComposing`. `RelatedTarget` is null on a click or any other mouse, pointer or focus event without one, and undefined on key, input or change events; `== null` is true for both.
+- A cast and a bare `evt is InputEvent` check nothing at run time; the bare `is` only checks for null.
+- A declaration pattern, `evt is InputEvent input`, does check the native type at run time, through NScript's `AsType` helper.
+- `evt.Type` is only a name, and not even the browser settles the type: a checkbox fires `input` as a plain `Event`, while a text box fires an `InputEvent`. `new Event("beforeinput")` is not an `InputEvent` either. Trust the name only for a producer you know; otherwise use `evt is InputEvent input`.
+- `DispatchEvent` returns false if the event is canceled, else true. An event that is already canceled returns false even when no handler runs.
 
 ### Fetch JSON via XHR
 
