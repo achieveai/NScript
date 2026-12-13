@@ -259,7 +259,9 @@ namespace NScript.Converter.ExpressionsConverter
         {
             JST.BinaryOperator jstOperator;
             bool isAssignmentOp = false;
-            bool isLifted = resultType.IsSameDefinition(converter.ClrKnownReferences.NullableType);
+            // A comma is never lifted: it runs both sides, and a null on the left skips nothing.
+            bool isLifted = op != BinaryOperator.Comma
+                && resultType.IsSameDefinition(converter.ClrKnownReferences.NullableType);
 
             if (isLifted)
             {

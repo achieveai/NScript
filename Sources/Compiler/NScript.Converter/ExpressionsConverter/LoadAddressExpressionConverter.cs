@@ -7,6 +7,7 @@
 namespace NScript.Converter.ExpressionsConverter
 {
     using System;
+    using System.Collections.Generic;
     using NScript.CLR.AST;
     using NScript.Converter.TypeSystemConverter;
     using NScript.JST;
@@ -166,12 +167,8 @@ namespace NScript.Converter.ExpressionsConverter
                         converter,
                         objectBuilderScope,
                         objectBuilderFunction.Location,
-                        (scope) => (JST.Expression)new IndexExpression(
-                            objectBuilderFunction.Location,
-                            scope,
-                            new IdentifierExpression(arrayRefIdentifier, objectBuilderScope),
-                            new IdentifierExpression(arrayIndexIdentifier, objectBuilderScope),
-                            true))));
+                        (scope) => ArrayItem(converter, scope, arrayRefIdentifier, arrayIndexIdentifier, null),
+                        (scope, value) => ArrayItem(converter, scope, arrayRefIdentifier, arrayIndexIdentifier, value))));
 
             JST.Expression arrayRefExpression = ExpressionConverterBase.Convert(
                 converter,
@@ -189,12 +186,37 @@ namespace NScript.Converter.ExpressionsConverter
         }
 
         /// <summary>
+        /// Gets or sets an element through the array's indexer, as an array access does: the
+        /// elements live inside the array object, not on it.
+        /// </summary>
+        private static JST.Expression ArrayItem(
+            IMethodScopeConverter converter,
+            IdentifierScope scope,
+            SimpleIdentifier array,
+            SimpleIdentifier index,
+            JST.Expression value)
+        {
+            var accessor = converter.RuntimeManager.Context.KnownReferences.ArrayAccessor.Resolve();
+            var method = value == null ? accessor.GetMethod : accessor.SetMethod;
+            var arguments = new List<JST.Expression> { new IdentifierExpression(index, scope) };
+            if (value != null)
+            { arguments.Add(value); }
+
+            return MethodCallExpressionConverter.CreateMethodCallExpression(
+                new MethodCallContext(new IdentifierExpression(array, scope), method, method.IsVirtual && !method.IsFinal),
+                arguments,
+                converter,
+                converter.RuntimeManager);
+        }
+
+        /// <summary>
         /// Gets the reference object.
         /// </summary>
         /// <param name="converter">The converter.</param>
         /// <param name="parentScope">The parent scope.</param>
         /// <param name="location">The location.</param>
         /// <param name="expressionCreator">The expression creator.</param>
+        /// <param name="writerCreator">Writes a value; by default, assigns to the expression.</param>
         /// <returns>
         /// reference object that contains functions for accessing the data.
         /// </returns>
@@ -202,7 +224,8 @@ namespace NScript.Converter.ExpressionsConverter
             IMethodScopeConverter converter,
             IdentifierScope parentScope,
             Location location,
-            Func<IdentifierScope, JST.Expression> expressionCreator)
+            Func<IdentifierScope, JST.Expression> expressionCreator,
+            Func<IdentifierScope, JST.Expression, JST.Expression> writerCreator = null)
         {
             var initializer = new InlineObjectInitializer(
                 location,
@@ -245,12 +268,14 @@ namespace NScript.Converter.ExpressionsConverter
                 new JST.ReturnStatement(
                     func.Location,
                     innerScope,
-                    new JST.BinaryExpression(
-                        func.Location,
-                        innerScope,
-                        JST.BinaryOperator.Assignment,
-                        expressionCreator(innerScope),
-                        new IdentifierExpression(setterArgument, innerScope))));
+                    writerCreator != null
+                        ? writerCreator(innerScope, new IdentifierExpression(setterArgument, innerScope))
+                        : new JST.BinaryExpression(
+                            func.Location,
+                            innerScope,
+                            JST.BinaryOperator.Assignment,
+                            expressionCreator(innerScope),
+                            new IdentifierExpression(setterArgument, innerScope))));
             converter.PopJsScope();
 
             initializer.AddInitializer(

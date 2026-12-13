@@ -14,3 +14,34 @@ nested 10,0,0 T0 / 4,99,10 T8 at 1 g0s0
 user operator 6,4 at 1 g0s0g1s1
 two indices 1,0,0,5 at 1 row 0 g00s00ng11s11
 struct 4,1,0 at 2 g0s0g1s1
+value used 1,6,0,-2,3,4,4,9,20 6,-2,9 T20 g0s0g0s0g1s1g1s1gTsTgTsTgTsTs2sT
+value used receiver 11,9 4,99,11 T9 ri2g2s2rgTsT
+value used lambda 17 17,-2,9 T20 g0s0g0s0
+value used lifted null,2,5 5 gVsVgVsVsVgVsVgVsVgVsVgV
+value used lifted prefix 2,1 1 gVsVgVsVgV
+??= set once x,z x,z,- g0g1s1g1
+??= property 5,n 5,n gVsVgVgVgNsNgNgVgN
+??= lazy x,z,n,4 x,z,w g0g1Lzs1g2Lws2g2gNLnsNgNgVL4sV
+^1 += 1,2,13 Rcg2s2
+^i ++ 1,3,13 Ri2cg1s1
+^1 *= value 26 1,3,26 Rcg2s2
+^3 read 1 Rcg0
+^2 = 1,7,26 Rcs1
+list ^1 0,7 LL
+array ^ 5,8 11,5,8 AAAA
+rebind += 6 a6- b1- gasa
+rebind pre ++ 2 a2- b1- gasa
+rebind post ++ 1 a2- b1- gasa
+rebind ??= value t a1t b1- gasa
+rebind ??= 0 a1t b1- gasa
+rebind index += 3 a3- b1- ga1sa1
+rebind ^1 = 0 a7- b1- casa2
+rebind ^1 = value 8 a8- b1- casa2
+rebind ^1 += 4 a4- b1- caga2sa2
+rebind ^next = 0 a7- b1- xcasa3
+rebind ^next read 1 a1- b1- xcaga3
+rebind ^next += 3 a3- b1- xcaga3sa3
+ref ^next 1,2,7 9,9 x
+ref array ^ 1,56,7 Ai5Ai2i6
+captured ^next = a7- b1- xcasa3
+captured ^next += 9 a9- b1- xcaga3sa3
