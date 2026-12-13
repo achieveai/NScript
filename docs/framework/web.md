@@ -156,23 +156,19 @@ Many `System.Web` methods are `extern` with a `[Script]` body. If you reference 
 
 These bindings changed to match the browser (#239). Each one breaks code that compiled before.
 
-- **`DataTransfer.Items` is typed `DataTransferItemList`, not `NativeArray<DataTransferItem>`.** At run time `dt.items` was always the browser's `DataTransferItemList`. That object has `length`, `[i]`, `add`, `remove` and `clear`, but no `Array` methods.
-  - Before: the C# type was `NativeArray<DataTransferItem>`. These compiled on it:
-    - `Length` and `[i]`;
-    - the `NativeArray<T>` methods: `Join`, `Push`, `Pop`, `Shift`, `Unshift`, `Reverse`, `Slice`, `Splice`, `Concat`, `IndexOf`, `InsertAt`, `RemoveAt`, `Sort`;
-    - the `GetArray()` extension, which returned a C# `DataTransferItem[]`;
-    - passing `dt.Items` to a `NativeArray<DataTransferItem>` local, field or parameter.
-  - `Map`, `Filter` and `foreach` on `dt.Items` never compiled: `NativeArray<T>` has none of them.
-  - What ran in the browser:
-    - `Length` and `[i]` worked.
-    - Every `NativeArray<T>` method failed with a `TypeError`: each one calls an `Array` method, such as `join` or `splice`, that the list lacks.
-    - `GetArray()` worked. It wraps the live list without copying it. `foreach`, LINQ, `Length` and `[i]` on that array read the list by index. Only the array's own copy or search members, such as `IndexOf`, `Contains` or `Clone`, failed.
-  - Now: only `Length`, `[i]`, `Add(file)`, `Add(data, type)`, `Remove(i)` and `Clear()` compile. These now fail to compile:
+- **`DataTransfer.Items` is typed `DataTransferItemList`, not `NativeArray<DataTransferItem>`.** At run time it was always the browser's `DataTransferItemList`, which is not an array.
+  - Compiled before, fails to compile now:
     - `GetArray()`;
-    - assignments to `NativeArray<DataTransferItem>`;
+    - `NativeArray<DataTransferItem>` locals, fields and parameters that take `dt.Items`;
     - the `NativeArray<T>` methods.
-    The first two worked before; the methods already failed at run time.
-  - Fix: replace a `GetArray()` loop or a `NativeArray<DataTransferItem>` variable with an index loop: `for (int i = 0; i < dt.Items.Length; i++) { var item = dt.Items[i]; }`. To change the list, use `Add`, `Remove(i)` and `Clear()`.
+  - `GetArray()` returned a working wrapper over the live list, so code that used it ran. It now needs the index loop below.
+  - These `NativeArray<T>` methods already threw a `TypeError` at run time, because each calls an `Array` method the list does not have:
+    - `Join` → `join`;
+    - `Splice`, `InsertAt` and `RemoveAt` → `splice`;
+    - `IndexOf` → `indexOf`;
+    - `Sort` → `sort`.
+  - `Length` and `[i]` still compile and work.
+  - Fix: `for (int i = 0; i < dt.Items.Length; i++) { var item = dt.Items[i]; }`. To change the list, use `Add`, `Remove(i)` and `Clear()`.
 - **`new Event()` with no arguments no longer compiles.** The parameterless constructor is now `protected`, for subclass facades. In the browser it threw a `TypeError` anyway. Fix: `new Event(type)` or `new Event(type, init)`.
 - **`ClipboardEvent` maps to the browser's `ClipboardEvent`, not `Object`.** `new ClipboardEvent(type, init)` now builds a real event. Casts to it still emit nothing.
 - **`DispatchEvent(null)` on an element or a document is ambiguous (CS0121).** Both `DispatchEvent(Event)` and the older `DispatchEvent(MutableEvent)` take it. Fix: pass a typed event, or cast: `DispatchEvent((Event)null)`.
