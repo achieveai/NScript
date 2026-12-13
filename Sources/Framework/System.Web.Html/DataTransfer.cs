@@ -50,7 +50,9 @@ namespace System.Web.Html
         }
 
         /// <summary>
-        /// Gets the items being dragged (files and strings).
+        /// Gets the items being dragged (files and strings). Not an array: loop with
+        /// <c>Length</c> and the indexer. Typed <c>NativeArray&lt;DataTransferItem&gt;</c>
+        /// before 1.1.30; see "Breaking changes in 1.1.30" in docs/framework/web.md.
         /// </summary>
         public extern DataTransferItemList Items
         { get; }
