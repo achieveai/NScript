@@ -72,6 +72,8 @@ namespace NScript.JSParser.Test
         [DataRow("b = .5;")]
         [DataRow("b = 2.;")]
         [DataRow("b = 0x1F;")]
+        [DataRow("b = 9223372036854775807;")]
+        [DataRow("b = 9223372036854775808;")]
         [DataRow("b = 99999999999999999999;")]
         [DataRow("b = a - -2.5;")]
         public void Parse_NumberLiteral_IsWrittenUnchanged(string body)
