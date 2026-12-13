@@ -160,6 +160,15 @@ namespace System.Web.Html
         public extern event Action<Window, ErrorEvent> OnError;
 
         /// <summary>
+        /// Gets or sets <c>window.onerror</c>, which gets the message, source, line, column and
+        /// error as separate arguments. Returning true stops the browser reporting the error,
+        /// as calling <see cref="Event.PreventDefault"/> in an <see cref="OnError"/> listener does.
+        /// </summary>
+        [ScriptName("onerror")]
+        public extern OnErrorEventHandler OnErrorHandler
+        { get; set; }
+
+        /// <summary>
         /// Raised when a promise is rejected and nothing handles the rejection.
         /// Call <see cref="Event.PreventDefault"/> to stop the browser logging it.
         /// </summary>

@@ -24,6 +24,28 @@ namespace System.Web.Html
         internal extern File();
 
         /// <summary>
+        /// Creates a file from parts (strings, blobs or buffers), as the browser's
+        /// <c>new File(parts, name)</c> does.
+        /// </summary>
+        /// <param name="parts"> The parts, such as <c>NativeArray.GetNativeArray(new string[] { text })</c>. </param>
+        /// <param name="name"> The file name. </param>
+        public extern File(NativeArray parts, string name);
+
+        /// <summary>
+        /// Creates a file from parts with a MIME type and a last-modified time.
+        /// </summary>
+        /// <param name="parts"> The parts, such as <c>NativeArray.GetNativeArray(new string[] { text })</c>. </param>
+        /// <param name="name"> The file name. </param>
+        /// <param name="options"> The type and last-modified time. </param>
+        public extern File(NativeArray parts, string name, FilePropertyBag options);
+
+        /// <summary>
+        /// Gets the last-modified time in milliseconds since the Unix epoch.
+        /// </summary>
+        public extern double LastModified
+        { get; }
+
+        /// <summary>
         /// Gets the date of the last modified.
         /// </summary>
         /// <value>
@@ -40,5 +62,19 @@ namespace System.Web.Html
         /// </value>
         public extern string Name
         { get; }
+    }
+
+    /// <summary>
+    /// Options for <see cref="File(NativeArray, string, FilePropertyBag)"/>.
+    /// Emitted as a plain object literal: <c>{ type: ..., lastModified: ... }</c>.
+    /// </summary>
+    [JsonType]
+    public sealed class FilePropertyBag : BlobCreateOptions
+    {
+        /// <summary>
+        /// Gets or sets the last-modified time in milliseconds since the Unix epoch.
+        /// </summary>
+        public extern double LastModified
+        { get; set; }
     }
 }

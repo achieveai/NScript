@@ -81,6 +81,17 @@ namespace System.Web.Html
         /// <summary>
         /// Gets a data url.
         /// </summary>
+        /// <param name="type">    The type. </param>
+        /// <param name="quality"> The image quality, from 0 to 1, for lossy types such as image/jpeg. </param>
+        /// <returns>
+        /// The data url.
+        /// </returns>
+        [ScriptName("toDataURL")]
+        public extern string GetDataUrl(string type, double quality);
+
+        /// <summary>
+        /// Gets a data url.
+        /// </summary>
         /// <param name="type">          The type. </param>
         /// <param name="typeArguments"> A variable-length parameters list containing type arguments. </param>
         /// <returns>
@@ -88,5 +99,25 @@ namespace System.Web.Html
         /// </returns>
         [ScriptName("toDataURL")]
         public extern string GetDataUrl(string type, params object[] typeArguments);
+
+        /// <summary>
+        /// Encodes the canvas as a PNG <see cref="Blob"/>.
+        /// </summary>
+        /// <param name="callback">
+        /// Called with the blob, or with null when no blob can be made, for example when the
+        /// canvas has zero width or height.
+        /// </param>
+        public extern void ToBlob(Action<Blob> callback);
+
+        /// <summary>
+        /// Encodes the canvas as a <see cref="Blob"/> of the requested type. The type is a
+        /// request: a type the browser cannot encode gives a PNG; check <see cref="Blob.Type"/>.
+        /// </summary>
+        /// <param name="callback">
+        /// Called with the blob, or with null when no blob can be made, for example when the
+        /// canvas has zero width or height.
+        /// </param>
+        /// <param name="type"> The image MIME type, such as "image/jpeg". </param>
+        public extern void ToBlob(Action<Blob> callback, string type);
     }
 }

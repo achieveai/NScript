@@ -64,5 +64,39 @@ namespace Sunlight.Framework.Test
 
         [Script(@"return o.a + '|' + o.b + '|' + o.c;")]
         private static extern string Join3(object o);
+
+        [Script(@"return 2.5;")]
+        private static extern double Fraction();
+
+        [Script(@"return 1e3;")]
+        private static extern double Exponent();
+
+        [Script(@"return .5;")]
+        private static extern double LeadingDot();
+
+        [Script(@"return 0x1F;")]
+        private static extern double Hex();
+
+        [Script(@"return a - -1.5E-1;")]
+        private static extern double MinusNegative(double a);
+
+        [Script(@"return a + +2.5;")]
+        private static extern double PlusPositive(double a);
+
+        [Script(@"return (42).toString() + '|' + (99999999999999999999).toString();")]
+        private static extern string DigitsToString();
+
+        // #242
+        [Test]
+        public static void NumberLiteralsKeepTheirValue(Assert assert)
+        {
+            assert.StrictEqual(Fraction(), 2.5, "2.5");
+            assert.StrictEqual(Exponent(), 1000.0, "1e3");
+            assert.StrictEqual(LeadingDot(), 0.5, ".5");
+            assert.StrictEqual(Hex(), 31.0, "0x1F");
+            assert.StrictEqual(MinusNegative(1), 1.15, "a - -1.5E-1");
+            assert.StrictEqual(PlusPositive(1), 3.5, "a + +2.5");
+            assert.StrictEqual(DigitsToString(), "42|100000000000000000000", "(42).toString() and a literal past long");
+        }
     }
 }

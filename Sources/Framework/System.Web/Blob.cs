@@ -8,6 +8,7 @@ namespace System.Web
 {
     using System;
     using System.Runtime.CompilerServices;
+    using System.Threading;
 
     public class BlobCreateOptions
     {
@@ -45,6 +46,11 @@ namespace System.Web
         public extern Blob Slice(int start, int end);
 
         public extern Blob Slice(int start, int end, string ContentType);
+
+        /// <summary>
+        /// Reads the blob's bytes as UTF-8 text.
+        /// </summary>
+        public extern Task<string> Text();
 
         public static Blob FromBase64String(string base64Data, string contentType = "")
         {
