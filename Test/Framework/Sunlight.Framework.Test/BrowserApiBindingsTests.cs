@@ -25,28 +25,31 @@ namespace Sunlight.Framework.Test
         public static void ResizeObserverBorderBoxReportsPaddingChange(Assert assert)
         {
             var finisher = AsyncTestFinisher.Start(assert, "the border-box notification for the padding change");
-            var box = BrowserApiBindingsTests.AttachBox("width:40px;height:30px;padding:5px;");
-            finisher.OnCleanup(() => box.Remove());
-            ResizeObserver observer = null;
-
-            int calls = 0;
-            observer = new ResizeObserver((entries, self) => finisher.Guard(() =>
+            finisher.Guard(() =>
             {
-                calls++;
-                assert.StrictEqual(entries[0].Target, box, "call " + calls + ": Target");
-                assert.StrictEqual(entries[0].ContentRect.Width.Value, 40.0, "call " + calls + ": ContentRect.Width is the content width");
-                assert.StrictEqual(entries[0].ContentRect.Height.Value, 30.0, "call " + calls + ": ContentRect.Height is the content height");
-                if (calls == 1)
+                var box = BrowserApiBindingsTests.AttachBox("width:40px;height:30px;padding:5px;");
+                finisher.OnCleanup(() => box.Remove());
+                ResizeObserver observer = null;
+
+                int calls = 0;
+                observer = new ResizeObserver((entries, self) => finisher.Guard(() =>
                 {
-                    BrowserApiBindingsTests.NextFrame(() => box.SetAttribute("style", "width:40px;height:30px;padding:9px;"));
-                }
-                else
-                {
-                    finisher.Finish();
-                }
-            }));
-            finisher.OnCleanup(() => observer.Disconnect());
-            observer.Observe(box, new ResizeObserverOptions { Box = ResizeObserverBoxOptions.BorderBox });
+                    calls++;
+                    assert.StrictEqual(entries[0].Target, box, "call " + calls + ": Target");
+                    assert.StrictEqual(entries[0].ContentRect.Width.Value, 40.0, "call " + calls + ": ContentRect.Width is the content width");
+                    assert.StrictEqual(entries[0].ContentRect.Height.Value, 30.0, "call " + calls + ": ContentRect.Height is the content height");
+                    if (calls == 1)
+                    {
+                        BrowserApiBindingsTests.NextFrame(() => box.SetAttribute("style", "width:40px;height:30px;padding:9px;"));
+                    }
+                    else
+                    {
+                        finisher.Finish();
+                    }
+                }));
+                finisher.OnCleanup(() => observer.Disconnect());
+                observer.Observe(box, new ResizeObserverOptions { Box = ResizeObserverBoxOptions.BorderBox });
+            });
         }
 
         // Each stop operation is checked against an observation that is still running, so a
@@ -55,72 +58,75 @@ namespace Sunlight.Framework.Test
         public static void ResizeObserverUnobserveAndDisconnectStopReports(Assert assert)
         {
             var finisher = AsyncTestFinisher.Start(assert, "the ResizeObserver lifecycle");
-            var kept = BrowserApiBindingsTests.AttachBox("width:10px;height:10px;");
-            finisher.OnCleanup(() => kept.Remove());
-            var dropped = BrowserApiBindingsTests.AttachBox("width:10px;height:10px;");
-            finisher.OnCleanup(() => dropped.Remove());
-            ResizeObserver observer = null;
-            ResizeObserver control = null;
-
-            int observerCalls = 0;
-            int callsAfterDisconnect = 0;
-            bool disconnected = false;
-            observer = new ResizeObserver((entries, self) => finisher.Guard(() =>
+            finisher.Guard(() =>
             {
-                if (disconnected)
-                {
-                    callsAfterDisconnect++;
-                    return;
-                }
+                var kept = BrowserApiBindingsTests.AttachBox("width:10px;height:10px;");
+                finisher.OnCleanup(() => kept.Remove());
+                var dropped = BrowserApiBindingsTests.AttachBox("width:10px;height:10px;");
+                finisher.OnCleanup(() => dropped.Remove());
+                ResizeObserver observer = null;
+                ResizeObserver control = null;
 
-                observerCalls++;
-                if (observerCalls == 1)
+                int observerCalls = 0;
+                int callsAfterDisconnect = 0;
+                bool disconnected = false;
+                observer = new ResizeObserver((entries, self) => finisher.Guard(() =>
                 {
-                    assert.StrictEqual(self, observer, "the callback gets the observer");
-                    assert.StrictEqual(entries.Length, 2, "one-argument Observe reports both elements");
-                    assert.StrictEqual(entries[0].Target, kept, "the first entry is the first observed element");
-                    assert.StrictEqual(entries[1].Target, dropped, "the second entry is the second observed element");
-
-                    observer.Unobserve(dropped);
-                    BrowserApiBindingsTests.NextFrame(() =>
+                    if (disconnected)
                     {
-                        kept.SetAttribute("style", "width:20px;height:10px;");
-                        dropped.SetAttribute("style", "width:20px;height:10px;");
-                    });
-                }
-                else
-                {
-                    assert.StrictEqual(entries.Length, 1, "after Unobserve only the still-observed element is reported");
-                    assert.StrictEqual(entries[0].Target, kept, "the still-observed element is reported");
+                        callsAfterDisconnect++;
+                        return;
+                    }
 
-                    observer.Disconnect();
-                    disconnected = true;
-                    BrowserApiBindingsTests.NextFrame(() => control.Observe(kept));
-                }
-            }));
-            finisher.OnCleanup(() => observer.Disconnect());
+                    observerCalls++;
+                    if (observerCalls == 1)
+                    {
+                        assert.StrictEqual(self, observer, "the callback gets the observer");
+                        assert.StrictEqual(entries.Length, 2, "one-argument Observe reports both elements");
+                        assert.StrictEqual(entries[0].Target, kept, "the first entry is the first observed element");
+                        assert.StrictEqual(entries[1].Target, dropped, "the second entry is the second observed element");
 
-            // The control is made after the observer, so in each frame the browser reports to
-            // the observer first; when the control sees a resize, the observer would have too.
-            int controlCalls = 0;
-            control = new ResizeObserver((entries, self) => finisher.Guard(() =>
-            {
-                controlCalls++;
-                if (controlCalls == 1)
-                {
-                    BrowserApiBindingsTests.NextFrame(() => kept.SetAttribute("style", "width:30px;height:10px;"));
-                }
-                else
-                {
-                    assert.StrictEqual(entries[0].ContentRect.Width.Value, 30.0, "the control sees the resize");
-                    assert.StrictEqual(callsAfterDisconnect, 0, "Disconnect stops reports for the observer");
-                    finisher.Finish();
-                }
-            }));
-            finisher.OnCleanup(() => control.Disconnect());
+                        observer.Unobserve(dropped);
+                        BrowserApiBindingsTests.NextFrame(() =>
+                        {
+                            kept.SetAttribute("style", "width:20px;height:10px;");
+                            dropped.SetAttribute("style", "width:20px;height:10px;");
+                        });
+                    }
+                    else
+                    {
+                        assert.StrictEqual(entries.Length, 1, "after Unobserve only the still-observed element is reported");
+                        assert.StrictEqual(entries[0].Target, kept, "the still-observed element is reported");
 
-            observer.Observe(kept);
-            observer.Observe(dropped);
+                        observer.Disconnect();
+                        disconnected = true;
+                        BrowserApiBindingsTests.NextFrame(() => control.Observe(kept));
+                    }
+                }));
+                finisher.OnCleanup(() => observer.Disconnect());
+
+                // The control is made after the observer, so in each frame the browser reports to
+                // the observer first; when the control sees a resize, the observer would have too.
+                int controlCalls = 0;
+                control = new ResizeObserver((entries, self) => finisher.Guard(() =>
+                {
+                    controlCalls++;
+                    if (controlCalls == 1)
+                    {
+                        BrowserApiBindingsTests.NextFrame(() => kept.SetAttribute("style", "width:30px;height:10px;"));
+                    }
+                    else
+                    {
+                        assert.StrictEqual(entries[0].ContentRect.Width.Value, 30.0, "the control sees the resize");
+                        assert.StrictEqual(callsAfterDisconnect, 0, "Disconnect stops reports for the observer");
+                        finisher.Finish();
+                    }
+                }));
+                finisher.OnCleanup(() => control.Disconnect());
+
+                observer.Observe(kept);
+                observer.Observe(dropped);
+            });
         }
 
         [Test]

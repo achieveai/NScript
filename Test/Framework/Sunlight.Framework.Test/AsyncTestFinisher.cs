@@ -22,17 +22,17 @@ namespace Sunlight.Framework.Test
     /// </summary>
     internal sealed class AsyncTestFinisher
     {
-        private readonly Assert assert;
         private readonly string waitingFor;
+        private readonly Action<string> recordFailure;
         private readonly Action done;
         private readonly List<Action> cleanups = new List<Action>();
         private bool finished;
 
-        private AsyncTestFinisher(Assert assert, string waitingFor)
+        private AsyncTestFinisher(string waitingFor, Action<string> recordFailure, Action done)
         {
-            this.assert = assert;
             this.waitingFor = waitingFor;
-            this.done = assert.Async(1);
+            this.recordFailure = recordFailure;
+            this.done = done;
         }
 
         /// <summary>
@@ -40,8 +40,22 @@ namespace Sunlight.Framework.Test
         /// </summary>
         public static AsyncTestFinisher Start(Assert assert, string waitingFor)
         {
-            var finisher = new AsyncTestFinisher(assert, waitingFor);
-            Globals.SetTimeout(() => finisher.Fail(waitingFor + " never came"), 2000);
+            return AsyncTestFinisher.Create(
+                waitingFor,
+                message => assert.IsTrue(false, message),
+                assert.Async(1),
+                watchdog => Globals.SetTimeout(watchdog, 2000));
+        }
+
+        /// <summary>
+        /// Builds a finisher from its three effects: record a failure, release the hold, and
+        /// schedule the watchdog. <see cref="Start"/> wires them to QUnit and a 2 s timer;
+        /// AsyncTestFinisherTests passes recorders.
+        /// </summary>
+        internal static AsyncTestFinisher Create(string waitingFor, Action<string> recordFailure, Action done, Action<Action> scheduleWatchdog)
+        {
+            var finisher = new AsyncTestFinisher(waitingFor, recordFailure, done);
+            scheduleWatchdog(() => finisher.Fail(waitingFor + " never came"));
             return finisher;
         }
 
@@ -70,7 +84,7 @@ namespace Sunlight.Framework.Test
             }
             catch (Exception ex)
             {
-                this.Fail(this.waitingFor + ": a callback threw: " + ex.Message);
+                this.Fail(this.waitingFor + ": a callback threw: " + AsyncTestFinisher.Describe(ex));
             }
         }
 
@@ -97,7 +111,7 @@ namespace Sunlight.Framework.Test
                 return;
             }
 
-            this.assert.IsTrue(false, message);
+            this.recordFailure(message);
             this.Finish();
         }
 
@@ -122,7 +136,7 @@ namespace Sunlight.Framework.Test
                     }
                     catch (Exception ex)
                     {
-                        this.assert.IsTrue(false, "cleanup after " + this.waitingFor + " threw: " + ex.Message);
+                        this.recordFailure("cleanup after " + this.waitingFor + " threw: " + AsyncTestFinisher.Describe(ex));
                     }
                 }
             }
@@ -130,6 +144,14 @@ namespace Sunlight.Framework.Test
             {
                 this.done();
             }
+        }
+
+        // The stack keeps the original throw site (V8 starts it with the message); without
+        // one, the message is all there is.
+        private static string Describe(Exception ex)
+        {
+            string stack = ex.Stack;
+            return stack != null && stack.Length > 0 ? stack : ex.Message;
         }
     }
 }
