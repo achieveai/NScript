@@ -24,22 +24,13 @@ namespace Sunlight.Framework.Test
         [Test]
         public static void ResizeObserverBorderBoxReportsPaddingChange(Assert assert)
         {
+            var finisher = AsyncTestFinisher.Start(assert, "the border-box notification for the padding change");
             var box = BrowserApiBindingsTests.AttachBox("width:40px;height:30px;padding:5px;");
+            finisher.OnCleanup(() => box.Remove());
             ResizeObserver observer = null;
-            var finish = BrowserApiBindingsTests.Finisher(assert, "the border-box notification for the padding change", () =>
-            {
-                try
-                {
-                    observer.Disconnect();
-                }
-                finally
-                {
-                    box.Remove();
-                }
-            });
 
             int calls = 0;
-            observer = new ResizeObserver((entries, self) =>
+            observer = new ResizeObserver((entries, self) => finisher.Guard(() =>
             {
                 calls++;
                 assert.StrictEqual(entries[0].Target, box, "call " + calls + ": Target");
@@ -51,9 +42,10 @@ namespace Sunlight.Framework.Test
                 }
                 else
                 {
-                    finish();
+                    finisher.Finish();
                 }
-            });
+            }));
+            finisher.OnCleanup(() => observer.Disconnect());
             observer.Observe(box, new ResizeObserverOptions { Box = ResizeObserverBoxOptions.BorderBox });
         }
 
@@ -62,28 +54,18 @@ namespace Sunlight.Framework.Test
         [Test]
         public static void ResizeObserverUnobserveAndDisconnectStopReports(Assert assert)
         {
+            var finisher = AsyncTestFinisher.Start(assert, "the ResizeObserver lifecycle");
             var kept = BrowserApiBindingsTests.AttachBox("width:10px;height:10px;");
+            finisher.OnCleanup(() => kept.Remove());
             var dropped = BrowserApiBindingsTests.AttachBox("width:10px;height:10px;");
+            finisher.OnCleanup(() => dropped.Remove());
             ResizeObserver observer = null;
             ResizeObserver control = null;
-            var finish = BrowserApiBindingsTests.Finisher(assert, "the ResizeObserver lifecycle", () =>
-            {
-                try
-                {
-                    observer.Disconnect();
-                    control.Disconnect();
-                }
-                finally
-                {
-                    kept.Remove();
-                    dropped.Remove();
-                }
-            });
 
             int observerCalls = 0;
             int callsAfterDisconnect = 0;
             bool disconnected = false;
-            observer = new ResizeObserver((entries, self) =>
+            observer = new ResizeObserver((entries, self) => finisher.Guard(() =>
             {
                 if (disconnected)
                 {
@@ -115,12 +97,13 @@ namespace Sunlight.Framework.Test
                     disconnected = true;
                     BrowserApiBindingsTests.NextFrame(() => control.Observe(kept));
                 }
-            });
+            }));
+            finisher.OnCleanup(() => observer.Disconnect());
 
             // The control is made after the observer, so in each frame the browser reports to
             // the observer first; when the control sees a resize, the observer would have too.
             int controlCalls = 0;
-            control = new ResizeObserver((entries, self) =>
+            control = new ResizeObserver((entries, self) => finisher.Guard(() =>
             {
                 controlCalls++;
                 if (controlCalls == 1)
@@ -131,9 +114,10 @@ namespace Sunlight.Framework.Test
                 {
                     assert.StrictEqual(entries[0].ContentRect.Width.Value, 30.0, "the control sees the resize");
                     assert.StrictEqual(callsAfterDisconnect, 0, "Disconnect stops reports for the observer");
-                    finish();
+                    finisher.Finish();
                 }
-            });
+            }));
+            finisher.OnCleanup(() => control.Disconnect());
 
             observer.Observe(kept);
             observer.Observe(dropped);
@@ -152,7 +136,7 @@ namespace Sunlight.Framework.Test
         public static void RequestIdleCallbackForwardsTimeoutAndCancelStopsIt(Assert assert)
         {
             int cancelledRuns = 0;
-            var finish = BrowserApiBindingsTests.Finisher(assert, "the idle callback", () => { });
+            var finisher = AsyncTestFinisher.Start(assert, "the idle callback");
 
             // The spy records the options each native call gets, then calls the real one.
             var spy = BrowserApiBindingsTests.SpyOnRequestIdleCallback();
@@ -161,19 +145,18 @@ namespace Sunlight.Framework.Test
                 int cancelled = Globals.RequestIdleCallback(deadline => cancelledRuns++);
                 Globals.CancelIdleCallback(cancelled);
                 Globals.RequestIdleCallback(
-                    deadline =>
+                    deadline => finisher.Guard(() =>
                     {
                         assert.IsTrue(deadline.TimeRemaining() >= 0, "TimeRemaining() is a number of milliseconds");
                         assert.IsTrue(BrowserApiBindingsTests.IsBoolean(deadline.DidTimeout), "DidTimeout is a boolean");
 
                         // Idle callbacks run in request order, so this later one runs after the
                         // cancelled one would have.
-                        Globals.RequestIdleCallback(later =>
+                        Globals.RequestIdleCallback(finisher.Settle<IdleDeadline>(later =>
                         {
                             assert.StrictEqual(cancelledRuns, 0, "the cancelled callback never ran");
-                            finish();
-                        });
-                    },
+                        }));
+                    }),
                     new IdleRequestOptions { Timeout = 500 });
             }
             finally
@@ -231,42 +214,29 @@ namespace Sunlight.Framework.Test
             canvas.Width = 2;
             canvas.Height = 2;
 
-            var finishPng = BrowserApiBindingsTests.Finisher(assert, "the PNG blob", () => { });
-            canvas.ToBlob(blob =>
+            var png = AsyncTestFinisher.Start(assert, "the PNG blob");
+            canvas.ToBlob(png.Settle<Blob>(blob =>
             {
                 assert.StrictEqual(blob.Type, "image/png", "the default type is PNG");
                 assert.IsTrue(blob.Size > 0, "the PNG blob has bytes");
-                finishPng();
-            });
+            }));
 
-            var finishJpeg = BrowserApiBindingsTests.Finisher(assert, "the JPEG blob", () => { });
+            var jpeg = AsyncTestFinisher.Start(assert, "the JPEG blob");
             canvas.ToBlob(
-                blob =>
-                {
-                    assert.StrictEqual(blob.Type, "image/jpeg", "the type argument is used");
-                    finishJpeg();
-                },
+                jpeg.Settle<Blob>(blob => assert.StrictEqual(blob.Type, "image/jpeg", "the type argument is used")),
                 "image/jpeg");
 
-            var finishFallback = BrowserApiBindingsTests.Finisher(assert, "the fallback blob", () => { });
+            var fallback = AsyncTestFinisher.Start(assert, "the fallback blob");
             canvas.ToBlob(
-                blob =>
-                {
-                    assert.StrictEqual(blob.Type, "image/png", "a type the browser cannot encode gives PNG");
-                    finishFallback();
-                },
+                fallback.Settle<Blob>(blob => assert.StrictEqual(blob.Type, "image/png", "a type the browser cannot encode gives PNG")),
                 "image/x-unsupported");
 
             // A canvas with no pixels cannot be encoded: the callback still runs, with null.
             var empty = (CanvasElement)doc.CreateElement("canvas");
             empty.Width = 0;
             empty.Height = 0;
-            var finishNull = BrowserApiBindingsTests.Finisher(assert, "the null blob for a zero-size canvas", () => { });
-            empty.ToBlob(blob =>
-            {
-                assert.StrictEqual(blob, (Blob)null, "a zero-size canvas gives null");
-                finishNull();
-            });
+            var nullBlob = AsyncTestFinisher.Start(assert, "the null blob for a zero-size canvas");
+            empty.ToBlob(nullBlob.Settle<Blob>(blob => assert.StrictEqual(blob, (Blob)null, "a zero-size canvas gives null")));
         }
 
         // QUnit 2.2 reports uncaught errors through window.onerror, so the test swaps its
@@ -277,17 +247,18 @@ namespace Sunlight.Framework.Test
             var window = Window.Instance;
             var previous = window.OnErrorHandler;
             var thrown = new Exception("boom");
-            var finish = BrowserApiBindingsTests.Finisher(assert, "the window.onerror call", () =>
-            {
-                window.OnErrorHandler = previous;
-            });
+            var finisher = AsyncTestFinisher.Start(assert, "the window.onerror call");
+            finisher.OnCleanup(() => window.OnErrorHandler = previous);
 
             OnErrorEventHandler handler = (message, source, line, column, error) =>
             {
-                assert.StrictEqual(error, (object)thrown, "the handler gets the thrown error");
-                assert.IsTrue(message != null && message.Length > 0, "the handler gets a message");
-                assert.IsTrue(line > 0, "the handler gets the line");
-                finish();
+                finisher.Guard(() =>
+                {
+                    assert.StrictEqual(error, (object)thrown, "the handler gets the thrown error");
+                    assert.IsTrue(message != null && message.Length > 0, "the handler gets a message");
+                    assert.IsTrue(line > 0, "the handler gets the line");
+                });
+                finisher.Finish();
                 return true;
             };
 
@@ -311,46 +282,6 @@ namespace Sunlight.Framework.Test
             box.SetAttribute("style", style);
             doc.Body.AppendChild(box);
             return box;
-        }
-
-        // Fails the test instead of hanging the suite when a callback never comes. A cleanup
-        // that throws is reported as a failure, and QUnit's hold is released either way.
-        private static Action Finisher(Assert assert, string waitingFor, Action cleanup)
-        {
-            var done = assert.Async(1);
-            bool finished = false;
-            Action finish = () =>
-            {
-                if (finished)
-                {
-                    return;
-                }
-
-                finished = true;
-                try
-                {
-                    cleanup();
-                }
-                catch (Exception ex)
-                {
-                    assert.IsTrue(false, "cleanup after " + waitingFor + " threw: " + ex.Message);
-                }
-                finally
-                {
-                    done();
-                }
-            };
-
-            Globals.SetTimeout(() =>
-            {
-                if (!finished)
-                {
-                    assert.IsTrue(false, waitingFor + " never came");
-                    finish();
-                }
-            }, 2000);
-
-            return finish;
         }
 
         [Script("return typeof b === 'boolean';")]
