@@ -157,24 +157,41 @@ namespace NScript.JST
         /// <returns>true if the statement could start with an object literal's '{'.</returns>
         private static bool StartsWithObjectLiteral(Expression expression)
         {
-            while (true)
+            while (expression != null && !(expression is InlineObjectInitializer))
             {
-                switch (expression)
-                {
-                    case InlineObjectInitializer _:
-                        return true;
-                    case MethodCallExpression call:
-                        expression = call.MethodExpression;
-                        break;
-                    case IndexExpression index:
-                        expression = index.LeftExpression;
-                        break;
-                    case BinaryExpression binary:
-                        expression = binary.Left;
-                        break;
-                    default:
-                        return false;
-                }
+                expression = ExpressionStatement.LeftmostChild(expression);
+            }
+
+            return expression != null;
+        }
+
+        /// <summary>
+        /// The child whose output starts the expression's output, as each Write method emits it.
+        /// </summary>
+        /// <param name="expression">The expression.</param>
+        /// <returns>The child, or null when the expression writes its own token first.</returns>
+        private static Expression LeftmostChild(Expression expression)
+        {
+            switch (expression)
+            {
+                case MethodCallExpression call:
+                    return call.MethodExpression;
+                case IndexExpression index:
+                    return index.LeftExpression is IdentifierExpression left && left.Identifier.IsEmpty
+                        ? index.RightExpression
+                        : index.LeftExpression;
+                case BinaryExpression binary:
+                    return binary.Left;
+                case ConditionalOperatorExpression conditional:
+                    return conditional.Condition;
+                case ExpressionsList list:
+                    return list.Expressions[0];
+                case UnaryExpression unary
+                    when unary.Operator == UnaryOperator.PostIncrement
+                        || unary.Operator == UnaryOperator.PostDecrement:
+                    return unary.NestedExpression;
+                default:
+                    return null;
             }
         }
     }

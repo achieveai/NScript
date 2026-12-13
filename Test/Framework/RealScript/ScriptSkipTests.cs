@@ -13,7 +13,7 @@ namespace RealScript
     /// A call to a [ScriptSkip] method emits no call (#239): a static method gives its only
     /// argument, an instance method its receiver. ScriptSkipProbe and ScriptSkipBox have no
     /// JavaScript object, so an emitted call throws. ScriptSkipManaged has a body, which counts
-    /// its runs.
+    /// its runs. Each statement with a skipped literal calls Next() once; the counts prove it.
     /// </summary>
     public static class ScriptSkipTests
     {
@@ -32,6 +32,12 @@ namespace RealScript
             ScriptSkipProbe.Skip(new { A = Next() }).ToString();
             ScriptSkipProbe.As<ScriptSkipBox>(new { A = Next() }).Size = 1;
             Console.WriteLine("statement " + nextCalls);
+
+            // The literal also starts a postfix ++ on a field, and a conditional's condition.
+            ScriptSkipProbe.As<ScriptSkipFieldBox>(new { A = Next() }).Size++;
+            Console.WriteLine("postfix " + nextCalls);
+            _ = ScriptSkipProbe.As<ScriptSkipFieldBox>(new { A = Next() }).Size > 0 ? 1 : 2;
+            Console.WriteLine("conditional " + nextCalls);
 
             Console.WriteLine("managed " + boxed.As<string>() + " " + ScriptSkipManaged.BodyRuns);
         }
@@ -83,6 +89,11 @@ namespace RealScript
 
         [ScriptSkip]
         public extern string TextOf(int i);
+    }
+
+    public sealed class ScriptSkipFieldBox
+    {
+        public int Size;
     }
 
     public static class ScriptSkipManaged
