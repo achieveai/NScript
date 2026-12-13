@@ -2263,7 +2263,8 @@
 
         /// <summary>
         /// <c>receiver ?? throw new NullReferenceException()</c>: fails as C# does on a null
-        /// receiver, without reading anything from it.
+        /// receiver, without reading anything from it. Typed object, so Stage 2 checks null and
+        /// undefined, not truthiness: a native value can be 0 or "".
         /// </summary>
         private ExpressionSer NotNull(ExpressionSer receiver, BoundFieldAccess field, SerializationContext arg)
         {
@@ -2276,7 +2277,7 @@
                 Right = (ExpressionSer)Visit(
                     new BoundThrowExpression(field.Syntax, new BoundObjectCreationExpression(field.Syntax, ctor), null),
                     arg),
-                Type = arg.SymbolSerializer.GetTypeSpecId(field.ReceiverOpt.Type)
+                Type = arg.SymbolSerializer.GetTypeSpecId(arg.Compilation.GetSpecialType(SpecialType.System_Object))
             };
         }
 

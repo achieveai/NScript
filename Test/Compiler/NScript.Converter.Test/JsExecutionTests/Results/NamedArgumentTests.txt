@@ -29,3 +29,4 @@ exception order constructor null
 exception order assignment null 
 constructor ref null null 
 constructor ref native null null 
+constructor ref falsy native 4 b

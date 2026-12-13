@@ -159,6 +159,11 @@ namespace RealScript
             {
                 Show("constructor ref native null " + Kind(e));
             }
+
+            // A native value can be falsy (0) without being null: later arguments run, the write lands.
+            var zero = NamedArgumentFalsy.Zero();
+            new Bumper(target: ref zero.Slot, by: V("b", 4)) { Z = 1 };
+            Show("constructor ref falsy native " + NamedArgumentFalsy.Stored());
         }
 
         /// <summary>
