@@ -27,7 +27,8 @@
 | Element subclasses | `DivElement`, `InputElement`, `AnchorElement`, `ImageElement`, `CanvasElement`, `TableElement` / `TableRowElement` / `TableCellElement`, `FormElement`, `SelectElement`, `OptionElement`, `TextAreaElement`, `IFrameElement`, `MediaElement`, `AudioElement`, `VideoElement`, `ScriptElement`, `MapElement`, `AreaElement` |
 | Events | `ElementEvent` (base), `MutableEvent`, `MessageEvent`, `ErrorEvent`, `TouchEvent`, `WheelEvent`, `GestureEvent`, `CustomEvent` |
 | Form / file APIs | `FormData`, `FileInput`, `File`, `FileReader`, `DataTransfer` |
-| Layout | `ClientRect`, `Style`, `TokenList`, `NodeCollection`, `DomList<T>`, `Selection`, `Orientation` |
+| Layout | `ClientRect`, `Style`, `TokenList`, `NodeCollection`, `DomList<T>`, `Orientation` |
+| Selection and focus | `Selection` from `Document.GetSelection()` (anchor/focus node and offset, `SetBaseAndExtent`, `AddRange`, `RemoveAllRanges`), `DomRange` (the browser's `Range`, named apart from `System.Range`; from `Document.CreateRange()` or `new DomRange()`; no layout reads), `Element.Focus(new FocusOptions { PreventScroll = true })` |
 | Geo / graphics | `GeoLocation/`, `Graphics/` (canvas helpers) |
 
 The full file list is under `Sources/Framework/System.Web/` and `Sources/Framework/System.Web.Html/`.
