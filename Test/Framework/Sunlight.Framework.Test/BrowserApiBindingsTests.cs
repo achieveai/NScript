@@ -192,6 +192,8 @@ namespace Sunlight.Framework.Test
             var host = doc.CreateElement("div");
             assert.StrictEqual(host.ShadowRoot, null, "no shadow root before AttachShadow");
 
+            // Every member the facade declares is used here against the native root, so a
+            // member the native ShadowRoot lacks fails this test.
             var root = host.AttachShadow(new ShadowRootInit { Mode = ShadowRootMode.Open });
             assert.StrictEqual(root.Host, host, "Host is the element");
             assert.StrictEqual(root.Mode, ShadowRootMode.Open, "Mode");
@@ -207,6 +209,12 @@ namespace Sunlight.Framework.Test
 
             var added = root.AppendChild(doc.CreateElement("b"));
             assert.StrictEqual(root.LastChild, added, "AppendChild adds at the end");
+            var lead = root.FirstChild;
+            var inserted = root.InsertBefore(doc.CreateElement("i"), lead);
+            assert.StrictEqual(root.FirstChild, inserted, "InsertBefore puts the node before the reference child");
+            assert.StrictEqual(inserted.NextSibling, lead, "the reference child follows it");
+            assert.StrictEqual(root.QuerySelector("span"), root.GetElementById("inner"), "QuerySelector finds the span");
+            assert.StrictEqual(root.QuerySelector("em"), null, "QuerySelector gives null when nothing matches");
 
             var closedHost = doc.CreateElement("div");
             var closed = closedHost.AttachShadow(new ShadowRootInit { Mode = ShadowRootMode.Closed });
