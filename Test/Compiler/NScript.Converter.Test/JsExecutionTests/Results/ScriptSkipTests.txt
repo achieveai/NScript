@@ -2,3 +2,5 @@ generic text
 plain text
 extension 4
 instance text
+statement 3
+managed text 0

@@ -87,6 +87,27 @@ namespace NScript.Converter.Test.JsExecutionTests
             JsExecutionHelper.ExecuteScript("ScriptSkipTests", script);
         }
 
+        /// <summary>
+        /// #239: a [ScriptSkip] call that would drop an argument, or pass a reference, fails the
+        /// build at the call.
+        /// </summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow("StaticNoArgs", "ScriptSkipProbe.Nothing()")]
+        [DataRow("StaticTwoArgs", "ScriptSkipProbe.Two(1, 2)")]
+        [DataRow("InstanceOneArg", ".TextOf(1)")]
+        [DataRow("ByRef", "ScriptSkipProbe.Read(ref n)")]
+        [DataRow("Out", "ScriptSkipProbe.Take(out int n)")]
+        public void ScriptSkipCallThatCannotBeSkippedFailsAtTheCall(string method, string call)
+        {
+            var error = Assert.ThrowsException<ConverterLocationException>(
+                () => JsExecutionHelper.GetScript(true, true, Tuple.Create("ScriptSkipMisuse", method)));
+            StringAssert.Contains(error.Message, "[ScriptSkip]");
+            Assert.IsNotNull(error.Location, "the error has the call's location");
+            string line = System.IO.File.ReadAllLines(error.Location.FileName)[error.Location.StartLine - 1];
+            StringAssert.Contains(line, call);
+        }
+
         [TestCategory("CI")]
         [DataTestMethod]
         [TestMethod]

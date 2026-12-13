@@ -132,10 +132,49 @@ namespace NScript.JST
             else
             {
                 writer.WriteNewLine()
-                    .EnterLocation(this.Location)
-                    .Write(this.Expression)
-                    .Write(Symbols.SemiColon)
+                    .EnterLocation(this.Location);
+
+                // A statement that starts with '{' is a block: keep an object literal an expression.
+                if (ExpressionStatement.StartsWithObjectLiteral(this.Expression))
+                {
+                    writer.Write(this.Expression, true);
+                }
+                else
+                {
+                    writer.Write(this.Expression);
+                }
+
+                writer.Write(Symbols.SemiColon)
                     .LeaveLocation();
+            }
+        }
+
+        /// <summary>
+        /// Whether the expression's leftmost operand is an object literal. Parentheses the writer
+        /// adds on the way down are ignored: a statement wrapped once more is still valid.
+        /// </summary>
+        /// <param name="expression">The expression.</param>
+        /// <returns>true if the statement could start with an object literal's '{'.</returns>
+        private static bool StartsWithObjectLiteral(Expression expression)
+        {
+            while (true)
+            {
+                switch (expression)
+                {
+                    case InlineObjectInitializer _:
+                        return true;
+                    case MethodCallExpression call:
+                        expression = call.MethodExpression;
+                        break;
+                    case IndexExpression index:
+                        expression = index.LeftExpression;
+                        break;
+                    case BinaryExpression binary:
+                        expression = binary.Left;
+                        break;
+                    default:
+                        return false;
+                }
             }
         }
     }

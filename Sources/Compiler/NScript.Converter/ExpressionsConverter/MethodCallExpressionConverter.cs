@@ -663,19 +663,20 @@ namespace NScript.Converter.ExpressionsConverter
 
         /// <summary>
         /// A call to a [ScriptSkip] method emits no call: an instance method gives its receiver,
-        /// a static one its only argument. Any other argument would be dropped, so it is an error.
+        /// a static one its only argument. Any other argument would be dropped, and a reference
+        /// argument is not a value, so both are errors.
         /// </summary>
         private static JST.Expression SkippedCall(
             IMethodScopeConverter converter,
             MethodCallExpression methodCall)
         {
-            var receiver = ((MethodReferenceExpression)methodCall.MethodReference).LeftExpression;
-            if (methodCall.Parameters.Count != (receiver == null ? 1 : 0))
+            var methodReference = (MethodReferenceExpression)methodCall.MethodReference;
+            var receiver = methodReference.LeftExpression;
+            if (methodCall.Parameters.Count != (receiver == null ? 1 : 0)
+                || methodReference.MethodReference.Parameters.Any(p => p.ParameterType.IsByReference))
             {
-                throw new InvalidProgramException(
-                    string.Format(
-                        "[ScriptSkip] method called at {0} must be static with one parameter or an instance method with none.",
-                        methodCall.Location));
+                throw new ApplicationException(
+                    "A [ScriptSkip] method must be static with one parameter that is not ref, out or in, or an instance method with none.");
             }
 
             return ExpressionConverterBase.Convert(
