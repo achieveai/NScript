@@ -399,10 +399,21 @@ namespace NScript.JSParser
                         return resolver.Resolve(tree.token.Text);
                     }
                 case JavaScriptParser.NumericLiteral:
-                    return new NumberLiteralExpression(
+                    // A decimal integer becomes a number node. Any other form (2.5, 1e3, .5,
+                    // 0x1F, or past long) is written as its source text, like a regex literal.
+                    if (long.TryParse(
+                        tree.token.Text,
+                        System.Globalization.NumberStyles.None,
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        out long number))
+                    {
+                        return new NumberLiteralExpression(resolver.Scope, number);
+                    }
+
+                    return new ScriptLiteralExpression(
+                        null,
                         resolver.Scope,
-                        long.Parse(
-                            tree.token.Text));
+                        tree.token.Text);
                 case JavaScriptParser.StringLiteral:
                     return new StringLiteralExpression(
                         resolver.Scope,

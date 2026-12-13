@@ -1398,6 +1398,14 @@ namespace NScript.JST
                 {
                     this.InsertSpace(node, true);
                 }
+                else if (symbolToken.Symbol == Symbols.Plus
+                    && this.GetNonOptimizableTokenBefore(node) is SymbolToken previous
+                    && previous.Symbol == Symbols.Plus)
+                {
+                    // A unary + is written as Plus, so only a binary + comes right before it:
+                    // a+ +b, not a++b.
+                    this.InsertSpace(node, true);
+                }
             }
 
             if (!this.HasSpaceAfter(node))

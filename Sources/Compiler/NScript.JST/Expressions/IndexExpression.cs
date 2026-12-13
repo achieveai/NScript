@@ -145,14 +145,10 @@ namespace NScript.JST
                 return;
             }
 
-            writer.Write(
-                this.LeftExpression,
-                this.LeftExpression.OperatorPlacement != JST.OperatorPlacement.Postfix
-                    && this.Precedence > this.LeftExpression.Precedence);
-
             // This is case optimized for virtual method names on interfaces.
             //
             BinaryExpression rightBinaryExpression = this.RightExpression as BinaryExpression;
+            string dotName = null;
 
             if (!this.forceIndexer
                 && rightBinaryExpression != null
@@ -160,25 +156,33 @@ namespace NScript.JST
                 && rightBinaryExpression.Left is IdentifierStringExpression
                 && rightBinaryExpression.Right is StringLiteralExpression)
             {
-                writer.Write(Symbols.Dot)
-                    .WriteIdentifier(
-                        IdentifierStringExpression.GetString(rightBinaryExpression.Left)
-                        + ((StringLiteralExpression)rightBinaryExpression.Right)
-                            .StringLiteral);
-            }
-            else if (!this.forceIndexer && rightExpression is IdentifierExpression)
-            {
-                writer.Write(Symbols.Dot)
-                    .Write(this.rightExpression);
+                dotName = IdentifierStringExpression.GetString(rightBinaryExpression.Left)
+                    + ((StringLiteralExpression)rightBinaryExpression.Right).StringLiteral;
             }
             else if (!this.forceIndexer && rightExpression is StringLiteralExpression
                     && Utils.IsValidIdentifier(
                         ((StringLiteralExpression)rightExpression).StringLiteral))
             {
-                StringLiteralExpression str = (StringLiteralExpression)rightExpression;
+                dotName = ((StringLiteralExpression)rightExpression).StringLiteral;
+            }
 
+            bool dotIdentifier = !this.forceIndexer && rightExpression is IdentifierExpression;
+
+            writer.Write(
+                this.LeftExpression,
+                (this.LeftExpression.OperatorPlacement != JST.OperatorPlacement.Postfix
+                    && this.Precedence > this.LeftExpression.Precedence)
+                || ((dotName != null || dotIdentifier) && IndexExpression.IsDigitOnlyNumber(this.LeftExpression)));
+
+            if (dotName != null)
+            {
                 writer.Write(Symbols.Dot)
-                    .WriteIdentifier(str.StringLiteral);
+                    .WriteIdentifier(dotName);
+            }
+            else if (dotIdentifier)
+            {
+                writer.Write(Symbols.Dot)
+                    .Write(this.rightExpression);
             }
             else
             {
@@ -186,6 +190,36 @@ namespace NScript.JST
                     .Write(this.rightExpression)
                     .Write(Symbols.BracketCloseSquare);
             }
+        }
+
+        /// <summary>
+        /// Whether the expression is written as a number made of digits only, such as 42 or a
+        /// [Script] literal past long. A dot right after one reads as a decimal point, so
+        /// 42.toString() does not parse and member access needs (42).toString().
+        /// </summary>
+        private static bool IsDigitOnlyNumber(Expression expression)
+        {
+            if (expression is NumberLiteralExpression)
+            {
+                return true;
+            }
+
+            if (expression is ScriptLiteralExpression script
+                && script.LiteralArguments.Count == 0
+                && script.Literal.Length > 0)
+            {
+                foreach (char c in script.Literal)
+                {
+                    if (c < '0' || c > '9')
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            return false;
         }
     }
 }
