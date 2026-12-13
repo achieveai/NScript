@@ -160,7 +160,7 @@ function Type__AsType(this_, instance) {
 function Type__CastType(this_, instance) {
   if (this_.isInstanceOfType(instance) || instance === null || typeof instance === "undefined") {
     if (this_.isStruct)
-      return instance.boxedValue;
+      return Type__UnBoxTypeInstance(this_, instance);
     return instance;
   }
   throw "InvalidCast to " + this_.fullName;
@@ -354,6 +354,8 @@ ptyp_.isInstanceOfType = function Type__IsInstanceOfType(instance) {
   if (!this.isInterface) {
     if (instance instanceof this || instance !== null && instance.constructor == this)
       return true;
+    if (this.isStruct && typeof instance !== "object")
+      return typeof instance === typeof this.getDefaultValue();
     return !!this.genericClosure && Type__CachedVariantMatch(this, instance.constructor);
   }
   else if (!instance.constructor.baseInterfaces)
