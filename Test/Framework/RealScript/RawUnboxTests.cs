@@ -102,6 +102,24 @@ namespace RealScript
             }
         }
 
+        // "c" only for InvalidCastException; "x" for any other exception, "n" for none.
+        private static string CastFails(Action action)
+        {
+            try
+            {
+                action();
+                return "n";
+            }
+            catch (InvalidCastException)
+            {
+                return "c";
+            }
+            catch (Exception)
+            {
+                return "x";
+            }
+        }
+
         private static void TestRaw()
         {
             object i = RawInt(), d = RawDouble(), t = RawTrue(), f = RawFalse();
@@ -161,33 +179,41 @@ namespace RealScript
             Console.WriteLine("box foreach " + sum);
         }
 
-        // A raw value of another JS type is no value of the type: the cast throws (#232).
+        // A raw value of another JS type is no value of the type: the cast throws InvalidCastException
+        // (#232). Null and undefined (null in .NET) only have to throw: .NET throws another exception.
         private static void TestInvalid()
         {
-            Console.WriteLine("invalid int "
+            Console.WriteLine("invalid null "
                 + Throws(() => sink = (int)RawUndefined())
                 + Throws(() => sink = Cast<int>(RawUndefined()))
                 + Throws(() => sink = (int)RawNull())
-                + Throws(() => sink = (int)RawString())
-                + Throws(() => sink = Cast<int>(RawString()))
-                + Throws(() => sink = (int)RawFunction()));
-            Console.WriteLine("invalid other "
-                + Throws(() => sink = (bool)RawFalseString() ? 1 : 0)
-                + Throws(() => sink = (bool)RawInt() ? 1 : 0)
-                + Throws(() => sink = ((Point)RawInt()).X)
-                + Throws(() => sink = (int)(Level)RawString())
+                + Throws(() => sink = Cast<int>(RawNull()))
                 + Throws(() => sink = (int)(Level)RawUndefined()));
+            Console.WriteLine("invalid int "
+                + CastFails(() => sink = (int)RawString())
+                + CastFails(() => sink = Cast<int>(RawString()))
+                + CastFails(() => sink = (int)RawFunction())
+                + CastFails(() => sink = Cast<int>(RawFunction())));
+            Console.WriteLine("invalid other "
+                + CastFails(() => sink = (bool)RawFalseString() ? 1 : 0)
+                + CastFails(() => sink = Cast<bool>(RawFalseString()) ? 1 : 0)
+                + CastFails(() => sink = (bool)RawInt() ? 1 : 0)
+                + CastFails(() => sink = ((Point)RawInt()).X)
+                + CastFails(() => sink = Cast<Point>(RawInt()).X)
+                + CastFails(() => sink = (int)(Level)RawString()));
 
-            // The list is unchanged: the cast throws before anything is added.
+            // A rejected value leaves the list as it was: the cast throws before anything is written.
             IList list = new System.Collections.Generic.List<int>();
+            list.Add(7);
             string added = Throws(() => list.Add(RawUndefined()))
                 + Throws(() => list.Add(RawString()))
-                + Throws(() => list.Add(RawFunction()));
-            Console.WriteLine("list add " + added + " " + list.Count);
+                + Throws(() => list.Add(RawFunction()))
+                + Throws(() => list[0] = RawString());
+            System.Collections.Generic.List<int> ints = (System.Collections.Generic.List<int>)list;
+            Console.WriteLine("list add " + added + " " + list.Count + " " + (ints[0] + 1));
             list.Add(RawInt());
             list.Add(RawZero());
-            System.Collections.Generic.List<int> ints = (System.Collections.Generic.List<int>)list;
-            Console.WriteLine("list add raw " + list.Count + " " + (ints[0] + 1) + " " + (ints[1] + 1));
+            Console.WriteLine("list add raw " + list.Count + " " + (ints[0] + 1) + " " + (ints[1] + 1) + " " + (ints[2] + 1));
         }
     }
 }

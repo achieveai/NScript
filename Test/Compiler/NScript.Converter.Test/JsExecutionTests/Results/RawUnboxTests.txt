@@ -17,7 +17,8 @@ box false yy
 box struct 3 3
 box nullable 7 7 5
 box foreach 6
-invalid int yyyyyy
-invalid other yyyyy
-list add yyy 0
-list add raw 2 3 1
+invalid null yyyyy
+invalid int cccc
+invalid other cccccc
+list add yyyy 1 8
+list add raw 3 8 3 1
