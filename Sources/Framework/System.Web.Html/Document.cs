@@ -240,6 +240,15 @@ using System.Runtime.CompilerServices;
         public extern bool DispatchEvent(MutableEvent eventObject);
 
         /// <summary>
+        /// Dispatches an event built with a constructor, such as <c>new KeyboardEvent(type, init)</c>.
+        /// </summary>
+        /// <param name="eventObject"> The event. </param>
+        /// <returns>
+        /// false when a handler canceled a cancelable event, else true.
+        /// </returns>
+        public extern bool DispatchEvent(Event eventObject);
+
+        /// <summary>
         /// Element from point.
         /// </summary>
         /// <param name="x"> The x coordinate. </param>
