@@ -17,6 +17,7 @@
 | `WebSocket` | Browser WebSocket API. |
 | `XMLHttpRequest` | XHR with `ReadyState` enum, `OnReadyStateChange`, `Open`, `Send`, response props. |
 | `Performance` | `performance.now()` and the timing API. |
+| `IdleDeadline`, `IdleRequestOptions` | `Globals.RequestIdleCallback(callback[, options])` and `CancelIdleCallback(handle)`, next to `RequestAnimationFrame`. A direct call to the global: Safari lacks it and throws a ReferenceError. The timeout queues the callback; it does not fix a start time. |
 
 ## Reference — `System.Web.Html`
 
@@ -25,10 +26,12 @@
 | `Document` | Static-style accessors for the `document` global: `GetElementById`, `CreateElement`, `Body`, `QuerySelector`, etc. |
 | `Element` (base) | Common DOM element surface: `InnerHTML`, `ClassName`, `Style`, `AddEventListener`, attribute getters / setters, `OffsetWidth`, `OffsetHeight`, `GetBoundingClientRect`, etc. |
 | Element subclasses | `DivElement`, `InputElement`, `AnchorElement`, `ImageElement`, `CanvasElement`, `TableElement` / `TableRowElement` / `TableCellElement`, `FormElement`, `SelectElement`, `OptionElement`, `TextAreaElement`, `IFrameElement`, `MediaElement`, `AudioElement`, `VideoElement`, `ScriptElement`, `MapElement`, `AreaElement` |
-| Events | `ElementEvent` (base), `MutableEvent`, `MessageEvent`, `ErrorEvent`, `TouchEvent`, `WheelEvent`, `GestureEvent`, `CustomEvent` |
+| Events | `ElementEvent` (base), `MutableEvent`, `MessageEvent`, `ErrorEvent`, `TouchEvent`, `WheelEvent`, `GestureEvent`, `CustomEvent`. Constructible with an init: `Event`, `KeyboardEvent`, `MouseEvent`, `PointerEvent`, `FocusEvent`, `InputEvent`, `CompositionEvent`, `ClipboardEvent` |
 | Form / file APIs | `FormData`, `FileInput`, `File`, `FileReader`, `DataTransfer` |
-| Layout | `ClientRect`, `Style`, `TokenList`, `NodeCollection`, `DomList<T>`, `Selection`, `Orientation` |
+| Layout | `ClientRect`, `Style`, `TokenList`, `NodeCollection`, `DomList<T>`, `Orientation` |
+| Selection and focus | `Selection` from `Document.GetSelection()` (anchor/focus node and offset, `SetBaseAndExtent`, `AddRange`, `RemoveAllRanges`), `DomRange` (the browser's `Range`, named apart from `System.Range`; from `Document.CreateRange()` or `new DomRange()`; no layout reads), `Element.Focus(new FocusOptions { PreventScroll = true })` |
 | Geo / graphics | `GeoLocation/`, `Graphics/` (canvas helpers) |
+| Other browser APIs | `ResizeObserver` (sizes only through its callback), `DOMParser`, `ShadowRoot` (only its own members; `FirstChild`/`LastChild` are nodes, since they can be text or comments) from `Element.AttachShadow` / `Element.ShadowRoot`, `CanvasElement.ToBlob` (null when no blob can be made; an unsupported type gives PNG), `Window.OnErrorHandler` (`window.onerror`) |
 
 The full file list is under `Sources/Framework/System.Web/` and `Sources/Framework/System.Web.Html/`.
 
@@ -56,6 +59,22 @@ btn.AddEventListener("click", evt =>
     DoSave();
 });
 ```
+
+### Build and dispatch an event
+
+```csharp
+var keyDown = new KeyboardEvent("keydown", new KeyboardEventInit { Key = "a", CtrlKey = true, Bubbles = true, Cancelable = true });
+bool notCanceled = editor.DispatchEvent(keyDown);
+// emits: editor.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }))
+```
+
+Each init is a `[JsonType]`, so only the keys you set reach the browser. A handler still gets an `ElementEvent`; cast it (`(InputEvent)evt`) to read a type's own members.
+
+- `ElementEvent` flattens the members of every event kind. A member is undefined, not false or null, only when the native event lacks it. `IsComposing` exists only on key and input events, so `evt.IsComposing == false` is false on a click; test `!evt.IsComposing`. `RelatedTarget` is null on a click or any other mouse, pointer or focus event without one, and undefined on key, input or change events; `== null` is true for both.
+- A cast and a bare `evt is InputEvent` check nothing at run time; the bare `is` only checks for null.
+- A declaration pattern, `evt is InputEvent input`, does check the native type at run time, through NScript's `AsType` helper.
+- `evt.Type` is only a name, and not even the browser settles the type: a checkbox fires `input` as a plain `Event`, while a text box fires an `InputEvent`. `new Event("beforeinput")` is not an `InputEvent` either. Trust the name only for a producer you know; otherwise use `evt is InputEvent input`.
+- `DispatchEvent` returns false if the event is canceled, else true. An event that is already canceled returns false even when no handler runs.
 
 ### Fetch JSON via XHR
 

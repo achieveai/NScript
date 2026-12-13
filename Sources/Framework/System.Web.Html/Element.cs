@@ -670,6 +670,17 @@ namespace System.Web.Html
         public extern bool DispatchEvent(MutableEvent eventObject);
 
         /// <summary>
+        /// Dispatches an event built with a constructor, such as <c>new KeyboardEvent(type, init)</c>.
+        /// </summary>
+        /// <param name="eventObject"> The event. </param>
+        /// <returns>
+        /// false if the event is canceled, else true. An event canceled before this dispatch
+        /// (for example, dispatched again after a handler canceled it) returns false even when
+        /// no handler runs.
+        /// </returns>
+        public extern bool DispatchEvent(Event eventObject);
+
+        /// <summary>
         /// Determines if we can drag drop.
         /// </summary>
         /// <returns>
@@ -681,6 +692,12 @@ namespace System.Web.Html
         /// Focus this object.
         /// </summary>
         public extern void Focus();
+
+        /// <summary>
+        /// Focuses this element, for example without scrolling it into view.
+        /// </summary>
+        /// <param name="options"> The options, such as <c>PreventScroll</c>. </param>
+        public extern void Focus(FocusOptions options);
 
         /// <summary>
         /// Queries a selector.
@@ -740,6 +757,19 @@ namespace System.Web.Html
         /// </summary>
         /// <param name="options"> The options; see <see cref="ScrollLogicalPosition"/> and <see cref="ScrollIntoViewBehavior"/>. </param>
         public extern void ScrollIntoView(ScrollIntoViewOptions options);
+
+        /// <summary>
+        /// Gets the open shadow root; null when there is none or it is closed.
+        /// </summary>
+        public extern ShadowRoot ShadowRoot
+        { get; }
+
+        /// <summary>
+        /// Attaches a shadow tree to this element.
+        /// </summary>
+        /// <param name="init"> The options; see <see cref="ShadowRootMode"/>. </param>
+        /// <returns> The shadow root, also for a closed one. </returns>
+        public extern ShadowRoot AttachShadow(ShadowRootInit init);
 
         /// <summary>
         /// Sets the active.

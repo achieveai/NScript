@@ -207,6 +207,11 @@ using System.Runtime.CompilerServices;
         public extern Selection GetSelection();
 
         /// <summary>
+        /// Makes a collapsed range at the start of the document.
+        /// </summary>
+        public extern DomRange CreateRange();
+
+        /// <summary>
         /// Creates a text node.
         /// </summary>
         /// <param name="tagName"> Name of the tag. </param>
@@ -238,6 +243,17 @@ using System.Runtime.CompilerServices;
         /// true if it succeeds, false if it fails.
         /// </returns>
         public extern bool DispatchEvent(MutableEvent eventObject);
+
+        /// <summary>
+        /// Dispatches an event built with a constructor, such as <c>new KeyboardEvent(type, init)</c>.
+        /// </summary>
+        /// <param name="eventObject"> The event. </param>
+        /// <returns>
+        /// false if the event is canceled, else true. An event canceled before this dispatch
+        /// (for example, dispatched again after a handler canceled it) returns false even when
+        /// no handler runs.
+        /// </returns>
+        public extern bool DispatchEvent(Event eventObject);
 
         /// <summary>
         /// Element from point.

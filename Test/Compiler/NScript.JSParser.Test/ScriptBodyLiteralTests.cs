@@ -62,5 +62,60 @@ namespace NScript.JSParser.Test
         {
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b");
         }
+
+        // #242: a number literal other than a decimal integer is written as its source text.
+        [DataTestMethod]
+        [DataRow("b = 42;")]
+        [DataRow("b = 2.5;")]
+        [DataRow("b = 1e3;")]
+        [DataRow("b = 1.5E-3;")]
+        [DataRow("b = .5;")]
+        [DataRow("b = 2.;")]
+        [DataRow("b = 0x1F;")]
+        [DataRow("b = 9223372036854775807;")]
+        [DataRow("b = 9223372036854775808;")]
+        [DataRow("b = 99999999999999999999;")]
+        [DataRow("b = a - -2.5;")]
+        public void Parse_NumberLiteral_IsWrittenUnchanged(string body)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, body, "b", "a");
+        }
+
+        [TestMethod]
+        public void Parse_NumberLiteralInReturn_IsWrittenUnchanged()
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest("return .5;", "return .5;");
+        }
+
+        // A digit-only number before a member dot needs parens: 42.toString() does not parse.
+        // A number with a dot, exponent or hex prefix is fine without them.
+        [DataTestMethod]
+        [DataRow("b = (42).toString();", "b = (42).toString();")]
+        [DataRow("b = (99999999999999999999).toString();", "b = (99999999999999999999).toString();")]
+        [DataRow("b = (2.5).toString();", "b = 2.5.toString();")]
+        [DataRow("b = (1e3).toString();", "b = 1e3.toString();")]
+        [DataRow("b = (0x1F).toString();", "b = 0x1F.toString();")]
+        [DataRow("b = (42)['x-y'];", "b = 42[\"x-y\"];")]
+        public void Write_NumberBeforeMemberDot_IsParenthesized(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
+        }
+
+        // Minified output must keep a unary + or - apart from a + or - before it:
+        // a++a reads as (a++)a. A postfix ++ before a binary + already reads right.
+        [DataTestMethod]
+        [DataRow("b = a + +a;", "b=a+ +a;")]
+        [DataRow("b = a + +2.5;", "b=a+ +2.5;")]
+        [DataRow("b = a + ++a;", "b=a+ ++a;")]
+        [DataRow("b = a - -2.5;", "b=a- -2.5;")]
+        [DataRow("b = a - -a;", "b=a- -a;")]
+        [DataRow("b = a - --a;", "b=a- --a;")]
+        [DataRow("b = a++ + a;", "b=a+++a;")]
+        [DataRow("b = a + a;", "b=a+a;")]
+        [DataRow("b = +a;", "b=+a;")]
+        public void Write_Optimized_UnaryAfterSameSign_KeepsASpace(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, true, "b", "a");
+        }
     }
 }
