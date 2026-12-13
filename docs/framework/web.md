@@ -161,7 +161,7 @@ These bindings changed to match the browser (#239). Each one breaks code that co
     - `GetArray()`;
     - `NativeArray<DataTransferItem>` locals, fields and parameters that take `dt.Items`;
     - the `NativeArray<T>` methods.
-  - `GetArray()` returned a working wrapper over the live list, so code that used it ran. It now needs the index loop below.
+  - Indexing and iterating the array from `GetArray()` (`[i]`, `Length`, `foreach`) worked; replace that code with the index loop below.
   - These `NativeArray<T>` methods already threw a `TypeError` at run time, because each calls an `Array` method the list does not have:
     - `Join` → `join`;
     - `Splice`, `InsertAt` and `RemoveAt` → `splice`;
