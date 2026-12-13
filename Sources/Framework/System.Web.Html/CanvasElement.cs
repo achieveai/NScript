@@ -88,5 +88,18 @@ namespace System.Web.Html
         /// </returns>
         [ScriptName("toDataURL")]
         public extern string GetDataUrl(string type, params object[] typeArguments);
+
+        /// <summary>
+        /// Encodes the canvas as a PNG <see cref="Blob"/>.
+        /// </summary>
+        /// <param name="callback"> Called with the blob, or null when the canvas is empty. </param>
+        public extern void ToBlob(Action<Blob> callback);
+
+        /// <summary>
+        /// Encodes the canvas as a <see cref="Blob"/> of the given type.
+        /// </summary>
+        /// <param name="callback"> Called with the blob, or null when the canvas is empty. </param>
+        /// <param name="type"> The image MIME type, such as "image/png". </param>
+        public extern void ToBlob(Action<Blob> callback, string type);
     }
 }

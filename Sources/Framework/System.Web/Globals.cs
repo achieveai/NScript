@@ -87,5 +87,23 @@ namespace System.Web
 
         [ScriptAlias("requestAnimationFrame")]
         public extern static int RequestAnimationFrame(Action callback);
+
+        /// <summary>
+        /// Runs <paramref name="callback"/> when the browser is idle.
+        /// </summary>
+        /// <returns> The handle for <see cref="CancelIdleCallback(int)"/>. </returns>
+        [ScriptAlias("requestIdleCallback")]
+        public extern static int RequestIdleCallback(Action<IdleDeadline> callback);
+
+        /// <summary>
+        /// Runs <paramref name="callback"/> when the browser is idle, or after
+        /// <see cref="IdleRequestOptions.Timeout"/> milliseconds at the latest.
+        /// </summary>
+        /// <returns> The handle for <see cref="CancelIdleCallback(int)"/>. </returns>
+        [ScriptAlias("requestIdleCallback")]
+        public extern static int RequestIdleCallback(Action<IdleDeadline> callback, IdleRequestOptions options);
+
+        [ScriptAlias("cancelIdleCallback")]
+        public extern static void CancelIdleCallback(int handle);
     }
 }
