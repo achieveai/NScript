@@ -21,7 +21,9 @@ const SUITE_PAGES = [
 
   try {
     for (const suitePage of SUITE_PAGES) {
-      const page = await browser.newPage();
+      // ClipboardFileBindingsTests reads the clipboard back; without the grant the read is refused.
+      const context = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+      const page = await context.newPage();
 
       const errors = [];
       const debugLogs = [];
@@ -101,7 +103,7 @@ const SUITE_PAGES = [
       totalPassed += results.passed;
       totalFailed += results.failed;
 
-      await page.close();
+      await context.close();
     }
 
     console.log(`\n=== TOTAL: ${totalPassed} passed, ${totalFailed} failed across ${SUITE_PAGES.length} suite pages ===\n`);

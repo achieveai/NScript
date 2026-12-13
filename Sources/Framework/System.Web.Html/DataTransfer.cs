@@ -52,7 +52,7 @@ namespace System.Web.Html
         /// <summary>
         /// Gets the items being dragged (files and strings).
         /// </summary>
-        public extern NativeArray<DataTransferItem> Items
+        public extern DataTransferItemList Items
         { get; }
 
         /// <summary>

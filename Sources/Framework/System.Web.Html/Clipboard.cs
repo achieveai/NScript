@@ -34,5 +34,13 @@ namespace System.Web.Html
         /// A task with the clipboard text.
         /// </returns>
         public extern Task<string> ReadText();
+
+        /// <summary>
+        /// Reads the clipboard's items, each in one or more MIME types.
+        /// </summary>
+        /// <returns>
+        /// A task with the items.
+        /// </returns>
+        public extern Task<NativeArray<ClipboardItem>> Read();
     }
 }
