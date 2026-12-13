@@ -25,7 +25,7 @@
 | `Document` | Static-style accessors for the `document` global: `GetElementById`, `CreateElement`, `Body`, `QuerySelector`, etc. |
 | `Element` (base) | Common DOM element surface: `InnerHTML`, `ClassName`, `Style`, `AddEventListener`, attribute getters / setters, `OffsetWidth`, `OffsetHeight`, `GetBoundingClientRect`, etc. |
 | Element subclasses | `DivElement`, `InputElement`, `AnchorElement`, `ImageElement`, `CanvasElement`, `TableElement` / `TableRowElement` / `TableCellElement`, `FormElement`, `SelectElement`, `OptionElement`, `TextAreaElement`, `IFrameElement`, `MediaElement`, `AudioElement`, `VideoElement`, `ScriptElement`, `MapElement`, `AreaElement` |
-| Events | `ElementEvent` (base), `MutableEvent`, `MessageEvent`, `ErrorEvent`, `TouchEvent`, `WheelEvent`, `GestureEvent`, `CustomEvent` |
+| Events | `ElementEvent` (base), `MutableEvent`, `MessageEvent`, `ErrorEvent`, `TouchEvent`, `WheelEvent`, `GestureEvent`, `CustomEvent`. Constructible with an init: `Event`, `KeyboardEvent`, `MouseEvent`, `PointerEvent`, `FocusEvent`, `InputEvent`, `CompositionEvent`, `ClipboardEvent` |
 | Form / file APIs | `FormData`, `FileInput`, `File`, `FileReader`, `DataTransfer` |
 | Layout | `ClientRect`, `Style`, `TokenList`, `NodeCollection`, `DomList<T>`, `Selection`, `Orientation` |
 | Geo / graphics | `GeoLocation/`, `Graphics/` (canvas helpers) |
@@ -56,6 +56,16 @@ btn.AddEventListener("click", evt =>
     DoSave();
 });
 ```
+
+### Build and dispatch an event
+
+```csharp
+var keyDown = new KeyboardEvent("keydown", new KeyboardEventInit { Key = "a", CtrlKey = true, Bubbles = true, Cancelable = true });
+bool notCanceled = editor.DispatchEvent(keyDown);
+// emits: editor.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }))
+```
+
+Each init is a `[JsonType]`, so only the keys you set reach the browser. A handler still gets an `ElementEvent`; cast it (`(InputEvent)evt`) to read a type's own members. The cast and `is` check nothing at run time, so tell event kinds apart by `evt.Type`.
 
 ### Fetch JSON via XHR
 
