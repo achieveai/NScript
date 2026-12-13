@@ -751,6 +751,19 @@ namespace System.Web.Html
         public extern void ScrollIntoView(ScrollIntoViewOptions options);
 
         /// <summary>
+        /// Gets the open shadow root; null when there is none or it is closed.
+        /// </summary>
+        public extern ShadowRoot ShadowRoot
+        { get; }
+
+        /// <summary>
+        /// Attaches a shadow tree to this element.
+        /// </summary>
+        /// <param name="init"> The options; see <see cref="ShadowRootMode"/>. </param>
+        /// <returns> The shadow root, also for a closed one. </returns>
+        public extern ShadowRoot AttachShadow(ShadowRootInit init);
+
+        /// <summary>
         /// Sets the active.
         /// </summary>
         public extern void SetActive();
