@@ -72,6 +72,20 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(parentCalls, 1, "Bubbles = true reaches the parent");
         }
 
+        // One modifier at a time, so a ShiftKey bound to altKey (or the reverse) fails.
+        [Test]
+        public static void EachModifierReadsItsOwnKey(Assert assert)
+        {
+            assert.StrictEqual(
+                EventConstructorTests.ModifiersSeen(new KeyboardEventInit { ShiftKey = true }),
+                "ctrl=false shift=true alt=false",
+                "a Shift-only keydown");
+            assert.StrictEqual(
+                EventConstructorTests.ModifiersSeen(new KeyboardEventInit { AltKey = true }),
+                "ctrl=false shift=false alt=true",
+                "an Alt-only keydown");
+        }
+
         [Test]
         public static void ComposedReadsBackFromInit(Assert assert)
         {
@@ -96,6 +110,13 @@ namespace Sunlight.Framework.Test
             element.Bind("ping", handler);
             element.DispatchEvent(new Event("ping"));
 
+            // A mouse event has the member, so it is a real null there.
+            object clickRelated = "unset";
+            Action<Element, ElementEvent> onClick = (e, evt) => { clickRelated = evt.RelatedTarget; };
+            element.Bind("click", onClick);
+            element.DispatchEvent(new MouseEvent("click"));
+            assert.StrictEqual(clickRelated, null, "RelatedTarget is null, not undefined, on a click");
+
             assert.StrictEqual(composingEqualsFalse, false, "IsComposing == false is false: it is undefined");
             assert.StrictEqual(notComposing, true, "!IsComposing is true");
             assert.StrictEqual(relatedIsNull, true, "RelatedTarget == null holds for undefined");
@@ -108,6 +129,7 @@ namespace Sunlight.Framework.Test
             Event named = new Event("beforeinput");
             Event real = new InputEvent("beforeinput", new InputEventInit { Data = "x" });
             assert.StrictEqual(named is InputEvent namedInput, false, "a plain Event named beforeinput is not an InputEvent");
+            assert.StrictEqual(named is InputEvent, true, "a bare is only checks for null, so it is true");
             assert.StrictEqual(real is InputEvent realInput && realInput.Data == "x", true, "an InputEvent matches and binds");
         }
 
@@ -122,6 +144,8 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(element.DispatchEvent(canceled), false, "a canceled cancelable event");
             var quiet = Window.Instance.Document.CreateElement("div");
             assert.StrictEqual(quiet.DispatchEvent(canceled), false, "an already canceled event returns false with no handler");
+            assert.StrictEqual(canceled.Target, (object)quiet, "the redispatch reached the second element");
+            assert.StrictEqual(quiet.DispatchEvent(new KeyboardEvent("keydown", new KeyboardEventInit { Cancelable = true })), true, "a fresh cancelable event that no handler cancels returns true");
             assert.StrictEqual(element.DispatchEvent(new KeyboardEvent("keydown")), true, "PreventDefault does nothing when not cancelable");
         }
 
@@ -227,6 +251,19 @@ namespace Sunlight.Framework.Test
             doc.RemoveEventListener("event-ctor-ping", listener);
             assert.StrictEqual(notCanceled, true, "not canceled");
             assert.StrictEqual(calls, 1, "the document's listener ran");
+        }
+
+        private static string ModifiersSeen(KeyboardEventInit init)
+        {
+            var element = Window.Instance.Document.CreateElement("div");
+            string seen = null;
+            Action<Element, ElementEvent> handler = (e, evt) =>
+            {
+                seen = "ctrl=" + evt.CtrlKey + " shift=" + evt.ShiftKey + " alt=" + evt.AltKey;
+            };
+            element.Bind("keydown", handler);
+            element.DispatchEvent(new KeyboardEvent("keydown", init));
+            return seen;
         }
 
         [System.Runtime.CompilerServices.Script("return o instanceof window[name];")]
