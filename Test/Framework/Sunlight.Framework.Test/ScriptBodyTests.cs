@@ -80,6 +80,12 @@ namespace Sunlight.Framework.Test
         [Script(@"return a - -1.5E-1;")]
         private static extern double MinusNegative(double a);
 
+        [Script(@"return a + +2.5;")]
+        private static extern double PlusPositive(double a);
+
+        [Script(@"return (42).toString() + '|' + (99999999999999999999).toString();")]
+        private static extern string DigitsToString();
+
         // #242
         [Test]
         public static void NumberLiteralsKeepTheirValue(Assert assert)
@@ -89,6 +95,8 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(LeadingDot(), 0.5, ".5");
             assert.StrictEqual(Hex(), 31.0, "0x1F");
             assert.StrictEqual(MinusNegative(1), 1.15, "a - -1.5E-1");
+            assert.StrictEqual(PlusPositive(1), 3.5, "a + +2.5");
+            assert.StrictEqual(DigitsToString(), "42|100000000000000000000", "(42).toString() and a literal past long");
         }
     }
 }
