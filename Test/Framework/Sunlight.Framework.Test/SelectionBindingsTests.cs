@@ -222,25 +222,16 @@ namespace Sunlight.Framework.Test
         [Test]
         public static void FocusWithPreventScrollTakesFocusWithoutScrolling(Assert assert)
         {
-            var doc = Window.Instance.Document;
-            var plainScroller = SelectionBindingsTests.AttachScrollerWithInput();
-            var keptScroller = SelectionBindingsTests.AttachScrollerWithInput();
-
-            // Every path (reads done, a read rejected, a throw, or no answer) ends here once.
-            var finish = AsyncTestFinisher.Start(assert, "the ScrollTop reads", () =>
+            // Started before any fixture is attached; every path ends through it once.
+            var finisher = AsyncTestFinisher.Start(assert, "the ScrollTop reads");
+            finisher.Guard(() =>
             {
-                try
-                {
-                    plainScroller.Remove();
-                }
-                finally
-                {
-                    keptScroller.Remove();
-                }
-            });
+                var doc = Window.Instance.Document;
+                var plainScroller = SelectionBindingsTests.AttachScrollerWithInput();
+                finisher.OnCleanup(() => plainScroller.Remove());
+                var keptScroller = SelectionBindingsTests.AttachScrollerWithInput();
+                finisher.OnCleanup(() => keptScroller.Remove());
 
-            try
-            {
                 var keptInput = (Element)keptScroller.ChildNodes[1];
                 var plainInput = (Element)plainScroller.ChildNodes[1];
 
@@ -255,29 +246,13 @@ namespace Sunlight.Framework.Test
                     LayoutBatcher.ReadDoubleAsync(keptScroller, e => e.ScrollTop),
                     LayoutBatcher.ReadDoubleAsync(plainScroller, e => e.ScrollTop))
                     .Then<object>(
-                        tops =>
+                        finisher.Settle<NativeArray<double>>(tops =>
                         {
-                            try
-                            {
-                                assert.StrictEqual(tops[0], 0.0, "Focus with PreventScroll leaves ScrollTop at 0");
-                                assert.IsTrue(tops[1] > 0, "plain Focus scrolls the input into view (ScrollTop " + tops[1] + ")");
-                            }
-                            finally
-                            {
-                                finish();
-                            }
-                        },
-                        error =>
-                        {
-                            assert.IsTrue(false, "a ScrollTop read failed: " + error);
-                            finish();
-                        });
-            }
-            catch (Exception ex)
-            {
-                assert.IsTrue(false, "the focus test threw: " + ex.Message);
-                finish();
-            }
+                            assert.StrictEqual(tops[0], 0.0, "Focus with PreventScroll leaves ScrollTop at 0");
+                            assert.IsTrue(tops[1] > 0, "plain Focus scrolls the input into view (ScrollTop " + tops[1] + ")");
+                        }),
+                        finisher.Settle<object>(error => assert.IsTrue(false, "a ScrollTop read failed: " + error)));
+            });
         }
 
         // host > [b > "hello", i > "world"], attached so the selection can hold it.
