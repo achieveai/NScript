@@ -92,14 +92,21 @@ namespace System.Web.Html
         /// <summary>
         /// Encodes the canvas as a PNG <see cref="Blob"/>.
         /// </summary>
-        /// <param name="callback"> Called with the blob, or null when the canvas is empty. </param>
+        /// <param name="callback">
+        /// Called with the blob, or with null when no blob can be made, for example when the
+        /// canvas has zero width or height.
+        /// </param>
         public extern void ToBlob(Action<Blob> callback);
 
         /// <summary>
-        /// Encodes the canvas as a <see cref="Blob"/> of the given type.
+        /// Encodes the canvas as a <see cref="Blob"/> of the requested type. The type is a
+        /// request: a type the browser cannot encode gives a PNG; check <see cref="Blob.Type"/>.
         /// </summary>
-        /// <param name="callback"> Called with the blob, or null when the canvas is empty. </param>
-        /// <param name="type"> The image MIME type, such as "image/png". </param>
+        /// <param name="callback">
+        /// Called with the blob, or with null when no blob can be made, for example when the
+        /// canvas has zero width or height.
+        /// </param>
+        /// <param name="type"> The image MIME type, such as "image/jpeg". </param>
         public extern void ToBlob(Action<Blob> callback, string type);
     }
 }

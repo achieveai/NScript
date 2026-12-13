@@ -36,7 +36,8 @@ namespace System.Web
     public sealed class IdleRequestOptions
     {
         /// <summary>
-        /// Gets or sets the milliseconds after which the callback runs even if the browser is not idle.
+        /// Gets or sets the milliseconds after which the callback is queued even if the browser
+        /// is not idle. It runs when the event loop reaches it, so it can start later.
         /// </summary>
         public extern int Timeout
         { get; set; }

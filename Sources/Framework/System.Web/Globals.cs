@@ -89,15 +89,20 @@ namespace System.Web
         public extern static int RequestAnimationFrame(Action callback);
 
         /// <summary>
-        /// Runs <paramref name="callback"/> when the browser is idle.
+        /// Runs <paramref name="callback"/> when the browser is idle. Calls the global
+        /// <c>requestIdleCallback</c> directly; Safari does not have it, so there this throws
+        /// a ReferenceError.
         /// </summary>
         /// <returns> The handle for <see cref="CancelIdleCallback(int)"/>. </returns>
         [ScriptAlias("requestIdleCallback")]
         public extern static int RequestIdleCallback(Action<IdleDeadline> callback);
 
         /// <summary>
-        /// Runs <paramref name="callback"/> when the browser is idle, or after
-        /// <see cref="IdleRequestOptions.Timeout"/> milliseconds at the latest.
+        /// Runs <paramref name="callback"/> when the browser is idle. Once
+        /// <see cref="IdleRequestOptions.Timeout"/> milliseconds pass, the callback is queued even
+        /// if the browser is not idle; it then runs when the event loop reaches it, with
+        /// <see cref="IdleDeadline.DidTimeout"/> true. The timeout does not promise a start time.
+        /// Safari does not have <c>requestIdleCallback</c>, so there this throws a ReferenceError.
         /// </summary>
         /// <returns> The handle for <see cref="CancelIdleCallback(int)"/>. </returns>
         [ScriptAlias("requestIdleCallback")]

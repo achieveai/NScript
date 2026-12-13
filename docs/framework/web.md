@@ -17,7 +17,7 @@
 | `WebSocket` | Browser WebSocket API. |
 | `XMLHttpRequest` | XHR with `ReadyState` enum, `OnReadyStateChange`, `Open`, `Send`, response props. |
 | `Performance` | `performance.now()` and the timing API. |
-| `IdleDeadline`, `IdleRequestOptions` | `Globals.RequestIdleCallback(callback[, options])` and `CancelIdleCallback(handle)`, next to `RequestAnimationFrame`. |
+| `IdleDeadline`, `IdleRequestOptions` | `Globals.RequestIdleCallback(callback[, options])` and `CancelIdleCallback(handle)`, next to `RequestAnimationFrame`. A direct call to the global: Safari lacks it and throws a ReferenceError. The timeout queues the callback; it does not fix a start time. |
 
 ## Reference — `System.Web.Html`
 
@@ -30,7 +30,7 @@
 | Form / file APIs | `FormData`, `FileInput`, `File`, `FileReader`, `DataTransfer` |
 | Layout | `ClientRect`, `Style`, `TokenList`, `NodeCollection`, `DomList<T>`, `Selection`, `Orientation` |
 | Geo / graphics | `GeoLocation/`, `Graphics/` (canvas helpers) |
-| Other browser APIs | `ResizeObserver` (sizes only through its callback), `DOMParser`, `ShadowRoot` from `Element.AttachShadow` / `Element.ShadowRoot`, `CanvasElement.ToBlob`, `Window.OnErrorHandler` (`window.onerror`) |
+| Other browser APIs | `ResizeObserver` (sizes only through its callback), `DOMParser`, `ShadowRoot` (a `Node`, so its children can be text or comments) from `Element.AttachShadow` / `Element.ShadowRoot`, `CanvasElement.ToBlob` (null when no blob can be made; an unsupported type gives PNG), `Window.OnErrorHandler` (`window.onerror`) |
 
 The full file list is under `Sources/Framework/System.Web/` and `Sources/Framework/System.Web.Html/`.
 

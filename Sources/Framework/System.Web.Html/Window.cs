@@ -161,7 +161,8 @@ namespace System.Web.Html
 
         /// <summary>
         /// Gets or sets <c>window.onerror</c>, which gets the message, source, line, column and
-        /// error. Unlike <see cref="OnError"/>, it can stop the browser reporting the error.
+        /// error as separate arguments. Returning true stops the browser reporting the error,
+        /// as calling <see cref="Event.PreventDefault"/> in an <see cref="OnError"/> listener does.
         /// </summary>
         [ScriptName("onerror")]
         public extern OnErrorEventHandler OnErrorHandler
