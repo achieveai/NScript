@@ -517,7 +517,6 @@
     <EmbeddedResource Include="TypeConverterTests\SimpleTypeConverter\StructClassTypeMcs.js" />
     <EmbeddedResource Include="TypeConverterTests\DependencyBasedConverter\SimpleInstanceDependencyType.js" />
     <EmbeddedResource Include="TypeConverterTests\CoreLibTests\IntType.js" />
-    <EmbeddedResource Include="TypeConverterTests\CoreLibTests\ArrayType.js" />
     <EmbeddedResource Include="TypeConverterTests\CoreLibTests\StringType.js" />
     <EmbeddedResource Include="TypeConverterTests\CoreLibTests\TypeType.js" />
     <EmbeddedResource Include="TypeConverterTests\CoreLibTests\ObjectType.js" />
