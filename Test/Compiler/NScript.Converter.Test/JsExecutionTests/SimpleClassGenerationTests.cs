@@ -69,6 +69,24 @@ namespace NScript.Converter.Test.JsExecutionTests
             JsExecutionHelper.ExecuteScript("LoneSurrogateTests", script);
         }
 
+        /// <summary>
+        /// #239: a call to a [ScriptSkip] method, generic or not, emits its first argument and
+        /// no call. ScriptSkipProbe has no JavaScript object to call.
+        /// </summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void ScriptSkipCallEmitsItsArgument(bool isDebug)
+        {
+            string script = JsExecutionHelper.GetScript(
+                isDebug,
+                true,
+                Tuple.Create("ScriptSkipTests", "Main"));
+            Assert.IsFalse(script.Contains("ScriptSkipProbe"), "no call to a [ScriptSkip] method");
+            JsExecutionHelper.ExecuteScript("ScriptSkipTests", script);
+        }
+
         [TestCategory("CI")]
         [DataTestMethod]
         [TestMethod]
