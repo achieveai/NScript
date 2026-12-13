@@ -28,7 +28,8 @@
 | Element subclasses | `DivElement`, `InputElement`, `AnchorElement`, `ImageElement`, `CanvasElement`, `TableElement` / `TableRowElement` / `TableCellElement`, `FormElement`, `SelectElement`, `OptionElement`, `TextAreaElement`, `IFrameElement`, `MediaElement`, `AudioElement`, `VideoElement`, `ScriptElement`, `MapElement`, `AreaElement` |
 | Events | `ElementEvent` (base), `MutableEvent`, `MessageEvent`, `ErrorEvent`, `TouchEvent`, `WheelEvent`, `GestureEvent`, `CustomEvent`. Constructible with an init: `Event`, `KeyboardEvent`, `MouseEvent`, `PointerEvent`, `FocusEvent`, `InputEvent`, `CompositionEvent`, `ClipboardEvent` |
 | Form / file APIs | `FormData`, `FileInput`, `File`, `FileReader`, `DataTransfer` |
-| Layout | `ClientRect`, `Style`, `TokenList`, `NodeCollection`, `DomList<T>`, `Selection`, `Orientation` |
+| Layout | `ClientRect`, `Style`, `TokenList`, `NodeCollection`, `DomList<T>`, `Orientation` |
+| Selection and focus | `Selection` from `Document.GetSelection()` (anchor/focus node and offset, `SetBaseAndExtent`, `AddRange`, `RemoveAllRanges`), `DomRange` (the browser's `Range`, named apart from `System.Range`; from `Document.CreateRange()` or `new DomRange()`; no layout reads), `Element.Focus(new FocusOptions { PreventScroll = true })` |
 | Geo / graphics | `GeoLocation/`, `Graphics/` (canvas helpers) |
 | Other browser APIs | `ResizeObserver` (sizes only through its callback), `DOMParser`, `ShadowRoot` (only its own members; `FirstChild`/`LastChild` are nodes, since they can be text or comments) from `Element.AttachShadow` / `Element.ShadowRoot`, `CanvasElement.ToBlob` (null when no blob can be made; an unsupported type gives PNG), `Window.OnErrorHandler` (`window.onerror`) |
 

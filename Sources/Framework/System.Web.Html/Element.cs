@@ -694,6 +694,12 @@ namespace System.Web.Html
         public extern void Focus();
 
         /// <summary>
+        /// Focuses this element, for example without scrolling it into view.
+        /// </summary>
+        /// <param name="options"> The options, such as <c>PreventScroll</c>. </param>
+        public extern void Focus(FocusOptions options);
+
+        /// <summary>
         /// Queries a selector.
         /// </summary>
         /// <param name="selector"> The selector. </param>

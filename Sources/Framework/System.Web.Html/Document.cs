@@ -207,6 +207,11 @@ using System.Runtime.CompilerServices;
         public extern Selection GetSelection();
 
         /// <summary>
+        /// Makes a collapsed range at the start of the document.
+        /// </summary>
+        public extern DomRange CreateRange();
+
+        /// <summary>
         /// Creates a text node.
         /// </summary>
         /// <param name="tagName"> Name of the tag. </param>
