@@ -2238,14 +2238,18 @@
 
                         // C# takes the address here: a null receiver or array throws before
                         // the later arguments run, so read it once at this point. A field of a
-                        // native type may be a JS accessor, whose getter must not run: it is not
-                        // read, and fails only when written.
+                        // native type may be a JS accessor, whose getter must not run: only its
+                        // receiver is checked for null.
                         var access = SpillTarget(argument, effects, true, arg);
-                        if (argument is BoundArrayAccess
-                            || (argument is BoundFieldAccess { FieldSymbol: var field, ReceiverOpt: not BoundThisReference }
-                                && !field.IsStatic
-                                && !IsNativeType(field.ContainingType)))
+                        if (argument is BoundArrayAccess)
                         { effects.Add(access.Read()); }
+                        else if (argument is BoundFieldAccess { FieldSymbol: var field, ReceiverOpt: not BoundThisReference } fieldAccess
+                            && !field.IsStatic)
+                        {
+                            effects.Add(IsNativeType(field.ContainingType)
+                                ? NotNull(((FieldExpression)access.Read()).Instance, fieldAccess, arg)
+                                : access.Read());
+                        }
 
                         return access.Read;
                     }
@@ -2256,6 +2260,25 @@
                         : Once(argument, effects, false, arg);
                 })
                 .ToList();
+
+        /// <summary>
+        /// <c>receiver ?? throw new NullReferenceException()</c>: fails as C# does on a null
+        /// receiver, without reading anything from it.
+        /// </summary>
+        private ExpressionSer NotNull(ExpressionSer receiver, BoundFieldAccess field, SerializationContext arg)
+        {
+            var exception = arg.Compilation.GetTypeByMetadataName("System.NullReferenceException");
+            var ctor = exception.InstanceConstructors.First(constructor => constructor.ParameterCount == 0);
+            return new NullCoalescingOperatorSer
+            {
+                Location = field.Syntax.GetSerLoc(),
+                Left = receiver,
+                Right = (ExpressionSer)Visit(
+                    new BoundThrowExpression(field.Syntax, new BoundObjectCreationExpression(field.Syntax, ctor), null),
+                    arg),
+                Type = arg.SymbolSerializer.GetTypeSpecId(field.ReceiverOpt.Type)
+            };
+        }
 
         /// <summary>
         /// <c>m[col: c(), row: r()] = v</c>: the arguments go into temps, then the setter runs.

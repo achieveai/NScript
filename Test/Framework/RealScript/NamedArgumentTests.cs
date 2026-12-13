@@ -147,6 +147,18 @@ namespace RealScript
             {
                 Show("constructor ref null " + Kind(e));
             }
+
+            // A native field is not read: only its receiver is checked, before later arguments.
+            NamedArgumentNative absent = null;
+            try
+            {
+                new Bumper(target: ref absent.Value, by: V("b", 4)) { Z = 1 };
+                Show("constructor ref native null none");
+            }
+            catch (Exception e)
+            {
+                Show("constructor ref native null " + Kind(e));
+            }
         }
 
         /// <summary>
@@ -155,6 +167,9 @@ namespace RealScript
         /// </summary>
         private static string Kind(Exception e)
         {
+            if (e is NullReferenceException)
+            { return "null"; }
+
             var message = e.Message;
             return string.IsNullOrEmpty(message) || message.ToLower().IndexOf("cast") >= 0 ? "cast" : "null";
         }
