@@ -12,8 +12,9 @@ namespace System.Web.Html
     /// <summary>
     /// The document's text selection, from <see cref="Document.GetSelection"/>. The anchor is
     /// where the selection starts and the focus where it ends; the focus may come first.
-    /// An offset is a DOM boundary point: in a text or other character-data node it counts
-    /// UTF-16 code units; in any other node it is the number of children before the point.
+    /// An offset is a DOM boundary point. In a character-data node (Text, Comment or
+    /// ProcessingInstruction) it counts UTF-16 code units; in any other node it is the number
+    /// of children before the point.
     /// </summary>
     [IgnoreNamespace]
     public class Selection
@@ -27,8 +28,8 @@ namespace System.Web.Html
         { get; }
 
         /// <summary>
-        /// The boundary offset in <see cref="AnchorNode"/>: UTF-16 code units in a text node,
-        /// else the number of children before the point. 0 when the selection is empty.
+        /// The boundary offset in <see cref="AnchorNode"/>: UTF-16 code units in a Text, Comment
+        /// or ProcessingInstruction node, else the number of children before the point. 0 when the selection is empty.
         /// </summary>
         public extern int AnchorOffset
         { get; }
@@ -40,8 +41,8 @@ namespace System.Web.Html
         { get; }
 
         /// <summary>
-        /// The boundary offset in <see cref="FocusNode"/>: UTF-16 code units in a text node,
-        /// else the number of children before the point. 0 when the selection is empty.
+        /// The boundary offset in <see cref="FocusNode"/>: UTF-16 code units in a Text, Comment
+        /// or ProcessingInstruction node, else the number of children before the point. 0 when the selection is empty.
         /// </summary>
         public extern int FocusOffset
         { get; }

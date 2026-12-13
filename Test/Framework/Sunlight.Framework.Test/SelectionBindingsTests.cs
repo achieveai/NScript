@@ -164,6 +164,7 @@ namespace Sunlight.Framework.Test
                 assert.StrictEqual(range.StartContainer, host, "SetEnd leaves the start node");
                 assert.StrictEqual(range.StartOffset, 1, "SetEnd leaves the start offset");
                 assert.StrictEqual(range.EndContainer, italic.FirstChild, "SetEnd moved the end into the text");
+                assert.StrictEqual(range.EndOffset, 3, "SetEnd moved the end offset");
                 assert.StrictEqual(range.CommonAncestorContainer, host, "CommonAncestorContainer");
 
                 range.SelectNode(italic);
@@ -179,19 +180,35 @@ namespace Sunlight.Framework.Test
                 assert.StrictEqual(range.EndOffset, 1, "SelectNodeContents: end is the child count");
                 assert.StrictEqual(range.CommonAncestorContainer, bold, "SelectNodeContents: common ancestor");
 
+                // A range across two text nodes, so each boundary has its own container.
+                var helloText = bold.FirstChild;
+                var worldText = italic.FirstChild;
+                range.SetStart(helloText, 1);
+                range.SetEnd(worldText, 3);
+
                 var toStart = range.CloneRange();
-                assert.StrictEqual(toStart.StartContainer, bold, "CloneRange copies the start node");
-                assert.StrictEqual(toStart.EndOffset, 1, "CloneRange copies the end offset");
+                assert.StrictEqual(toStart.StartContainer, helloText, "CloneRange copies the start node");
+                assert.StrictEqual(toStart.StartOffset, 1, "CloneRange copies the start offset");
+                assert.StrictEqual(toStart.EndContainer, worldText, "CloneRange copies the end node");
+                assert.StrictEqual(toStart.EndOffset, 3, "CloneRange copies the end offset");
+                assert.StrictEqual(toStart.Collapsed, false, "the clone spans two nodes");
+
                 toStart.Collapse(true);
                 assert.StrictEqual(toStart.Collapsed, true, "Collapse(true) collapses");
-                assert.StrictEqual(toStart.EndOffset, 0, "Collapse(true) moves the end to the start");
+                assert.StrictEqual(toStart.EndContainer, helloText, "Collapse(true) moves the end node to the start node");
+                assert.StrictEqual(toStart.EndOffset, 1, "Collapse(true) moves the end offset to the start offset");
 
                 var toEnd = range.CloneRange();
                 toEnd.Collapse(false);
-                assert.StrictEqual(toEnd.StartOffset, 1, "Collapse(false) moves the start to the end");
+                assert.StrictEqual(toEnd.Collapsed, true, "Collapse(false) collapses");
+                assert.StrictEqual(toEnd.StartContainer, worldText, "Collapse(false) moves the start node to the end node");
+                assert.StrictEqual(toEnd.StartOffset, 3, "Collapse(false) moves the start offset to the end offset");
 
-                assert.StrictEqual(range.StartOffset, 0, "the original keeps its start");
-                assert.StrictEqual(range.EndOffset, 1, "the original keeps its end");
+                assert.StrictEqual(range.StartContainer, helloText, "the original keeps its start node");
+                assert.StrictEqual(range.StartOffset, 1, "the original keeps its start offset");
+                assert.StrictEqual(range.EndContainer, worldText, "the original keeps its end node");
+                assert.StrictEqual(range.EndOffset, 3, "the original keeps its end offset");
+                assert.StrictEqual(range.Collapsed, false, "the original is not collapsed");
             }
             finally
             {
@@ -205,15 +222,22 @@ namespace Sunlight.Framework.Test
         [Test]
         public static void FocusWithPreventScrollTakesFocusWithoutScrolling(Assert assert)
         {
-            var done = assert.Async(1);
             var doc = Window.Instance.Document;
             var plainScroller = SelectionBindingsTests.AttachScrollerWithInput();
             var keptScroller = SelectionBindingsTests.AttachScrollerWithInput();
-            Action cleanup = () =>
+
+            // Every path (reads done, a read rejected, a throw, or no answer) ends here once.
+            var finish = AsyncTestFinisher.Start(assert, "the ScrollTop reads", () =>
             {
-                plainScroller.Remove();
-                keptScroller.Remove();
-            };
+                try
+                {
+                    plainScroller.Remove();
+                }
+                finally
+                {
+                    keptScroller.Remove();
+                }
+            });
 
             try
             {
@@ -221,30 +245,38 @@ namespace Sunlight.Framework.Test
                 var plainInput = (Element)plainScroller.ChildNodes[1];
 
                 keptInput.Focus(new FocusOptions { PreventScroll = true });
-                bool keptHadFocus = doc.ActiveElement == keptInput;
+                assert.StrictEqual(doc.ActiveElement, keptInput, "Focus with PreventScroll takes focus");
                 plainInput.Focus();
-                bool plainHadFocus = doc.ActiveElement == plainInput;
+                assert.StrictEqual(doc.ActiveElement, plainInput, "plain Focus takes focus");
 
-                // Another fixture may leave a test timer installed; read with the real one.
+                // LayoutBatcherTests leave their fake timer installed; read with the real one.
                 LayoutBatcher.Reset();
-                LayoutBatcher.ReadDoubleAsync(keptScroller, e => e.ScrollTop).Then(keptTop =>
-                {
-                    LayoutBatcher.ReadDoubleAsync(plainScroller, e => e.ScrollTop).Then(plainTop =>
-                    {
-                        cleanup();
-                        assert.StrictEqual(keptHadFocus, true, "Focus with PreventScroll takes focus");
-                        assert.StrictEqual(keptTop, 0.0, "Focus with PreventScroll leaves ScrollTop at 0");
-                        assert.StrictEqual(plainHadFocus, true, "plain Focus takes focus");
-                        assert.IsTrue(plainTop > 0, "plain Focus scrolls the input into view (ScrollTop " + plainTop + ")");
-                        done();
-                    });
-                });
+                Promise<double>.All(
+                    LayoutBatcher.ReadDoubleAsync(keptScroller, e => e.ScrollTop),
+                    LayoutBatcher.ReadDoubleAsync(plainScroller, e => e.ScrollTop))
+                    .Then<object>(
+                        tops =>
+                        {
+                            try
+                            {
+                                assert.StrictEqual(tops[0], 0.0, "Focus with PreventScroll leaves ScrollTop at 0");
+                                assert.IsTrue(tops[1] > 0, "plain Focus scrolls the input into view (ScrollTop " + tops[1] + ")");
+                            }
+                            finally
+                            {
+                                finish();
+                            }
+                        },
+                        error =>
+                        {
+                            assert.IsTrue(false, "a ScrollTop read failed: " + error);
+                            finish();
+                        });
             }
             catch (Exception ex)
             {
-                cleanup();
                 assert.IsTrue(false, "the focus test threw: " + ex.Message);
-                done();
+                finish();
             }
         }
 

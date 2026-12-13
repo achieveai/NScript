@@ -12,8 +12,9 @@ namespace System.Web.Html
     /// The browser's <c>Range</c>: a span of the document between two points. Named DomRange
     /// so it does not clash with <see cref="System.Range"/> in files that use <c>System</c>.
     /// Its layout reads (getBoundingClientRect, getClientRects) are left out on purpose; see ADR 0015.
-    /// An offset is a DOM boundary point: in a text or other character-data node it counts
-    /// UTF-16 code units; in any other node it is the number of children before the point.
+    /// An offset is a DOM boundary point. In a character-data node (Text, Comment or
+    /// ProcessingInstruction) it counts UTF-16 code units; in any other node it is the number
+    /// of children before the point.
     /// </summary>
     [IgnoreNamespace, ScriptName("Range")]
     public sealed class DomRange
@@ -27,8 +28,8 @@ namespace System.Web.Html
         { get; }
 
         /// <summary>
-        /// The boundary offset in <see cref="StartContainer"/>: UTF-16 code units in a text
-        /// node, else the number of children before the point.
+        /// The boundary offset in <see cref="StartContainer"/>: UTF-16 code units in a Text,
+        /// Comment or ProcessingInstruction node, else the number of children before the point.
         /// </summary>
         public extern int StartOffset
         { get; }
@@ -37,8 +38,8 @@ namespace System.Web.Html
         { get; }
 
         /// <summary>
-        /// The boundary offset in <see cref="EndContainer"/>: UTF-16 code units in a text
-        /// node, else the number of children before the point.
+        /// The boundary offset in <see cref="EndContainer"/>: UTF-16 code units in a Text,
+        /// Comment or ProcessingInstruction node, else the number of children before the point.
         /// </summary>
         public extern int EndOffset
         { get; }
@@ -53,14 +54,14 @@ namespace System.Web.Html
         { get; }
 
         /// <summary>
-        /// Sets the start. The offset counts UTF-16 code units in a text node, else children
-        /// before the point. When the start moves past the end, the end moves to it.
+        /// Sets the start. The offset counts UTF-16 code units in a Text, Comment or
+        /// ProcessingInstruction node, else children before the point. When the start moves past the end, the end moves to it.
         /// </summary>
         public extern void SetStart(Node node, int offset);
 
         /// <summary>
-        /// Sets the end. The offset counts UTF-16 code units in a text node, else children
-        /// before the point. When the end moves before the start, the start moves to it.
+        /// Sets the end. The offset counts UTF-16 code units in a Text, Comment or
+        /// ProcessingInstruction node, else children before the point. When the end moves before the start, the start moves to it.
         /// </summary>
         public extern void SetEnd(Node node, int offset);
 
