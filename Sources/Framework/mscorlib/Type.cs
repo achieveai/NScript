@@ -168,6 +168,8 @@
 
         public extern bool IsAssignableFrom(Type type);
 
+        // A raw value, as server JSON gives, is a value of a struct type by the rule a cast to it
+        // follows (RawValue, #232): when it has the JS type of the type's values (#241).
         [Script(@"
             var hit;
             if (instance === null || typeof instance === 'undefined')
@@ -177,6 +179,8 @@
             if (!this.@{[mscorlib]System.Type::IsInterface}) {
                 if (instance instanceof this || (instance !== null && instance.constructor == this))
                     return true;
+                if (this.@{[mscorlib]System.Type::IsStruct} && typeof instance !== 'object')
+                    return typeof instance === typeof this.@{[mscorlib]System.Type::GetDefaultValue()}();
                 return !!this.@{[mscorlib]System.Type::genericClosure}
                     && @{[mscorlib]System.Type::CachedVariantMatch([mscorlib]System.Type, [mscorlib]System.Type)}(this, instance.constructor);
             }
@@ -414,7 +418,7 @@
         [Script(@"
             if (this.@{[mscorlib]System.Type::IsInstanceOfType([mscorlib]System.Object)}(instance) || instance === null || typeof instance === ""undefined"") {
                 if (this.@{[mscorlib]System.Type::IsStruct})
-                    return instance.@{[mscorlib]System.ValueType::boxedValue};
+                    return @{[mscorlib]System.Type::UnBoxTypeInstance([mscorlib]System.Type, [mscorlib]System.Object)}(this, instance);
                 return instance;
             }
 
