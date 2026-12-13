@@ -1,3 +1,4 @@
 ctor 3
 static 8
 global 5
+nested 7

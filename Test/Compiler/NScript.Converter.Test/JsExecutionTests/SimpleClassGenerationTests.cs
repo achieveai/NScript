@@ -50,7 +50,7 @@ namespace NScript.Converter.Test.JsExecutionTests
         /// <summary>
         /// #239: an imported type's [ScriptNamespace] holds with [ScriptName], for its constructor
         /// and its static members. There is no global SvgDrawer. An empty [ScriptNamespace] is
-        /// global, with no leading dot.
+        /// global, with no leading dot. [IgnoreNamespace] wins, also for a nested type.
         /// </summary>
         [TestCategory("CI")]
         [DataTestMethod]
@@ -64,6 +64,7 @@ namespace NScript.Converter.Test.JsExecutionTests
                 Tuple.Create("ImportedNamespaceTests", "Main"));
             Assert.IsTrue(script.Contains("new awbSmiles.SvgDrawer("), "the constructor keeps the namespace");
             Assert.IsTrue(script.Contains("new GlobalSvgDrawer("), "an empty namespace is global");
+            Assert.IsTrue(Regex.IsMatch(script, @"(?<![\w.$])Host\.Child\.ping\("), "[IgnoreNamespace] drops the parent's namespace");
             JsExecutionHelper.ExecuteScript("ImportedNamespaceTests", script);
         }
 
