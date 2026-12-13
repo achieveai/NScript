@@ -130,7 +130,21 @@ public class Discoverer : ITestDiscoverer
     {
         foreach (var attr in attrs)
         {
-            if (attr.AttributeType.FullName == fullName)
+            Type attributeType;
+            try
+            {
+                attributeType = attr.AttributeType;
+            }
+            catch (TypeLoadException)
+            {
+                // NScript-only attributes ([ImportedType], [JsonType], ...) live in NScript's
+                // mscorlib. Without that file beside the test DLL, the reference resolves to
+                // the runtime's mscorlib, which lacks them. Such an attribute is not the
+                // SunlightUnit attribute sought here. A missing assembly still throws.
+                continue;
+            }
+
+            if (attributeType.FullName == fullName)
             {
                 return true;
             }
