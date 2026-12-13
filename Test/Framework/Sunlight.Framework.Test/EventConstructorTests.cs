@@ -172,7 +172,9 @@ namespace Sunlight.Framework.Test
             Action<ElementEvent> listener = evt => { calls++; };
             doc.AddEventListener("event-ctor-ping", listener);
 
-            assert.StrictEqual(doc.DispatchEvent(new Event("event-ctor-ping")), true, "not canceled");
+            bool notCanceled = doc.DispatchEvent(new Event("event-ctor-ping"));
+            doc.RemoveEventListener("event-ctor-ping", listener);
+            assert.StrictEqual(notCanceled, true, "not canceled");
             assert.StrictEqual(calls, 1, "the document's listener ran");
         }
 
