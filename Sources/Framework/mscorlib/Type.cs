@@ -544,19 +544,34 @@
         [Script(@"return instance instanceof @{[mscorlib]System.Enum} ? instance.@{[mscorlib]System.ValueType::boxedValue} : instance;")]
         private extern static object LegacyValue(object instance);
 
-        // An enum or nullable may arrive unboxed, as a raw number from JSON: it is already the value (#219).
+        // A box is an object. A value that is not, such as a raw number from JSON, goes to RawValue.
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsNullable} && instance === null) {
               return null;
-            } else if ((type.@{[mscorlib]System.Type::IsEnum} || type.@{[mscorlib]System.Type::IsNullable})
-                && typeof instance !== ""object"") {
-              return instance;
+            } else if (typeof instance !== ""object"") {
+              return @{[mscorlib]System.Type::RawValue([mscorlib]System.Type, [mscorlib]System.Object)}(type, instance);
             } else if (type.@{[mscorlib]System.Type::IsStruct}) {
               return instance.@{[mscorlib]System.ValueType::boxedValue};
             } else {
               return instance;
             }")]
         private extern static object UnBoxTypeInstance(Type type, object instance);
+
+        // A raw value is the value when it has the JS type of the type's values: a number for a number
+        // type or enum, a bool for bool (#219, #232). A nullable takes any raw value, as since #219.
+        // Anything else, undefined too, is no value of the type, as in .NET.
+        [Script(@"
+            if (!type.@{[mscorlib]System.Type::IsStruct} || type.@{[mscorlib]System.Type::IsNullable}
+                || typeof instance === typeof type.@{[mscorlib]System.Type::GetDefaultValue()}()) {
+              return instance;
+            }
+            return @{[mscorlib]System.Type::InvalidRawValue([mscorlib]System.Type)}(type);")]
+        private extern static object RawValue(Type type, object instance);
+
+        private static object InvalidRawValue(Type type)
+        {
+            throw new InvalidCastException("Unable to cast a raw value to " + type.FullName + ".");
+        }
 
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsStruct}) return type.@{[mscorlib]System.Type::GetDefaultValue()};
