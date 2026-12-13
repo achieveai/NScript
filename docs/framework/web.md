@@ -156,11 +156,19 @@ Many `System.Web` methods are `extern` with a `[Script]` body. If you reference 
 
 These bindings changed to match the browser (#239). Each one breaks code that compiled before.
 
-- **`DataTransfer.Items` is a `DataTransferItemList`, not a `NativeArray<DataTransferItem>`.** The browser's list is not an array.
-  - Code that worked before and now fails to compile: `dt.Items.GetArray()`, and `NativeArray<DataTransferItem>` locals, fields or parameters that take `dt.Items`.
-  - Code that never worked, because the array methods failed at run time: `Map`, `Filter`, `foreach` on `dt.Items`. It now fails at compile time instead.
-  - Still compiles: `dt.Items[i]` and `dt.Items.Length`.
-  - Fix: loop with the index: `for (int i = 0; i < dt.Items.Length; i++) { var item = dt.Items[i]; }`. To change the list, use `Add`, `Remove(i)` and `Clear()`.
+- **`DataTransfer.Items` is typed `DataTransferItemList`, not `NativeArray<DataTransferItem>`.** At run time it was always the browser's `DataTransferItemList`, which is not an array.
+  - Compiled before, fails to compile now:
+    - `GetArray()`;
+    - `NativeArray<DataTransferItem>` locals, fields and parameters that take `dt.Items`;
+    - the `NativeArray<T>` methods.
+  - Indexing and iterating the array from `GetArray()` (`[i]`, `Length`, `foreach`) worked; replace that code with the index loop below.
+  - These `NativeArray<T>` methods already threw a `TypeError` at run time, because each calls an `Array` method the list does not have:
+    - `Join` → `join`;
+    - `Splice`, `InsertAt` and `RemoveAt` → `splice`;
+    - `IndexOf` → `indexOf`;
+    - `Sort` → `sort`.
+  - `Length` and `[i]` still compile and work.
+  - Fix: `for (int i = 0; i < dt.Items.Length; i++) { var item = dt.Items[i]; }`. To change the list, use `Add`, `Remove(i)` and `Clear()`.
 - **`new Event()` with no arguments no longer compiles.** The parameterless constructor is now `protected`, for subclass facades. In the browser it threw a `TypeError` anyway. Fix: `new Event(type)` or `new Event(type, init)`.
 - **`ClipboardEvent` maps to the browser's `ClipboardEvent`, not `Object`.** `new ClipboardEvent(type, init)` now builds a real event. Casts to it still emit nothing.
 - **`DispatchEvent(null)` on an element or a document is ambiguous (CS0121).** Both `DispatchEvent(Event)` and the older `DispatchEvent(MutableEvent)` take it. Fix: pass a typed event, or cast: `DispatchEvent((Event)null)`.
