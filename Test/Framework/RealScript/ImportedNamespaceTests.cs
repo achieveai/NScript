@@ -12,7 +12,8 @@ namespace RealScript
     /// <summary>
     /// An imported type with [ScriptNamespace] and [ScriptName] lives in that namespace (#239):
     /// its constructor and static members emit awbSmiles.SvgDrawer, not SvgDrawer. No global
-    /// SvgDrawer exists, so the bare name throws.
+    /// SvgDrawer exists, so the bare name throws. An empty [ScriptNamespace] is global:
+    /// GlobalSvgDrawer, not .GlobalSvgDrawer.
     /// </summary>
     public static class ImportedNamespaceTests
     {
@@ -22,9 +23,10 @@ namespace RealScript
             var drawer = new ImportedNamespaceDrawer(3);
             Console.WriteLine("ctor " + drawer.Size);
             Console.WriteLine("static " + ImportedNamespaceDrawer.Twice(4));
+            Console.WriteLine("global " + new ImportedGlobalDrawer(5).Size);
         }
 
-        [Script("@:globalThis.awbSmiles = { SvgDrawer: function (a) { this.size = a; } }; @:globalThis.awbSmiles.SvgDrawer.twice = function (a) { return 2 * a; };")]
+        [Script("@:globalThis.awbSmiles = { SvgDrawer: function (a) { this.size = a; } }; @:globalThis.awbSmiles.SvgDrawer.twice = function (a) { return 2 * a; }; @:globalThis.GlobalSvgDrawer = function (a) { this.size = a; };")]
         private static extern void Install();
     }
 
@@ -36,5 +38,13 @@ namespace RealScript
         public extern ImportedNamespaceDrawer(int a);
 
         public static extern int Twice(int a);
+    }
+
+    [ImportedType, ScriptNamespace(""), ScriptName("GlobalSvgDrawer")]
+    public sealed class ImportedGlobalDrawer
+    {
+        public extern int Size { get; }
+
+        public extern ImportedGlobalDrawer(int a);
     }
 }

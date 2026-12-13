@@ -649,12 +649,13 @@ namespace NScript.Converter
                     this.KnownReferences.ScriptNameAttribute))
                 {
                     // A [ScriptNamespace] still holds: the name is only the type's own part.
+                    // An empty one is global.
                     string scriptName = (string)attribute.ConstructorArguments[0].Value;
-                    var scriptNamespace = typeDefinition.CustomAttributes.SelectAttribute(
-                        this.KnownReferences.ScriptNamespaceAttribute);
-                    return scriptNamespace == null
+                    string scriptNamespace = (string)typeDefinition.CustomAttributes.SelectAttribute(
+                        this.KnownReferences.ScriptNamespaceAttribute)?.ConstructorArguments[0].Value;
+                    return string.IsNullOrEmpty(scriptNamespace)
                         ? scriptName
-                        : (string)scriptNamespace.ConstructorArguments[0].Value + '.' + scriptName;
+                        : scriptNamespace + '.' + scriptName;
                 }
 
                 if (attribute.AttributeType.IsSame(
