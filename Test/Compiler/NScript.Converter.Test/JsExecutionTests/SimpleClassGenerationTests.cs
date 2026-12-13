@@ -140,6 +140,8 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow(TestType.Debug, "DiscardGuardTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "EnumBoxTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "RawUnboxTests", "Main", false, false, true)]
+        [DataRow(TestType.Debug, "RawTypeCheckTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "RawTypeCheckTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "VarianceTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "VarianceTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "DoubledInterfaceTests", "Main", false, false, false)]

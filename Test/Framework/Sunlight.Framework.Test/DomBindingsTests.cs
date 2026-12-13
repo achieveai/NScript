@@ -11,6 +11,7 @@ namespace Sunlight.Framework.Test
     using System.Runtime.CompilerServices;
     using System.Web;
     using System.Web.Html;
+    using System.Web.Html.Graphics;
     using SunlightUnit;
 
     /// <summary>
@@ -595,6 +596,32 @@ namespace Sunlight.Framework.Test
             var navigator = Window.Instance.Navigator;
             assert.StrictEqual(navigator.HasClipboard, navigator.Clipboard != null, "HasClipboard matches Clipboard");
             assert.IsTrue(navigator.HasClipboard, "clipboard exists on a localhost (secure) page");
+        }
+
+        // #239: the quality must reach toDataURL as a number. A boxed or wrapped
+        // quality is ignored, and both encodings come out at the default quality.
+        [Test]
+        public static void DataUrlQualityChangesTheJpeg(Assert assert)
+        {
+            var canvas = (CanvasElement)Window.Instance.Document.CreateElement("canvas");
+            canvas.Width = 64;
+            canvas.Height = 64;
+            var context = (CanvasContext2D)canvas.GetContext("2d");
+            int seed = 7;
+            for (int y = 0; y < 64; y++)
+            {
+                for (int x = 0; x < 64; x++)
+                {
+                    seed = (seed * 75 + 74) % 65537;
+                    context.FillStyle = "rgb(" + (seed & 255) + "," + ((seed >> 8) & 255) + "," + ((x * 7 + y * 13) & 255) + ")";
+                    context.FillRect(x, y, 1, 1);
+                }
+            }
+
+            var low = canvas.GetDataUrl("image/jpeg", 0.1);
+            var high = canvas.GetDataUrl("image/jpeg", 0.95);
+            assert.IsTrue(low.StartsWith("data:image/jpeg"), "low quality is a jpeg");
+            assert.IsTrue(high.Length > low.Length, "0.95 encodes larger than 0.1: " + high.Length + " vs " + low.Length);
         }
 
         [Test]

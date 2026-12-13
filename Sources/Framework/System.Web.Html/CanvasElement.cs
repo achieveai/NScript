@@ -81,6 +81,17 @@ namespace System.Web.Html
         /// <summary>
         /// Gets a data url.
         /// </summary>
+        /// <param name="type">    The type. </param>
+        /// <param name="quality"> The image quality, from 0 to 1, for lossy types such as image/jpeg. </param>
+        /// <returns>
+        /// The data url.
+        /// </returns>
+        [ScriptName("toDataURL")]
+        public extern string GetDataUrl(string type, double quality);
+
+        /// <summary>
+        /// Gets a data url.
+        /// </summary>
         /// <param name="type">          The type. </param>
         /// <param name="typeArguments"> A variable-length parameters list containing type arguments. </param>
         /// <returns>

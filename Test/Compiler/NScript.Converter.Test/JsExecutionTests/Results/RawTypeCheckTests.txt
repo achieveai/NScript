@@ -1,0 +1,13 @@
+is yyyyyy
+as y2 y0 y2.5 yy yn y1
+pattern i3z1d2.5bnl1
+switch i2bys2-
+rejected nnnnnnnnn
+rejected as nnnn
+box yyyynnn5
+copy int n 202
+copy bool n yn
+copy double n 2.5
+copy enum n 1
+copy mixed c 2
+generic yn 1y 1 n0

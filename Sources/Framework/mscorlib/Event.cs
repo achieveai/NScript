@@ -15,6 +15,13 @@ namespace System
     [ImportedType, IgnoreNamespace]
     public class Event
     {
+        // The browser needs a type, so only subclass facades use this one.
+        protected extern Event();
+
+        public extern Event(string type);
+
+        public extern Event(string type, EventInit init);
+
         [ScriptName("AT_TARGET")]
         public static extern int? AT_TARGET
         { get; }
@@ -90,5 +97,22 @@ namespace System
         public extern void StopPropagation();
 
         public extern NativeArray<EventTarget> DeepPath();
+    }
+
+    /// <summary>
+    /// Options for <c>new Event(type, init)</c>. Emitted as a plain object literal with only
+    /// the keys that were set.
+    /// </summary>
+    [JsonType]
+    public class EventInit
+    {
+        public extern bool Bubbles
+        { get; set; }
+
+        public extern bool Cancelable
+        { get; set; }
+
+        public extern bool Composed
+        { get; set; }
     }
 }

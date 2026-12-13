@@ -169,5 +169,37 @@ namespace System.Web.Html
         /// </summary>
         public extern int PointerId
         { get; }
+
+        /// <summary>
+        /// The other element of a focus, blur or mouse over/out event: the one losing or
+        /// gaining focus, or the one the pointer left or entered. Null when there is none.
+        /// </summary>
+        public extern Element RelatedTarget
+        { get; }
+
+        /// <summary>
+        /// True when a key or input event happens inside an IME composition.
+        /// </summary>
+        public extern bool IsComposing
+        { get; }
+    }
+
+    /// <summary>
+    /// Options shared by key and mouse event constructors: the modifier keys.
+    /// </summary>
+    [JsonType]
+    public class EventModifierInit : EventInit
+    {
+        public extern bool CtrlKey
+        { get; set; }
+
+        public extern bool ShiftKey
+        { get; set; }
+
+        public extern bool AltKey
+        { get; set; }
+
+        public extern bool MetaKey
+        { get; set; }
     }
 }
