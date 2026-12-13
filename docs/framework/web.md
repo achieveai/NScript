@@ -65,7 +65,13 @@ bool notCanceled = editor.DispatchEvent(keyDown);
 // emits: editor.dispatchEvent(new KeyboardEvent("keydown", { key: "a", ctrlKey: true, bubbles: true, cancelable: true }))
 ```
 
-Each init is a `[JsonType]`, so only the keys you set reach the browser. A handler still gets an `ElementEvent`; cast it (`(InputEvent)evt`) to read a type's own members. The cast and `is` check nothing at run time, so tell event kinds apart by `evt.Type`.
+Each init is a `[JsonType]`, so only the keys you set reach the browser. A handler still gets an `ElementEvent`; cast it (`(InputEvent)evt`) to read a type's own members.
+
+- `ElementEvent` flattens the members of every event kind. On another kind they are undefined, not false or null: `evt.IsComposing == false` is false on a click. Test `!evt.IsComposing`, and compare `RelatedTarget` with `== null`.
+- A cast and a bare `evt is InputEvent` check nothing at run time; the bare `is` only checks for null.
+- A declaration pattern, `evt is InputEvent input`, does check: it emits a native `instanceof InputEvent`.
+- `evt.Type` is only a name. `new Event("beforeinput")` is not an `InputEvent` and has no `Data`. Trust a type from the name only for events from the browser or from code you control.
+- `DispatchEvent` returns false if the event is canceled, else true. An event that is already canceled returns false even when no handler runs.
 
 ### Fetch JSON via XHR
 
