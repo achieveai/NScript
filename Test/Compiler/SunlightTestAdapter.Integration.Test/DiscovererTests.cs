@@ -45,20 +45,16 @@ namespace Probe
         public void Runs() { }
     }
 }";
-        var lib = FrameworkLibDirectory();
+        var framework = FrameworkPaths("mscorlib.dll", "SunlightUnit.dll");
         var dir = Directory.CreateTempSubdirectory("nscript-discoverer-").FullName;
         try
         {
-            File.Copy(Path.Combine(lib, "SunlightUnit.dll"), Path.Combine(dir, "SunlightUnit.dll"));
+            File.Copy(framework[1], Path.Combine(dir, "SunlightUnit.dll"));
             var testDll = Path.Combine(dir, "Probe.Test.dll");
             var compilation = CSharpCompilation.Create(
                 "Probe.Test",
                 new[] { CSharpSyntaxTree.ParseText(Source) },
-                new[]
-                {
-                    MetadataReference.CreateFromFile(Path.Combine(lib, "mscorlib.dll")),
-                    MetadataReference.CreateFromFile(Path.Combine(lib, "SunlightUnit.dll")),
-                },
+                framework.Select(path => MetadataReference.CreateFromFile(path)),
                 new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
             var emit = compilation.Emit(testDll);
             Assert.IsTrue(emit.Success, string.Join("\n", emit.Diagnostics));
@@ -75,8 +71,12 @@ namespace Probe
         }
     }
 
-    /// <summary>The NScript framework DLLs this repository builds.</summary>
-    private static string FrameworkLibDirectory()
+    /// <summary>
+    /// The paths of <paramref name="fileNames"/> in NScriptToolSet/lib/&lt;configuration&gt;. That folder
+    /// is build output, so a fresh checkout lacks it; say what to build instead of failing in setup.
+    /// </summary>
+    /// <exception cref="FileNotFoundException">One or more of the assemblies is missing.</exception>
+    private static string[] FrameworkPaths(params string[] fileNames)
     {
         var directory = new DirectoryInfo(Path.GetDirectoryName(typeof(DiscovererTests).Assembly.Location)!);
         while (!Directory.Exists(Path.Combine(directory.FullName, "NScriptToolSet")))
@@ -90,6 +90,18 @@ namespace Probe
 #else
         const string Configuration = "Release";
 #endif
-        return Path.Combine(directory.FullName, "NScriptToolSet", "lib", Configuration);
+        var libDir = Path.Combine(directory.FullName, "NScriptToolSet", "lib", Configuration);
+        var paths = Array.ConvertAll(fileNames, fileName => Path.Combine(libDir, fileName));
+        var missing = Array.FindAll(paths, path => !File.Exists(path));
+        if (missing.Length > 0)
+        {
+            throw new FileNotFoundException(
+                $"These tests need the {Configuration} framework build, which is missing: "
+                + string.Join(", ", missing)
+                + $". Build it from the repo root with: dotnet build NScript_Full.sln -c {Configuration}",
+                missing[0]);
+        }
+
+        return paths;
     }
 }
