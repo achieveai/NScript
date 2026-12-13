@@ -20,6 +20,7 @@
     <None Remove="JsExecutionTests\Results\DiscardGuardTests.txt" />
     <None Remove="JsExecutionTests\Results\EnumBoxTests.txt" />
     <None Remove="JsExecutionTests\Results\RawUnboxTests.txt" />
+    <None Remove="JsExecutionTests\Results\ImportedNamespaceTests.txt" />
     <None Remove="JsExecutionTests\Results\RawTypeCheckTests.txt" />
     <None Remove="JsExecutionTests\Results\BoxSearchTests.txt" />
     <None Remove="JsExecutionTests\Results\VarianceTests.txt" />
@@ -214,6 +215,7 @@
     <EmbeddedResource Include="JsExecutionTests\Results\DiscardGuardTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\EnumBoxTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\RawUnboxTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\ImportedNamespaceTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\RawTypeCheckTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\BoxSearchTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\VarianceTests.txt" />
