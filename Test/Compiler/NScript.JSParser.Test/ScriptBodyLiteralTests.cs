@@ -62,5 +62,27 @@ namespace NScript.JSParser.Test
         {
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b");
         }
+
+        // #242: a number literal other than a decimal integer is written as its source text.
+        [DataTestMethod]
+        [DataRow("b = 42;")]
+        [DataRow("b = 2.5;")]
+        [DataRow("b = 1e3;")]
+        [DataRow("b = 1.5E-3;")]
+        [DataRow("b = .5;")]
+        [DataRow("b = 2.;")]
+        [DataRow("b = 0x1F;")]
+        [DataRow("b = 99999999999999999999;")]
+        [DataRow("b = a - -2.5;")]
+        public void Parse_NumberLiteral_IsWrittenUnchanged(string body)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, body, "b", "a");
+        }
+
+        [TestMethod]
+        public void Parse_NumberLiteralInReturn_IsWrittenUnchanged()
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest("return .5;", "return .5;");
+        }
     }
 }
