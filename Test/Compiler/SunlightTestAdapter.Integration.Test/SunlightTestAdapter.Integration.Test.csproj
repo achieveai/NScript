@@ -11,6 +11,18 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
   <ItemGroup>
+    <!-- DiscovererTests compiles a probe test DLL. Same Roslyn and versions as NScript.Csc.Lib.Test,
+         because Test/Compiler/bin is shared. -->
+    <Reference Include="Microsoft.CodeAnalysis">
+      <HintPath>$(Dependencies)\Roslyn\Microsoft.CodeAnalysis.dll</HintPath>
+    </Reference>
+    <Reference Include="Microsoft.CodeAnalysis.CSharp">
+      <HintPath>$(Dependencies)\Roslyn\Microsoft.CodeAnalysis.CSharp.dll</HintPath>
+    </Reference>
+    <PackageReference Include="System.Collections.Immutable" Version="10.0.1" />
+    <PackageReference Include="System.Reflection.Metadata" Version="10.0.1" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\..\Sources\Compiler\SunlightTestAdapter\SunlightTestAdapter.csproj" />
     <ProjectReference Include="..\..\..\Sources\Runtime\Sunlight.Logging.Server\Sunlight.Logging.Server.csproj" />
   </ItemGroup>
