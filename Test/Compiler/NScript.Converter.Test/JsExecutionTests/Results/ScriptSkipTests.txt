@@ -1,0 +1,8 @@
+generic text
+plain text
+extension 4
+instance text
+statement 3
+postfix 4
+conditional 5
+managed text 0

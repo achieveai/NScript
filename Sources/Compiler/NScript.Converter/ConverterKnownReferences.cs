@@ -115,6 +115,11 @@ namespace NScript.Converter
         private TypeReference scriptNamespaceAttribute;
 
         /// <summary>
+        /// The script skip attribute.
+        /// </summary>
+        private TypeReference scriptSkipAttribute;
+
+        /// <summary>
         /// The make static usage attribute.
         /// </summary>
         private TypeReference makeStaticUsageAttribute;
@@ -1084,6 +1089,24 @@ namespace NScript.Converter
                 }
 
                 return this.scriptNamespaceAttribute;
+            }
+        }
+
+        /// <summary>
+        /// Gets the script skip attribute reference.
+        /// </summary>
+        public TypeReference ScriptSkipAttribute
+        {
+            get
+            {
+                if (this.scriptSkipAttribute == null)
+                {
+                    this.scriptSkipAttribute = this.GetTypeReference(
+                        ClrKnownReferences.CompilerServicesStr,
+                        "ScriptSkipAttribute");
+                }
+
+                return this.scriptSkipAttribute;
             }
         }
 

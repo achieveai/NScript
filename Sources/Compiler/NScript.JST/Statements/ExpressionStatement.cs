@@ -132,10 +132,66 @@ namespace NScript.JST
             else
             {
                 writer.WriteNewLine()
-                    .EnterLocation(this.Location)
-                    .Write(this.Expression)
-                    .Write(Symbols.SemiColon)
+                    .EnterLocation(this.Location);
+
+                // A statement that starts with '{' is a block: keep an object literal an expression.
+                if (ExpressionStatement.StartsWithObjectLiteral(this.Expression))
+                {
+                    writer.Write(this.Expression, true);
+                }
+                else
+                {
+                    writer.Write(this.Expression);
+                }
+
+                writer.Write(Symbols.SemiColon)
                     .LeaveLocation();
+            }
+        }
+
+        /// <summary>
+        /// Whether the expression's leftmost operand is an object literal. Parentheses the writer
+        /// adds on the way down are ignored: a statement wrapped once more is still valid.
+        /// </summary>
+        /// <param name="expression">The expression.</param>
+        /// <returns>true if the statement could start with an object literal's '{'.</returns>
+        private static bool StartsWithObjectLiteral(Expression expression)
+        {
+            while (expression != null && !(expression is InlineObjectInitializer))
+            {
+                expression = ExpressionStatement.LeftmostChild(expression);
+            }
+
+            return expression != null;
+        }
+
+        /// <summary>
+        /// The child whose output starts the expression's output, as each Write method emits it.
+        /// </summary>
+        /// <param name="expression">The expression.</param>
+        /// <returns>The child, or null when the expression writes its own token first.</returns>
+        private static Expression LeftmostChild(Expression expression)
+        {
+            switch (expression)
+            {
+                case MethodCallExpression call:
+                    return call.MethodExpression;
+                case IndexExpression index:
+                    return index.LeftExpression is IdentifierExpression left && left.Identifier.IsEmpty
+                        ? index.RightExpression
+                        : index.LeftExpression;
+                case BinaryExpression binary:
+                    return binary.Left;
+                case ConditionalOperatorExpression conditional:
+                    return conditional.Condition;
+                case ExpressionsList list:
+                    return list.Expressions[0];
+                case UnaryExpression unary
+                    when unary.Operator == UnaryOperator.PostIncrement
+                        || unary.Operator == UnaryOperator.PostDecrement:
+                    return unary.NestedExpression;
+                default:
+                    return null;
             }
         }
     }
