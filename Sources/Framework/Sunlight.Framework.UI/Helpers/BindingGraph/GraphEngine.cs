@@ -2251,7 +2251,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     if (!object.IsNullOrUndefined(getOwner))
                         owner = getOwner(dc, tp);
                 }
-                GraphEngine.AttachChainListener(handles, owner, segments[k], callback);
+                GraphEngine.AttachChainListener(handles, owner, segments[k], k, callback);
             }
         }
 
@@ -2261,7 +2261,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// </summary>
         private static void AttachChainListener(
             NativeArray<ChainListenerHandle> handles, object owner, string propertyName,
-            Action<INotifyPropertyChanged, string> callback)
+            int segmentIndex, Action<INotifyPropertyChanged, string> callback)
         {
             INotifyPropertyChanged observable = owner as INotifyPropertyChanged;
             if (object.IsNullOrUndefined(observable)) return;
@@ -2272,6 +2272,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             handle.Observable = observable;
             handle.PropertyName = propertyName;
             handle.Callback = callback;
+            handle.SegmentIndex = segmentIndex;
             handles.Push(handle);
         }
 
@@ -2323,9 +2324,11 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         }
 
         /// <summary>
-        /// True when a chained subscription fired for its leaf hop only: the chain is fully
-        /// wired, the sender and property are the last hop's, and no earlier hop listens to
-        /// the same object and property (then the change could also move an owner).
+        /// True when a chained subscription fired for its leaf hop only: the leaf is wired, the
+        /// sender and property are the leaf listener's, and no earlier hop listens to the same
+        /// object and property (then the change could also move an owner). The leaf is found by
+        /// segment index, not by handle count: a plain owner along the path gets no handle
+        /// (issue #279), and counting handles would re-wire every row on each leaf change.
         /// </summary>
         private static bool IsChainLeafChange(
             GraphState state, SubscriptionEntry entry, int entryIndex,
@@ -2333,9 +2336,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         {
             if (string.IsNullOrEmpty(propName) || object.IsNullOrUndefined(state.ChainListeners)) return false;
             NativeArray<ChainListenerHandle> handles = state.ChainListeners[entryIndex];
-            if (object.IsNullOrUndefined(handles) || handles.Length != entry.PathSegments.Length) return false;
+            if (object.IsNullOrUndefined(handles) || handles.Length == 0) return false;
 
             int last = handles.Length - 1;
+            if (handles[last].SegmentIndex != entry.PathSegments.Length - 1) return false;
             if (handles[last].Observable != sender || handles[last].PropertyName != propName) return false;
             for (int k = 0; k < last; k++)
                 if (handles[k].Observable == sender && handles[k].PropertyName == propName) return false;
