@@ -234,6 +234,12 @@
             ")]
         public extern string Replace(string oldText, string replaceText);
 
+        /// <summary>
+        /// Native String.prototype.replace: the g flag decides first vs all, and $1, $&amp;, $$ expand.
+        /// </summary>
+        [Script(@"
+            return this.replace(oldText, replaceText == null ? '' : replaceText);
+            ")]
         public extern string Replace(RegularExpression oldText, string replaceText);
 
         /// <summary>

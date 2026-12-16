@@ -47,6 +47,16 @@ namespace Sunlight.Framework.Test
             assert.Equal("a1b2c3".Replace(global, "#"), "a#b#c#", "Replace with a global regex still replaces every match");
         }
 
+        [Test]
+        public static void RegexReplaceUsesNativeSemantics(Assert assert)
+        {
+            assert.Equal("see $a$ and $b$".Replace(new RegularExpression("\\$(.*?)\\$", "g"), "\\($1\\)"), "see \\(a\\) and \\(b\\)", "$1 expands with g");
+            assert.Equal("a b b".Replace(new RegularExpression("b"), "X"), "a X b", "no g flag replaces only the first match");
+            assert.Equal("abc".Replace(new RegularExpression("b"), "[$&]"), "a[b]c", "$& expands");
+            assert.Equal("abc".Replace(new RegularExpression("b"), "$$"), "a$c", "$$ is a literal dollar");
+            assert.Equal("abc".Replace("b", "$1"), "a$1c", "string overload keeps $1 literal");
+        }
+
         private static int OrdinalSign(string a, string b)
         {
             var result = string.CompareOrdinal(a, b);
