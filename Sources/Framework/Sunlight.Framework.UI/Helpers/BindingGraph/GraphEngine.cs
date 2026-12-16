@@ -441,6 +441,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 if (state.SubControlsActive)
                     GraphEngine.ActivateSubControls(desc, state);
 
+                // Every dirty gate has re-evaluated: a source change wires its gated chains here,
+                // and marks their nodes dirty so the next pass reads what a setter changed meanwhile.
+                GraphEngine.WirePendingGatedChains(desc, state);
+
                 bool hasDirtyNodes = false;
                 for (int i = 0; i < n; i++)
                     if (state.Dirty[i])
@@ -452,9 +456,6 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 if (++passCount >= 100)
                     throw new Exception("Binding graph did not settle after 100 passes.");
                 }
-
-                // Every dirty gate has re-evaluated: a source change wires its gated chains here.
-                GraphEngine.WirePendingGatedChains(desc, state);
             }
             finally
             {
@@ -2242,6 +2243,8 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// <summary>
         /// Wires the deferred gated chains whose branch is rendered. Runs once every gate has been
         /// evaluated for the current sources; a closed branch wires its chains when it renders.
+        /// Each node is marked dirty: its chain was deaf since it was evaluated, so a setter run
+        /// meanwhile (a sub-control binding) may have changed the leaf. The caller's Flush re-reads it.
         /// </summary>
         private static void WirePendingGatedChains(GraphDescriptor desc, GraphState state)
         {
@@ -2258,6 +2261,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     || !object.IsNullOrUndefined(state.ChainListeners[i])
                     || !GraphEngine.IsChainBranchLive(desc, state, entry)) continue;
                 GraphEngine.WireChainedSubscription(state, entry, i);
+                state.Dirty[entry.NodeIdx] = true;
             }
         }
 
@@ -2300,7 +2304,11 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             }
         }
 
-        /// <summary>Unwires the chains of one gate side (<paramref name="gateRef"/>) as it is torn down.</summary>
+        /// <summary>
+        /// Unwires the chains of one gate side (<paramref name="gateRef"/>) as it is torn down, and
+        /// of both sides of every @if nested there: a nested chain is gated by its own @if, yet
+        /// sits in the branch whose sub-controls are about to be disposed.
+        /// </summary>
         private static void UnwireGateBranchChains(GraphDescriptor desc, GraphState state, int gateRef)
         {
             NativeArray subscriptions = desc.Subscriptions;
@@ -2312,6 +2320,15 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 if (object.IsNullOrUndefined(entry) || !GraphEngine.IsChainedEntry(entry)
                     || desc.GateIndices[entry.NodeIdx] != gateRef) continue;
                 GraphEngine.UnwireChainedSubscription(state, i);
+            }
+
+            // A gate node can carry its own index: it is the controller, not a nested @if.
+            for (int i = 0; i < desc.NodeCount; i++)
+            {
+                if (desc.GateIndices[i] != gateRef || i == gateRef
+                    || desc.NodeTypes[i] != GraphNodeType.Gate) continue;
+                GraphEngine.UnwireGateBranchChains(desc, state, i);
+                GraphEngine.UnwireGateBranchChains(desc, state, -(i + 2));
             }
         }
 

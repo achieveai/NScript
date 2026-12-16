@@ -9,15 +9,15 @@ namespace Sunlight.Framework.UI.Test
 
     /// <summary>
     /// Observable leaf owner for issues #279 / #280. Implements INotifyPropertyChanged by hand
-    /// so a test can count listener adds and the callbacks actually detached.
+    /// so a test can count listener adds and the Label callbacks actually attached.
     /// </summary>
     public class ChainState : INotifyPropertyChanged
     {
         private StringDictionary<Action<INotifyPropertyChanged, string>> handlers =
             new StringDictionary<Action<INotifyPropertyChanged, string>>();
 
-        private List<Action<INotifyPropertyChanged, string>> attached =
-            new List<Action<INotifyPropertyChanged, string>>();
+        private StringDictionary<List<Action<INotifyPropertyChanged, string>>> attached =
+            new StringDictionary<List<Action<INotifyPropertyChanged, string>>>();
 
         private string label;
 
@@ -35,16 +35,29 @@ namespace Sunlight.Framework.UI.Test
             }
         }
 
-        /// <summary>Callbacks attached and not yet detached; a remove of an unknown callback does not count.</summary>
+        /// <summary>
+        /// Callbacks attached under "Label" and not yet detached from it; a remove under another
+        /// property name, or of an unknown callback, does not count.
+        /// </summary>
         public int LiveListeners
         {
-            get { return this.attached.Count; }
+            get
+            {
+                List<Action<INotifyPropertyChanged, string>> list;
+                return this.attached.TryGetValue("Label", out list) ? list.Count : 0;
+            }
         }
 
         public void AddPropertyChangedListener(string propertyName, Action<INotifyPropertyChanged, string> callback)
         {
             this.Adds++;
-            this.attached.Add(callback);
+            List<Action<INotifyPropertyChanged, string>> list;
+            if (!this.attached.TryGetValue(propertyName, out list))
+            {
+                list = new List<Action<INotifyPropertyChanged, string>>();
+                this.attached[propertyName] = list;
+            }
+            list.Add(callback);
             Action<INotifyPropertyChanged, string> cb;
             if (this.handlers.TryGetValue(propertyName, out cb) && cb != null)
                 cb += callback;
@@ -55,7 +68,8 @@ namespace Sunlight.Framework.UI.Test
 
         public void RemovePropertyChangedListener(string propertyName, Action<INotifyPropertyChanged, string> callback)
         {
-            this.attached.Remove(callback);
+            List<Action<INotifyPropertyChanged, string>> list;
+            if (this.attached.TryGetValue(propertyName, out list)) list.Remove(callback);
             Action<INotifyPropertyChanged, string> cb;
             if (this.handlers.TryGetValue(propertyName, out cb))
                 this.handlers[propertyName] = (Action<INotifyPropertyChanged, string>)Delegate.Remove(cb, callback);
@@ -90,6 +104,10 @@ namespace Sunlight.Framework.UI.Test
         public int HolderReads;
 
         [AutoFire] public bool Show { get; set; }
+
+        [AutoFire] public bool Inner { get; set; }
+
+        public string Tag { get; set; }
 
         public ChainHolder Holder
         {
@@ -267,6 +285,18 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopGateDispose.skin.cshtml")]
         public static Skin RazorChainHopGateDispose
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopNestedDispose.skin.cshtml")]
+        public static Skin RazorChainHopNestedDispose
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopGateSetter.skin.cshtml")]
+        public static Skin RazorChainHopGateSetter
         {
             get { return null; }
         }
@@ -694,6 +724,94 @@ namespace Sunlight.Framework.UI.Test
             assert.Equal(reads, host.HolderReads, "No Holder read after the branch closed");
             assert.Equal("<missing>", Text(control.Element, ".gated"), "The branch is gone");
             assert.Equal(1, state.LiveListeners, "Only the test's own listener is left");
+        }
+
+        [Test]
+        public static void TestClosingOuterBranchUnwiresNestedChainsBeforeDisposingSubControls(Assert assert)
+        {
+            var state = NewState("a");
+            var holder = new ChainHolder();
+            holder.State = state;
+            var host = new ChainGateHost();
+            host.SetHolder(holder);
+            host.Show = true;
+            host.Inner = true;
+            var control = MountControl(host, RazorChainHopTemplates.RazorChainHopNestedDispose);
+            assert.Equal("a", Text(control.Element, ".gated"), "The nested branch renders the chain");
+
+            int reads = host.HolderReads;
+            string closeError = null;
+            ChainDisposeNotifier.DisposeTarget = state;
+            try
+            {
+                host.Show = false;
+            }
+            catch (Exception ex)
+            {
+                closeError = ex.Message;
+            }
+            finally
+            {
+                ChainDisposeNotifier.DisposeTarget = null;
+            }
+            assert.Equal("disposed", state.Label, "The outer sub-control notified the leaf while disposing");
+            assert.Equal(null, closeError, "Closing the outer branch does not run the nested chain's getters");
+            assert.Equal(reads, host.HolderReads, "No Holder read while the outer branch closes");
+            assert.Equal("<missing>", Text(control.Element, ".gated"), "The nested branch is gone");
+            assert.Equal(0, state.LiveListeners, "The nested chain keeps no leaf listener");
+        }
+
+        [Test]
+        public static void TestOpenBranchDataContextSwapRendersALeafChangedByASetter(Assert assert)
+        {
+            var first = new ChainGateHost();
+            var firstHolder = new ChainHolder();
+            firstHolder.State = NewState("one");
+            first.SetHolder(firstHolder);
+            first.Show = true;
+            first.Tag = "one";
+            var control = MountControl(first, RazorChainHopTemplates.RazorChainHopGateSetter);
+            assert.Equal("one", Text(control.Element, ".gated"), "The open branch renders the chain");
+
+            var secondState = NewState("fresh");
+            var second = new ChainGateHost();
+            var secondHolder = new ChainHolder();
+            secondHolder.State = secondState;
+            second.SetHolder(secondHolder);
+            second.Show = true;
+            second.Tag = "two";
+            // The probe's Text setter runs after the label was read in the same flush.
+            RazorProbeControl.TextChangedForTest = delegate(RazorProbeControl probe)
+            {
+                if (probe.Text == "two") secondState.Label = "set";
+            };
+            try
+            {
+                control.DataContext = second;
+            }
+            finally
+            {
+                RazorProbeControl.TextChangedForTest = null;
+            }
+            assert.Equal("set", Text(control.Element, ".gated"),
+                "The label shows the leaf the setter changed during the swap");
+            assert.Equal(1, secondState.LiveListeners, "The new leaf is wired once");
+            assert.Equal(0, firstHolder.State.LiveListeners, "The old leaf keeps no listener");
+
+            secondState.Label = "later";
+            assert.Equal("later", Text(control.Element, ".gated"), "Later leaf changes render");
+        }
+
+        [Test]
+        public static void TestLiveListenersCountsOnlyListenersKeyedToLabel(Assert assert)
+        {
+            var state = NewState("a");
+            Action<INotifyPropertyChanged, string> callback = delegate(INotifyPropertyChanged s, string p) { };
+            state.AddPropertyChangedListener("Label", callback);
+            state.RemovePropertyChangedListener("Other", callback);
+            assert.Equal(1, state.LiveListeners, "A remove under the wrong property keeps the Label listener");
+            state.RemovePropertyChangedListener("Label", callback);
+            assert.Equal(0, state.LiveListeners, "A remove under Label detaches it");
         }
 
         private static UISkinableElement MountControl(object model, Skin skin)
