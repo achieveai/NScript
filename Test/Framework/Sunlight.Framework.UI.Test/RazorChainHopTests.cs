@@ -5,6 +5,7 @@ namespace Sunlight.Framework.UI.Test
     using System.Web.Html;
     using Sunlight.Framework.Observables;
     using Sunlight.Framework.UI.Attributes;
+    using Sunlight.Framework.UI.Helpers.BindingGraph;
     using SunlightUnit;
 
     /// <summary>
@@ -974,8 +975,9 @@ namespace Sunlight.Framework.UI.Test
             var label = NewState("two");
             var other = NewState("dos");
             var second = NewTwoGateHost(label, other, "close");
-            // Stage 1: the probe's setter closes the first branch. Stage 2: that branch's
-            // teardown disposes the notifier, which closes the second branch.
+            // Stage 1: the probe's setter closes the Show branch. Stage 2: that branch's teardown
+            // disposes the notifier, which closes the Inner branch, a gate the pass already
+            // visited: one more pass must run before the graph settles.
             RazorProbeControl.TextChangedForTest = delegate(RazorProbeControl probe)
             {
                 if (probe.Text == "close") second.Show = false;
@@ -1000,6 +1002,45 @@ namespace Sunlight.Framework.UI.Test
                 "Both branches closed");
             assert.Equal(0, label.LiveListeners, "The first closed chain stays unwired");
             assert.Equal(0, other.LiveListeners, "The second closed chain stays unwired");
+        }
+
+        [Test]
+        public static void TestFailedSwapRetriesWiringOnceTheGatesReEvaluate(Assert assert)
+        {
+            var control = MountControl(NewTwoGateHost(NewState("one"), NewState("uno"), "one"),
+                RazorChainHopTemplates.RazorChainHopTwoGates);
+
+            var label = NewState("two");
+            var other = NewState("dos");
+            RazorProbeControl.TextChangedForTest = delegate(RazorProbeControl probe)
+            {
+                if (probe.Text == "boom") throw new Exception("setter boom");
+            };
+            string swapError = null;
+            try
+            {
+                control.DataContext = NewTwoGateHost(label, other, "boom");
+            }
+            catch (Exception ex)
+            {
+                swapError = ex.Message;
+            }
+            finally
+            {
+                RazorProbeControl.TextChangedForTest = null;
+            }
+            assert.IsTrue(swapError != null && swapError.IndexOf("setter boom") >= 0,
+                "The setter's error leaves the swap's flush");
+
+            // The failed flush scheduled a retry; run it now instead of on the next task.
+            GraphFlushCoordinator.FlushNow();
+            assert.Equal(1, label.LiveListeners, "The retry wires the first open chain");
+            assert.Equal(1, other.LiveListeners, "The retry wires the second open chain");
+
+            label.Label = "two!";
+            other.Label = "dos!";
+            assert.Equal("two!|dos!", Text(control.Element, ".gated") + "|" + Text(control.Element, ".other"),
+                "Leaf changes render after the retry");
         }
 
         private static UISkinableElement MountControl(object model, Skin skin)

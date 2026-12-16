@@ -196,6 +196,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             if (state.Flushing) return;
             state.Flushing = true;
             state.FlushScheduled = false;
+            bool settled = false;
 
             try
             {
@@ -453,9 +454,13 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     // Settled: no gate is dirty, so gate state matches the sources even after a
                     // setter in this flush closed one. Wiring marks each chain's node dirty, so a
                     // further pass reads what a setter changed while the chain was deaf. That
-                    // pass counts toward the cap like any other.
-                    if (!state.ChainWirePending) break;
-                    GraphEngine.WirePendingGatedChains(desc, state);
+                    // pass counts toward the cap like any other; a sweep that wired nothing
+                    // leaves the graph settled.
+                    if (!state.ChainWirePending || !GraphEngine.WirePendingGatedChains(desc, state))
+                    {
+                        settled = true;
+                        break;
+                    }
                 }
                 if (++passCount >= 100)
                     throw new Exception("Binding graph did not settle after 100 passes.");
@@ -464,7 +469,26 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             finally
             {
                 state.Flushing = false;
+                if (settled)
+                    state.ChainWireRetried = false;
+                else
+                    GraphEngine.RetryPendingChainWiring(state);
             }
+        }
+
+        /// <summary>
+        /// After a Flush pass throws, schedules one more flush when gated chains still wait to be
+        /// wired: their leaf has no listener, so its next change could not start one. The retry
+        /// re-evaluates the dirty gates before it wires. One retry per failure streak: a node that
+        /// keeps throwing must not re-queue the graph forever; the next flush that settles resets it.
+        /// </summary>
+        private static void RetryPendingChainWiring(GraphState state)
+        {
+            if (!state.ChainWirePending || state.ChainWireRetried
+                || state.Disposed || state.FlushScheduled) return;
+            state.ChainWireRetried = true;
+            state.FlushScheduled = true;
+            GraphFlushCoordinator.ScheduleDirty(state);
         }
 
         /// <summary>
@@ -2249,13 +2273,15 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// so every gate reflects the current sources; a closed branch wires its chains when it renders.
         /// Each node is marked dirty: its chain was deaf since it was evaluated, so a setter run
         /// meanwhile (a sub-control binding) may have changed the leaf. The caller's Flush re-reads it.
+        /// Returns whether any chain was wired.
         /// </summary>
-        private static void WirePendingGatedChains(GraphDescriptor desc, GraphState state)
+        private static bool WirePendingGatedChains(GraphDescriptor desc, GraphState state)
         {
-            if (!state.ChainWirePending) return;
+            if (!state.ChainWirePending) return false;
             state.ChainWirePending = false;
-            if (!state.SubscriptionsActive || object.IsNullOrUndefined(state.ChainListeners)) return;
+            if (!state.SubscriptionsActive || object.IsNullOrUndefined(state.ChainListeners)) return false;
 
+            bool wired = false;
             NativeArray subscriptions = desc.Subscriptions;
             for (int i = 0; i < subscriptions.Length; i++)
             {
@@ -2266,7 +2292,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     || !GraphEngine.IsChainBranchLive(desc, state, entry)) continue;
                 GraphEngine.WireChainedSubscription(state, entry, i);
                 state.Dirty[entry.NodeIdx] = true;
+                wired = true;
             }
+
+            return wired;
         }
 
         /// <summary>

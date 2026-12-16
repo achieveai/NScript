@@ -41,6 +41,12 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// </summary>
         public bool ChainWirePending;
 
+        /// <summary>
+        /// Set when a failed Flush scheduled a retry for <see cref="ChainWirePending"/> chains;
+        /// cleared when a Flush settles. Bounds the retries to one per failure streak.
+        /// </summary>
+        public bool ChainWireRetried;
+
         /// <summary>Number of active listeners (for cleanup iteration).</summary>
         public int ListenerCount;
 
