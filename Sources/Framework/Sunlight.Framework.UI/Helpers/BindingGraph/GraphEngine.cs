@@ -176,8 +176,8 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 }
             }
 
-            // Every gate now reflects the current sources.
-            GraphEngine.WirePendingGatedChains(desc, state);
+            // Deferred gated chains wait for the caller's Flush: a sub-control setter run after
+            // this push can still close a gate.
             GraphEngine.WireTwoWayValues(desc, state);
         }
 
@@ -441,10 +441,6 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 if (state.SubControlsActive)
                     GraphEngine.ActivateSubControls(desc, state);
 
-                // Every dirty gate has re-evaluated: a source change wires its gated chains here,
-                // and marks their nodes dirty so the next pass reads what a setter changed meanwhile.
-                GraphEngine.WirePendingGatedChains(desc, state);
-
                 bool hasDirtyNodes = false;
                 for (int i = 0; i < n; i++)
                     if (state.Dirty[i])
@@ -452,7 +448,15 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                         hasDirtyNodes = true;
                         break;
                     }
-                if (!hasDirtyNodes) break;
+                if (!hasDirtyNodes)
+                {
+                    // Settled: no gate is dirty, so gate state matches the sources even after a
+                    // setter in this flush closed one. Wiring marks each chain's node dirty, so a
+                    // further pass reads what a setter changed while the chain was deaf.
+                    if (!state.ChainWirePending) break;
+                    GraphEngine.WirePendingGatedChains(desc, state);
+                    continue;
+                }
                 if (++passCount >= 100)
                     throw new Exception("Binding graph did not settle after 100 passes.");
                 }
@@ -2224,7 +2228,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
         /// <summary>
         /// Wires an ungated chained entry now. A chain inside an @if waits for its gate to be
-        /// evaluated for the current sources (the end of PushInitialValues or Flush wires it):
+        /// evaluated for the current sources (Flush wires it once settled):
         /// gate state left from an earlier activation or source can name a branch that is
         /// closing, whose owner getters must not run (they may throw).
         /// </summary>
@@ -2241,8 +2245,8 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         }
 
         /// <summary>
-        /// Wires the deferred gated chains whose branch is rendered. Runs once every gate has been
-        /// evaluated for the current sources; a closed branch wires its chains when it renders.
+        /// Wires the deferred gated chains whose branch is rendered. Runs once Flush has settled,
+        /// so every gate reflects the current sources; a closed branch wires its chains when it renders.
         /// Each node is marked dirty: its chain was deaf since it was evaluated, so a setter run
         /// meanwhile (a sub-control binding) may have changed the leaf. The caller's Flush re-reads it.
         /// </summary>

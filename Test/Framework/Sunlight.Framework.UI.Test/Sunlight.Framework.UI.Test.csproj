@@ -124,6 +124,7 @@
     <EmbeddedResource Include="RazorTemplates\RazorChainHopGateDispose.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopNestedDispose.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopGateSetter.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainHopNestedElseDispose.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\AwbB2IfTop.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\AwbB2IfLoop.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\AwbB4EmptyBeforeLoop.skin.cshtml" />

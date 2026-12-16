@@ -300,6 +300,12 @@ namespace Sunlight.Framework.UI.Test
         {
             get { return null; }
         }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopNestedElseDispose.skin.cshtml")]
+        public static Skin RazorChainHopNestedElseDispose
+        {
+            get { return null; }
+        }
     }
 
     /// <summary>
@@ -812,6 +818,83 @@ namespace Sunlight.Framework.UI.Test
             assert.Equal(1, state.LiveListeners, "A remove under the wrong property keeps the Label listener");
             state.RemovePropertyChangedListener("Label", callback);
             assert.Equal(0, state.LiveListeners, "A remove under Label detaches it");
+        }
+
+        [Test]
+        public static void TestClosingOuterBranchUnwiresANestedElseChainBeforeDisposingSubControls(Assert assert)
+        {
+            var state = NewState("a");
+            var holder = new ChainHolder();
+            holder.State = state;
+            var host = new ChainGateHost();
+            host.SetHolder(holder);
+            host.Show = true;
+            host.Inner = false;
+            var control = MountControl(host, RazorChainHopTemplates.RazorChainHopNestedElseDispose);
+            assert.Equal("a", Text(control.Element, ".gated"), "The nested @else renders the chain");
+
+            int reads = host.HolderReads;
+            string closeError = null;
+            ChainDisposeNotifier.DisposeTarget = state;
+            try
+            {
+                host.Show = false;
+            }
+            catch (Exception ex)
+            {
+                closeError = ex.Message;
+            }
+            finally
+            {
+                ChainDisposeNotifier.DisposeTarget = null;
+            }
+            assert.Equal("disposed", state.Label, "The outer sub-control notified the leaf while disposing");
+            assert.Equal(null, closeError, "Closing the outer branch does not run the @else chain's getters");
+            assert.Equal(reads, host.HolderReads, "No Holder read while the outer branch closes");
+            assert.Equal(0, state.LiveListeners, "The nested @else chain keeps no leaf listener");
+        }
+
+        [Test]
+        public static void TestSetterThatClosesTheBranchDuringASwapLeavesItsChainUnwired(Assert assert)
+        {
+            var first = new ChainGateHost();
+            var firstHolder = new ChainHolder();
+            firstHolder.State = NewState("one");
+            first.SetHolder(firstHolder);
+            first.Show = true;
+            first.Tag = "one";
+            var control = MountControl(first, RazorChainHopTemplates.RazorChainHopGateSetter);
+            assert.Equal("one", Text(control.Element, ".gated"), "The open branch renders the chain");
+
+            var secondState = NewState("two");
+            var second = new ChainGateHost();
+            var secondHolder = new ChainHolder();
+            secondHolder.State = secondState;
+            second.SetHolder(secondHolder);
+            second.Show = true;
+            second.Tag = "close";
+            // The probe's Text setter closes the branch in the same flush that swapped the model.
+            RazorProbeControl.TextChangedForTest = delegate(RazorProbeControl probe)
+            {
+                if (probe.Text == "close") second.Show = false;
+            };
+            string swapError = null;
+            try
+            {
+                control.DataContext = second;
+            }
+            catch (Exception ex)
+            {
+                swapError = ex.Message;
+            }
+            finally
+            {
+                RazorProbeControl.TextChangedForTest = null;
+            }
+            assert.Equal(null, swapError, "Wiring waits until the closed gate is re-evaluated");
+            assert.Equal("<missing>", Text(control.Element, ".gated"), "The branch closed");
+            assert.Equal(0, secondState.LiveListeners, "The closed branch's chain stays unwired");
+            assert.Equal(0, firstHolder.State.LiveListeners, "The old leaf keeps no listener");
         }
 
         private static UISkinableElement MountControl(object model, Skin skin)
