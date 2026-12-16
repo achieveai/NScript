@@ -129,6 +129,9 @@ function String__Replace(this_, oldText, replaceText) {
     throw new Error("String.Replace: oldText must be a non-empty string");
   return this_.split(oldText).join(replaceText == null ? "" : replaceText);
 }
+function String__Replacea(this_, oldText, replaceText) {
+  return this_.replace(oldText, replaceText == null ? "" : replaceText);
+}
 function String__ReplaceFirst(this_, oldText, replaceText) {
   var i;
   i = this_.indexOf(oldText);
