@@ -119,6 +119,9 @@
     <EmbeddedResource Include="RazorTemplates\RazorChainHopParentRows.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopLinked.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopKeyword.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainHopLinkedRoute.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainHopGateRows.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainHopGateDispose.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\AwbB2IfTop.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\AwbB2IfLoop.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\AwbB4EmptyBeforeLoop.skin.cshtml" />

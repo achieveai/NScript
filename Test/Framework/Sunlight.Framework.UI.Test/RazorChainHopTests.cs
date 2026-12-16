@@ -9,18 +9,19 @@ namespace Sunlight.Framework.UI.Test
 
     /// <summary>
     /// Observable leaf owner for issues #279 / #280. Implements INotifyPropertyChanged by hand
-    /// so a test can count listener adds and removes.
+    /// so a test can count listener adds and the callbacks actually detached.
     /// </summary>
     public class ChainState : INotifyPropertyChanged
     {
         private StringDictionary<Action<INotifyPropertyChanged, string>> handlers =
             new StringDictionary<Action<INotifyPropertyChanged, string>>();
 
+        private List<Action<INotifyPropertyChanged, string>> attached =
+            new List<Action<INotifyPropertyChanged, string>>();
+
         private string label;
 
         public int Adds;
-
-        public int Removes;
 
         public string Label
         {
@@ -34,14 +35,16 @@ namespace Sunlight.Framework.UI.Test
             }
         }
 
+        /// <summary>Callbacks attached and not yet detached; a remove of an unknown callback does not count.</summary>
         public int LiveListeners
         {
-            get { return this.Adds - this.Removes; }
+            get { return this.attached.Count; }
         }
 
         public void AddPropertyChangedListener(string propertyName, Action<INotifyPropertyChanged, string> callback)
         {
             this.Adds++;
+            this.attached.Add(callback);
             Action<INotifyPropertyChanged, string> cb;
             if (this.handlers.TryGetValue(propertyName, out cb) && cb != null)
                 cb += callback;
@@ -52,7 +55,7 @@ namespace Sunlight.Framework.UI.Test
 
         public void RemovePropertyChangedListener(string propertyName, Action<INotifyPropertyChanged, string> callback)
         {
-            this.Removes++;
+            this.attached.Remove(callback);
             Action<INotifyPropertyChanged, string> cb;
             if (this.handlers.TryGetValue(propertyName, out cb))
                 this.handlers[propertyName] = (Action<INotifyPropertyChanged, string>)Delegate.Remove(cb, callback);
@@ -160,6 +163,29 @@ namespace Sunlight.Framework.UI.Test
         public ChainLinkedNode Node { get; set; }
     }
 
+    /// <summary>Plain model whose rows gate a chain whose Holder getter throws while closed.</summary>
+    public class ChainGateRowList
+    {
+        public ObservableCollection<ChainGateHost> Rows { get; set; }
+    }
+
+    /// <summary>Sub-control that sets <see cref="DisposeTarget"/>'s Label as it is disposed.</summary>
+    public class ChainDisposeNotifier : RazorProbeControl
+    {
+        public static ChainState DisposeTarget;
+
+        public ChainDisposeNotifier(Element element)
+            : base(element)
+        {
+        }
+
+        protected override void InternalDispose()
+        {
+            if (DisposeTarget != null) DisposeTarget.Label = "disposed";
+            base.InternalDispose();
+        }
+    }
+
     /// <summary>Plain model whose hop is named with a C# keyword, bound as <c>Model.@class</c>.</summary>
     public class ChainKeywordRow
     {
@@ -223,6 +249,24 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopKeyword.skin.cshtml")]
         public static Skin RazorChainHopKeyword
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopLinkedRoute.skin.cshtml")]
+        public static Skin RazorChainHopLinkedRoute
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopGateRows.skin.cshtml")]
+        public static Skin RazorChainHopGateRows
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopGateDispose.skin.cshtml")]
+        public static Skin RazorChainHopGateDispose
         {
             get { return null; }
         }
@@ -517,6 +561,139 @@ namespace Sunlight.Framework.UI.Test
 
             state.Label = "b";
             assert.Equal("b", Text(root, "[data-test=kw]"), "A leaf change renders through a keyword hop");
+        }
+
+        [Test]
+        public static void TestLinkedDispatchMovesAnEarlierHopWhenTheLeafOwnerStays(Assert assert)
+        {
+            // @Model.Node.Next.Next.Label: owners are a (Next), a.Next (Next), a.Next.Next (Label).
+            var a = new ChainLinkedNode();
+            a.Label = "a";
+            var root = new ChainLinkedRoot();
+            root.Node = a;
+            var element = MountModel(root, RazorChainHopTemplates.RazorChainHopLinkedRoute);
+            assert.Equal("a", Text(element, "[data-test=route]"), "Every Next is a itself at mount");
+
+            // a -> b -> a: the middle owner moves to b, the leaf owner is still a.
+            var b = new ChainLinkedNode();
+            b.Label = "b";
+            a.SetNextSilently(b);
+            b.SetNextSilently(a);
+            a.Label = "x";
+            assert.Equal("x", Text(element, "[data-test=route]"), "The leaf owner a renders its new Label");
+
+            // b -> c: only a listener on b (the middle owner now) hears this.
+            var c = new ChainLinkedNode();
+            c.Label = "c";
+            b.SetNextSilently(c);
+            b.Label = "q";
+            assert.Equal("c", Text(element, "[data-test=route]"),
+                "The linked Next notification on a moved the middle listener to b");
+        }
+
+        [Test]
+        public static void TestRetainedRowResumesWithoutReadingABranchThatClosedWhileInactive(Assert assert)
+        {
+            var state = NewState("a");
+            var holder = new ChainHolder();
+            holder.State = state;
+            var row = new ChainGateHost();
+            row.SetHolder(holder);
+            row.Show = true;
+            var list = new ChainGateRowList();
+            list.Rows = new ObservableCollection<ChainGateHost>();
+            list.Rows.Add(row);
+            var control = MountControl(list, RazorChainHopTemplates.RazorChainHopGateRows);
+            assert.Equal("a", RowTexts(control.Element), "The open branch renders the chain");
+
+            control.Deactivate();
+            row.Show = false;
+            int reads = row.HolderReads;
+            string resumeError = null;
+            try
+            {
+                control.Activate();
+            }
+            catch (Exception ex)
+            {
+                resumeError = ex.Message;
+            }
+            assert.Equal(null, resumeError, "Resuming does not run the closed branch's getters");
+            assert.Equal(reads, row.HolderReads, "No Holder read while resuming into a closed branch");
+            assert.Equal("", RowTexts(control.Element), "The branch closed on resume");
+            assert.Equal(0, state.LiveListeners, "The closed branch keeps no leaf listener");
+
+            row.Show = true;
+            state.Label = "b";
+            assert.Equal("b", RowTexts(control.Element), "Reopening wires the chain again");
+        }
+
+        [Test]
+        public static void TestClosingBranchUnwiresItsChainBeforeDisposingSubControls(Assert assert)
+        {
+            var state = NewState("a");
+            var holder = new ChainHolder();
+            holder.State = state;
+            var host = new ChainGateHost();
+            host.SetHolder(holder);
+            host.Show = true;
+            var control = MountControl(host, RazorChainHopTemplates.RazorChainHopGateDispose);
+            assert.Equal("a", Text(control.Element, ".gated"), "The open branch renders the chain");
+
+            int reads = host.HolderReads;
+            string closeError = null;
+            ChainDisposeNotifier.DisposeTarget = state;
+            try
+            {
+                host.Show = false;
+            }
+            catch (Exception ex)
+            {
+                closeError = ex.Message;
+            }
+            finally
+            {
+                ChainDisposeNotifier.DisposeTarget = null;
+            }
+            assert.Equal("disposed", state.Label, "The sub-control notified the leaf while disposing");
+            assert.Equal(null, closeError, "Closing does not run the branch's getters");
+            assert.Equal(reads, host.HolderReads, "No Holder read while the branch closes");
+            assert.Equal("<missing>", Text(control.Element, ".gated"), "The branch is gone");
+            assert.Equal(0, state.LiveListeners, "The closed branch keeps no leaf listener");
+        }
+
+        [Test]
+        public static void TestNotificationInFlightSkipsAChainUnwiredByAClosingBranch(Assert assert)
+        {
+            var state = NewState("a");
+            var holder = new ChainHolder();
+            holder.State = state;
+            var host = new ChainGateHost();
+            host.SetHolder(holder);
+            host.Show = true;
+            // Attached before mount, so it runs before the chain's listener: it closes the branch
+            // while the same Label notification is still on its way to the chain.
+            state.AddPropertyChangedListener("Label", delegate(INotifyPropertyChanged sender, string prop)
+            {
+                if (state.Label == "close") host.Show = false;
+            });
+            var control = MountControl(host, RazorChainHopTemplates.RazorChainHopGate);
+            assert.Equal("a", Text(control.Element, ".gated"), "The open branch renders the chain");
+
+            int reads = host.HolderReads;
+            string closeError = null;
+            try
+            {
+                state.Label = "close";
+            }
+            catch (Exception ex)
+            {
+                closeError = ex.Message;
+            }
+            assert.Equal(null, closeError, "The in-flight notification does not reach the closed branch");
+            assert.Equal(reads, host.HolderReads, "No Holder read after the branch closed");
+            assert.Equal("<missing>", Text(control.Element, ".gated"), "The branch is gone");
+            assert.Equal(1, state.LiveListeners, "Only the test's own listener is left");
         }
 
         private static UISkinableElement MountControl(object model, Skin skin)

@@ -1,0 +1,3 @@
+@model Sunlight.Framework.UI.Test.ChainGateRowList
+
+<div>@foreach (var r in Model.Rows) { @if (r.Show) { <span class="row">@r.Holder.State.Label</span> } }</div>

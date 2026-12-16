@@ -70,7 +70,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
                 if (GraphEngine.IsChainedEntry(entry))
                 {
-                    GraphEngine.WireChainIfLive(this.descriptor, this.state, entry, i);
+                    GraphEngine.WireOrDeferChain(this.descriptor, this.state, entry, i);
                     listeners[i] = null;
                     continue;
                 }

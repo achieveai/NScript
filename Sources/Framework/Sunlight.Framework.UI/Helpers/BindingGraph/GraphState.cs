@@ -35,6 +35,12 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// </summary>
         public NativeArray<NativeArray<ChainListenerHandle>> ChainListeners;
 
+        /// <summary>
+        /// Set when a chain inside an @if was left unwired because its gate had not been
+        /// evaluated for the current sources; the end of the evaluation pass wires it.
+        /// </summary>
+        public bool ChainWirePending;
+
         /// <summary>Number of active listeners (for cleanup iteration).</summary>
         public int ListenerCount;
 
@@ -203,19 +209,13 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
     /// <summary>
     /// One attached PropertyChanged listener for a chained-path subscription: the observable it is
-    /// attached to, the property name, the callback, and which path segment it listens for, so it
-    /// can be detached and re-attached when a mid-path object in the chain changes.
+    /// attached to, the property name, and the callback, so it can be detached and re-attached when
+    /// a mid-path object in the chain changes.
     /// </summary>
     public class ChainListenerHandle
     {
         public INotifyPropertyChanged Observable;
         public string PropertyName;
         public Action<INotifyPropertyChanged, string> Callback;
-
-        /// <summary>
-        /// Index of the path segment this listener watches. A plain (non-observable) owner gets no
-        /// handle, so handle positions do not match segment positions.
-        /// </summary>
-        public int SegmentIndex;
     }
 }
