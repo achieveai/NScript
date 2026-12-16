@@ -55,6 +55,7 @@ namespace Sunlight.Framework.Test
             assert.Equal("abc".Replace(new RegularExpression("b"), "[$&]"), "a[b]c", "$& expands");
             assert.Equal("abc".Replace(new RegularExpression("b"), "$$"), "a$c", "$$ is a literal dollar");
             assert.Equal("abc".Replace("b", "$1"), "a$1c", "string overload keeps $1 literal");
+            assert.Equal("Aaa".Replace(new RegularExpression("a", "i"), null), "aa", "null replacement deletes the match and the i flag is kept");
         }
 
         private static int OrdinalSign(string a, string b)
