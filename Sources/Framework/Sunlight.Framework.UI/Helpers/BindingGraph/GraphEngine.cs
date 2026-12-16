@@ -452,10 +452,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 {
                     // Settled: no gate is dirty, so gate state matches the sources even after a
                     // setter in this flush closed one. Wiring marks each chain's node dirty, so a
-                    // further pass reads what a setter changed while the chain was deaf.
+                    // further pass reads what a setter changed while the chain was deaf. That
+                    // pass counts toward the cap like any other.
                     if (!state.ChainWirePending) break;
                     GraphEngine.WirePendingGatedChains(desc, state);
-                    continue;
                 }
                 if (++passCount >= 100)
                     throw new Exception("Binding graph did not settle after 100 passes.");

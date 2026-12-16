@@ -109,6 +109,23 @@ namespace Sunlight.Framework.UI.Test
 
         public string Tag { get; set; }
 
+        private ChainHolder other;
+
+        /// <summary>Second gated chain's hop; throws unless Inner is set.</summary>
+        public ChainHolder Other
+        {
+            get
+            {
+                if (!this.Inner) throw new Exception("Other read while its branch is closed");
+                return this.other;
+            }
+        }
+
+        public void SetOther(ChainHolder value)
+        {
+            this.other = value;
+        }
+
         public ChainHolder Holder
         {
             get
@@ -187,10 +204,15 @@ namespace Sunlight.Framework.UI.Test
         public ObservableCollection<ChainGateHost> Rows { get; set; }
     }
 
-    /// <summary>Sub-control that sets <see cref="DisposeTarget"/>'s Label as it is disposed.</summary>
+    /// <summary>
+    /// Sub-control that sets <see cref="DisposeTarget"/>'s Label, then runs <see cref="DisposeAction"/>,
+    /// as it is disposed.
+    /// </summary>
     public class ChainDisposeNotifier : RazorProbeControl
     {
         public static ChainState DisposeTarget;
+
+        public static Action DisposeAction;
 
         public ChainDisposeNotifier(Element element)
             : base(element)
@@ -200,6 +222,7 @@ namespace Sunlight.Framework.UI.Test
         protected override void InternalDispose()
         {
             if (DisposeTarget != null) DisposeTarget.Label = "disposed";
+            if (DisposeAction != null) DisposeAction();
             base.InternalDispose();
         }
     }
@@ -303,6 +326,12 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopNestedElseDispose.skin.cshtml")]
         public static Skin RazorChainHopNestedElseDispose
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopTwoGates.skin.cshtml")]
+        public static Skin RazorChainHopTwoGates
         {
             get { return null; }
         }
@@ -832,6 +861,7 @@ namespace Sunlight.Framework.UI.Test
             host.Inner = false;
             var control = MountControl(host, RazorChainHopTemplates.RazorChainHopNestedElseDispose);
             assert.Equal("a", Text(control.Element, ".gated"), "The nested @else renders the chain");
+            assert.Equal(1, state.LiveListeners, "The nested @else chain listens on the leaf before the close");
 
             int reads = host.HolderReads;
             string closeError = null;
@@ -895,6 +925,81 @@ namespace Sunlight.Framework.UI.Test
             assert.Equal("<missing>", Text(control.Element, ".gated"), "The branch closed");
             assert.Equal(0, secondState.LiveListeners, "The closed branch's chain stays unwired");
             assert.Equal(0, firstHolder.State.LiveListeners, "The old leaf keeps no listener");
+        }
+
+        private static ChainGateHost NewTwoGateHost(ChainState label, ChainState other, string tag)
+        {
+            var host = new ChainGateHost();
+            var holder = new ChainHolder();
+            holder.State = label;
+            host.SetHolder(holder);
+            var otherHolder = new ChainHolder();
+            otherHolder.State = other;
+            host.SetOther(otherHolder);
+            host.Show = true;
+            host.Inner = true;
+            host.Tag = tag;
+            return host;
+        }
+
+        [Test]
+        public static void TestDataContextSwapWiresEveryPendingChainInTheGraph(Assert assert)
+        {
+            var oldLabel = NewState("one");
+            var oldOther = NewState("uno");
+            var control = MountControl(NewTwoGateHost(oldLabel, oldOther, "one"),
+                RazorChainHopTemplates.RazorChainHopTwoGates);
+            assert.Equal("one|uno", Text(control.Element, ".gated") + "|" + Text(control.Element, ".other"),
+                "Both gated chains render at mount");
+
+            var label = NewState("two");
+            var other = NewState("dos");
+            control.DataContext = NewTwoGateHost(label, other, "two");
+            assert.Equal(1, label.LiveListeners, "The first pending chain is wired");
+            assert.Equal(1, other.LiveListeners, "The second pending chain is wired");
+            assert.Equal(0, oldLabel.LiveListeners + oldOther.LiveListeners, "The old leaves keep no listener");
+
+            label.Label = "two!";
+            other.Label = "dos!";
+            assert.Equal("two!|dos!", Text(control.Element, ".gated") + "|" + Text(control.Element, ".other"),
+                "Both new leaves render their changes");
+        }
+
+        [Test]
+        public static void TestCascadingClosesDuringASwapLeaveBothChainsUnwired(Assert assert)
+        {
+            var control = MountControl(NewTwoGateHost(NewState("one"), NewState("uno"), "one"),
+                RazorChainHopTemplates.RazorChainHopTwoGates);
+
+            var label = NewState("two");
+            var other = NewState("dos");
+            var second = NewTwoGateHost(label, other, "close");
+            // Stage 1: the probe's setter closes the first branch. Stage 2: that branch's
+            // teardown disposes the notifier, which closes the second branch.
+            RazorProbeControl.TextChangedForTest = delegate(RazorProbeControl probe)
+            {
+                if (probe.Text == "close") second.Show = false;
+            };
+            ChainDisposeNotifier.DisposeAction = delegate { second.Inner = false; };
+            string swapError = null;
+            try
+            {
+                control.DataContext = second;
+            }
+            catch (Exception ex)
+            {
+                swapError = ex.Message;
+            }
+            finally
+            {
+                RazorProbeControl.TextChangedForTest = null;
+                ChainDisposeNotifier.DisposeAction = null;
+            }
+            assert.Equal(null, swapError, "Neither closed branch's getters run");
+            assert.Equal("<missing>|<missing>", Text(control.Element, ".gated") + "|" + Text(control.Element, ".other"),
+                "Both branches closed");
+            assert.Equal(0, label.LiveListeners, "The first closed chain stays unwired");
+            assert.Equal(0, other.LiveListeners, "The second closed chain stays unwired");
         }
 
         private static UISkinableElement MountControl(object model, Skin skin)
