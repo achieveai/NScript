@@ -2077,11 +2077,19 @@ namespace NScript.RazorSkin.CodeGen
             {
                 string ownerExpression = root;
                 for (int j = 0; j < k; j++)
-                    ownerExpression += "." + path[j];
+                    ownerExpression += "." + EscapeIdentifier(path[j]);
                 getters.Add(BuildBindingExpressionGetter(ownerExpression, GetterLocation(sub.NodeIdx)));
             }
             return getters;
         }
+
+        /// <summary>
+        /// A path segment as C# source: a keyword (<c>class</c>) needs its <c>@</c> back to parse.
+        /// Path segments are unescaped names, which notification names must stay.
+        /// </summary>
+        private static string EscapeIdentifier(string name)
+            => Microsoft.CodeAnalysis.CSharp.SyntaxFacts.GetKeywordKind(name)
+                != Microsoft.CodeAnalysis.CSharp.SyntaxKind.None ? "@" + name : name;
 
         /// <summary>
         /// The path a subscription listens along through owner getters, or null for a plain

@@ -70,10 +70,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
                 if (GraphEngine.IsChainedEntry(entry))
                 {
-                    if (object.IsNullOrUndefined(this.state.ChainListeners))
-                        this.state.ChainListeners =
-                            new NativeArray<NativeArray<ChainListenerHandle>>(subCount);
-                    GraphEngine.WireChainedSubscription(this.state, entry, i);
+                    GraphEngine.WireChainIfLive(this.descriptor, this.state, entry, i);
                     listeners[i] = null;
                     continue;
                 }

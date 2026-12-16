@@ -510,8 +510,13 @@ namespace NScript.RazorSkin.CodeGen
                 if (slot == 1 && itemGraph) chain = new[] { chain[0] };
 
                 var propertyName = chain[0];
-                if (deps.Any(dep => dep.PropertyName == propertyName
-                        && ctx.GetDependencySourceSlot(dep, expression) == slot))
+                // A one-hop read is covered by any dependency on its property (a chain listens on
+                // its first hop too); a chained read only by a dependency on the same full path.
+                var chainKey = string.Join(".", chain);
+                if (deps.Any(dep => ctx.GetDependencySourceSlot(dep, expression) == slot
+                        && (chain.Length == 1
+                            ? dep.PropertyName == propertyName
+                            : (dep.PropertyChain ?? dep.PropertyName) == chainKey)))
                     continue;
                 ctx.AddSubscription(propertyName, valueIdx, slot, chain.Length > 1 ? chain : null);
             }

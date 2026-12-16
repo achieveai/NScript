@@ -915,6 +915,42 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
+        public void UndetectedChainSharingADependencysRoot_StillSubscribes()
+        {
+            // The dependency covers Model.A.X only. Matching it by first property ("A") dropped the
+            // distinct chain Model.A.Y.Z, so a Z change never rendered.
+            var binding = MakeBinding("Model.A.X + Model.A.Y.Z", BindingMode.OneWay,
+                ExpressionTarget.TextContent, "e0", "A");
+            binding.Classification.Dependencies[0] =
+                new ObservableDependency(BindingSourceKind.DataContext, "A", "A.X");
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(binding));
+
+            topology.Subscriptions.Should().ContainSingle(s => s.SourceSlot == 0
+                && s.PathSegments != null && string.Join(".", s.PathSegments) == "A.Y.Z");
+            topology.Subscriptions.Should().ContainSingle(s => s.SourceSlot == 0
+                && s.PathSegments != null && string.Join(".", s.PathSegments) == "A.X",
+                "the detected chain is not subscribed twice");
+        }
+
+        [TestMethod]
+        public void SameChainFromTwoSources_SubscribesBoth()
+        {
+            // A Model dependency on A.B.C does not cover Control.A.B.C: the slot is part of the key.
+            var binding = MakeBinding("Model.A.B.C + Control.A.B.C", BindingMode.OneWay,
+                ExpressionTarget.TextContent, "e0", "A");
+            binding.Classification.Dependencies[0] =
+                new ObservableDependency(BindingSourceKind.DataContext, "A", "A.B.C");
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(binding));
+
+            topology.Subscriptions.Should().ContainSingle(s => s.SourceSlot == 0
+                && s.PathSegments != null && string.Join(".", s.PathSegments) == "A.B.C");
+            topology.Subscriptions.Should().ContainSingle(s => s.SourceSlot == 1
+                && s.PathSegments != null && string.Join(".", s.PathSegments) == "A.B.C");
+        }
+
+        [TestMethod]
         public void ParentModelChainInsideForeach_SubscribesEveryHop()
         {
             // Inside @foreach a parent Model.A.B read used to subscribe "A" only; it now chains.

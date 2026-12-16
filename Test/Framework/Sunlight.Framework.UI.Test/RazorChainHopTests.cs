@@ -79,6 +79,93 @@ namespace Sunlight.Framework.UI.Test
         public ObservableCollection<ChainRow> Rows { get; set; }
     }
 
+    /// <summary>Observable model whose Holder getter throws unless Show is set: a closed-branch read.</summary>
+    public class ChainGateHost : ObservableObject
+    {
+        private ChainHolder holder;
+
+        public int HolderReads;
+
+        [AutoFire] public bool Show { get; set; }
+
+        public ChainHolder Holder
+        {
+            get
+            {
+                this.HolderReads++;
+                if (!this.Show) throw new Exception("Holder read while the branch is closed");
+                return this.holder;
+            }
+        }
+
+        public void SetHolder(ChainHolder value)
+        {
+            this.holder = value;
+        }
+    }
+
+    /// <summary>Plain model whose rows are observable: a retained row's chain across suspension.</summary>
+    public class ChainFiredList
+    {
+        public ObservableCollection<TwoHopFired> Rows { get; set; }
+    }
+
+    /// <summary>Plain model read as the parent <c>Model</c> from inside a <c>@foreach</c> row.</summary>
+    public class ChainParentHost
+    {
+        public ObservableCollection<ChainRow> Rows { get; set; }
+
+        public ChainHolder Holder { get; set; }
+    }
+
+    /// <summary>
+    /// Node whose Next is linked to Label (a Label change announces a Next change too) and is
+    /// itself until a successor is set silently: the leaf owner and an earlier hop's owner are
+    /// one object, and FirePropertyChanged passes "Label" to the linked Next listener.
+    /// </summary>
+    public class ChainLinkedNode : ObservableObject
+    {
+        private string label;
+        private ChainLinkedNode next;
+
+        public ChainLinkedNode()
+        {
+            this.AddLinkedProperty("Label", "Next");
+        }
+
+        public string Label
+        {
+            get { return this.label; }
+            set
+            {
+                this.label = value;
+                this.FirePropertyChanged("Label");
+            }
+        }
+
+        public ChainLinkedNode Next
+        {
+            get { return this.next == null ? this : this.next; }
+        }
+
+        public void SetNextSilently(ChainLinkedNode value)
+        {
+            this.next = value;
+        }
+    }
+
+    /// <summary>Plain root for the linked-dispatch chain.</summary>
+    public class ChainLinkedRoot
+    {
+        public ChainLinkedNode Node { get; set; }
+    }
+
+    /// <summary>Plain model whose hop is named with a C# keyword, bound as <c>Model.@class</c>.</summary>
+    public class ChainKeywordRow
+    {
+        public ChainHolder @class { get; set; }
+    }
+
     /// <summary>Control whose skin binds <c>@Control.State.Label</c>: the #280 shape.</summary>
     public class ChainHopView : UISkinableElement
     {
@@ -106,6 +193,36 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopRows.skin.cshtml")]
         public static Skin RazorChainHopRows
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopGate.skin.cshtml")]
+        public static Skin RazorChainHopGate
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopFiredRows.skin.cshtml")]
+        public static Skin RazorChainHopFiredRows
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopParentRows.skin.cshtml")]
+        public static Skin RazorChainHopParentRows
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopLinked.skin.cshtml")]
+        public static Skin RazorChainHopLinked
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopKeyword.skin.cshtml")]
+        public static Skin RazorChainHopKeyword
         {
             get { return null; }
         }
@@ -247,6 +364,178 @@ namespace Sunlight.Framework.UI.Test
             assert.Equal(rowCount, current, "Every row shows the latest Label");
             assert.Equal(rowCount, state.LiveListeners, "Leaf changes leave one listener per row");
             assert.Equal(addsAtMount, state.Adds, "A leaf change does not unhook and re-hook the rows");
+        }
+
+        [Test]
+        public static void TestSharedLeafListenersAreReleasedOnRowRemovalAndDispose(Assert assert)
+        {
+            const int rowCount = 3;
+            var state = NewState("v");
+            var list = new ChainRowList();
+            list.Rows = new ObservableCollection<ChainRow>();
+            for (int i = 0; i < rowCount; i++)
+                list.Rows.Add(NewRow(state));
+            var control = MountControl(list, RazorChainHopTemplates.RazorChainHopRows);
+            assert.Equal(rowCount, state.LiveListeners, "One listener per row at mount");
+
+            list.Rows.Remove(list.Rows[0]);
+            assert.Equal(rowCount - 1, state.LiveListeners, "Removing a row releases its leaf listener");
+
+            control.Dispose();
+            assert.Equal(0, state.LiveListeners, "Disposing the host releases every row's leaf listener");
+        }
+
+        [Test]
+        public static void TestParentModelChainInsideForeachFollowsTheLeaf(Assert assert)
+        {
+            var state = NewState("a");
+            var host = new ChainParentHost();
+            host.Holder = new ChainHolder();
+            host.Holder.State = state;
+            host.Rows = new ObservableCollection<ChainRow>();
+            host.Rows.Add(new ChainRow());
+            host.Rows.Add(new ChainRow());
+            var root = MountModel(host, RazorChainHopTemplates.RazorChainHopParentRows);
+            assert.Equal("a|a", RowTexts(root), "Parent @Model.Holder.State.Label renders in every row");
+
+            state.Label = "b";
+            assert.Equal("b|b", RowTexts(root), "A parent-model leaf change reaches every row");
+        }
+
+        [Test]
+        public static void TestSilentMiddleHopSwapRewiresOnTheOldLeafsNextChange(Assert assert)
+        {
+            var first = NewState("first");
+            var row = NewRow(first);
+            var root = MountModel(row, RazorChainHopTemplates.RazorChainHopModel);
+
+            // Holder is plain: replacing its State raises nothing.
+            var second = NewState("second");
+            row.Holder.State = second;
+            first.Label = "stale";
+            assert.Equal("second", Text(root, "[data-test=label]"),
+                "The old leaf's change re-reads the chain and finds the new State");
+
+            second.Label = "fresh";
+            assert.Equal("fresh", Text(root, "[data-test=label]"),
+                "The listener moved to the new State, so its change renders");
+            assert.Equal(0, first.LiveListeners, "The old State keeps no listener");
+        }
+
+        [Test]
+        public static void TestLinkedPropertyDispatchRewiresWhenTheLeafOwnerMoves(Assert assert)
+        {
+            var node = new ChainLinkedNode();
+            node.Label = "a";
+            var root = new ChainLinkedRoot();
+            root.Node = node;
+            var element = MountModel(root, RazorChainHopTemplates.RazorChainHopLinked);
+            assert.Equal("a", Text(element, "[data-test=linked]"), "Node.Next is Node itself at mount");
+
+            var other = new ChainLinkedNode();
+            other.Label = "o";
+            node.SetNextSilently(other);
+            node.Label = "b";
+            assert.Equal("o", Text(element, "[data-test=linked]"),
+                "A Label change (linked to Next) re-reads Next");
+
+            other.Label = "p";
+            assert.Equal("p", Text(element, "[data-test=linked]"),
+                "The leaf listener moved to the new Next");
+        }
+
+        [Test]
+        public static void TestRetainedRowResumesOnTheReplacedHop(Assert assert)
+        {
+            var first = new TwoHopProbeVm();
+            first.Text = "first";
+            var fired = new TwoHopFired();
+            fired.B = first;
+            var list = new ChainFiredList();
+            list.Rows = new ObservableCollection<TwoHopFired>();
+            list.Rows.Add(fired);
+            var control = MountControl(list, RazorChainHopTemplates.RazorChainHopFiredRows);
+            assert.Equal("first", RowTexts(control.Element), "@r.B.Text renders at mount");
+
+            control.Deactivate();
+            var second = new TwoHopProbeVm();
+            second.Text = "second";
+            fired.B = second;
+            control.Activate();
+            assert.Equal("second", RowTexts(control.Element), "The row resumes on the replaced B");
+
+            second.Text = "third";
+            assert.Equal("third", RowTexts(control.Element),
+                "The resumed row listens on the replaced B, not the old one");
+        }
+
+        [Test]
+        public static void TestClosedBranchChainIsWiredOnlyWhileOpen(Assert assert)
+        {
+            var state = NewState("a");
+            var holder = new ChainHolder();
+            holder.State = state;
+            var host = new ChainGateHost();
+            host.SetHolder(holder);
+
+            UISkinableElement control = null;
+            string mountError = null;
+            try
+            {
+                control = MountControl(host, RazorChainHopTemplates.RazorChainHopGate);
+            }
+            catch (Exception ex)
+            {
+                mountError = ex.Message;
+            }
+            assert.Equal(null, mountError, "Mounting with the branch closed does not run its getters");
+            assert.Equal(0, host.HolderReads, "No Holder read while the branch is closed");
+            if (control == null) return;
+
+            host.Show = true;
+            assert.Equal("a", Text(control.Element, ".gated"), "Opening the branch renders the chain");
+            assert.Equal(1, state.LiveListeners, "Opening the branch wires the chain to the leaf");
+
+            state.Label = "b";
+            assert.Equal("b", Text(control.Element, ".gated"), "A leaf change renders while open");
+
+            host.Show = false;
+            assert.Equal(0, state.LiveListeners, "Closing the branch unwires the chain");
+        }
+
+        [Test]
+        public static void TestChainThroughKeywordNamedHopFollowsTheLeaf(Assert assert)
+        {
+            // The chain's owner getters are built from C# text: "Model.class" does not parse, so
+            // the keyword segment must keep its "@" ("Model.@class").
+            var state = NewState("a");
+            var row = new ChainKeywordRow();
+            row.@class = new ChainHolder();
+            row.@class.State = state;
+            var root = MountModel(row, RazorChainHopTemplates.RazorChainHopKeyword);
+            assert.Equal("a", Text(root, "[data-test=kw]"), "@(Model.@class.State.Label) renders");
+
+            state.Label = "b";
+            assert.Equal("b", Text(root, "[data-test=kw]"), "A leaf change renders through a keyword hop");
+        }
+
+        private static UISkinableElement MountControl(object model, Skin skin)
+        {
+            var element = Window.Instance.Document.CreateElement("div");
+            var control = new UISkinableElement(element);
+            control.DataContext = model;
+            control.Skin = skin;
+            control.Activate();
+            return control;
+        }
+
+        private static string RowTexts(Element root)
+        {
+            var rows = root.QuerySelectorAll(".row");
+            string text = "";
+            for (int i = 0; i < rows.Length; i++)
+                text += (i == 0 ? "" : "|") + ((Element)rows[i]).TextContent;
+            return text;
         }
     }
 }
