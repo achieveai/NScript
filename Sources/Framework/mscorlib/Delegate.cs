@@ -41,21 +41,17 @@
             return !(left == right);
         }
 
+        /// <summary>
+        /// As in C#: a null operand returns the other one, so one handler stays that handler.
+        /// </summary>
         [Script(@"
-            var rv, i, funcs = [];
-            if (a != null) {
-                if (typeof a.funcs != ""undefined"")
-                    funcs = funcs.concat(a.funcs);
-                else
-                    funcs.push(a);
-            }
-            if (typeof b.funcs != ""undefined"") {
-                funcs = funcs.concat(b.funcs);
-            }
-            else if (b)
-                funcs.push(b);
-            else
+            var rv, funcs;
+            if (b == null)
                 return a;
+            if (a == null)
+                return b;
+            funcs = typeof a.funcs != ""undefined"" ? a.funcs.concat() : [a];
+            funcs = funcs.concat(typeof b.funcs != ""undefined"" ? b.funcs : [b]);
             rv = @{[mscorlib]System.Delegate::CreateJoinedArray([mscorlib]System.NativeArray)}(funcs);
             rv.@{[mscorlib]System.Type::FullName} = 'Multicast Delegate';
             return rv;
