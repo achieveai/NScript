@@ -861,5 +861,139 @@ namespace RazorSkinParser.Test
             itemTopology.Subscriptions.Should().ContainSingle(s =>
                 s.PropertyName == "Count" && s.SourceSlot == 0 && s.NodeIdx == valueNode);
         }
+
+        // ------------------------------------------------------------------
+        // Issues #279 / #280: an undetected chained read listens on every hop
+        // ------------------------------------------------------------------
+
+        [TestMethod]
+        public void ControlChain_SubscribesEveryHop()
+        {
+            // #280: the analysis never sees Control.* (no control stub), so the topology fallback
+            // subscribed only "State"; a Label change on the observable State never rendered.
+            var binding = MakeBinding("Control.State.Label", BindingMode.OneTime,
+                ExpressionTarget.TextContent, "e0", "State");
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(binding));
+
+            var subscription = topology.Subscriptions.Should().ContainSingle(s => s.SourceSlot == 1).Subject;
+            subscription.PropertyName.Should().Be("State");
+            subscription.PathSegments.Should().Equal("State", "Label");
+            subscription.NodeIdx.Should().Be(ValueNodeOf(topology, 0));
+        }
+
+        [TestMethod]
+        public void ModelChainOnPlainModel_SubscribesEveryHop()
+        {
+            // #279: a plain model gives no dependency for Model.Holder.State.Label, and the fallback
+            // never looked at top-level Model.* reads, so nothing listened at all.
+            var binding = MakeBinding("Model.Holder.State.Label", BindingMode.OneTime,
+                ExpressionTarget.TextContent, "e0", "Holder");
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(binding));
+
+            var subscription = topology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.SourceSlot.Should().Be(0);
+            subscription.PathSegments.Should().Equal("Holder", "State", "Label");
+            subscription.NodeIdx.Should().Be(ValueNodeOf(topology, 0));
+        }
+
+        [TestMethod]
+        public void LoopVariableChainOnPlainItem_SubscribesEveryHop()
+        {
+            // #279 inside @foreach: r.Holder.State.Label on a plain item had no subscription.
+            var binding = MakeBinding("r.Holder.State.Label", BindingMode.OneTime,
+                ExpressionTarget.TextContent, "e0", "Holder");
+
+            var itemTopology = GraphTopologyBuilder.Build(MakeTemplate(
+                MakeLoop("Model.Rows", "r", new List<IRNode> { binding })))
+                .Collections.Single().ItemTopology;
+
+            var subscription = itemTopology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.SourceSlot.Should().Be(2);
+            subscription.PathSegments.Should().Equal("Holder", "State", "Label");
+        }
+
+        [TestMethod]
+        public void UndetectedChainSharingADependencysRoot_StillSubscribes()
+        {
+            // The dependency covers Model.A.X only. Matching it by first property ("A") dropped the
+            // distinct chain Model.A.Y.Z, so a Z change never rendered.
+            var binding = MakeBinding("Model.A.X + Model.A.Y.Z", BindingMode.OneWay,
+                ExpressionTarget.TextContent, "e0", "A");
+            binding.Classification.Dependencies[0] =
+                new ObservableDependency(BindingSourceKind.DataContext, "A", "A.X");
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(binding));
+
+            topology.Subscriptions.Should().ContainSingle(s => s.SourceSlot == 0
+                && s.PathSegments != null && string.Join(".", s.PathSegments) == "A.Y.Z");
+            topology.Subscriptions.Should().ContainSingle(s => s.SourceSlot == 0
+                && s.PathSegments != null && string.Join(".", s.PathSegments) == "A.X",
+                "the detected chain is not subscribed twice");
+        }
+
+        [TestMethod]
+        public void SameChainFromTwoSources_SubscribesBoth()
+        {
+            // A Model dependency on A.B.C does not cover Control.A.B.C: the slot is part of the key.
+            var binding = MakeBinding("Model.A.B.C + Control.A.B.C", BindingMode.OneWay,
+                ExpressionTarget.TextContent, "e0", "A");
+            binding.Classification.Dependencies[0] =
+                new ObservableDependency(BindingSourceKind.DataContext, "A", "A.B.C");
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(binding));
+
+            topology.Subscriptions.Should().ContainSingle(s => s.SourceSlot == 0
+                && s.PathSegments != null && string.Join(".", s.PathSegments) == "A.B.C");
+            topology.Subscriptions.Should().ContainSingle(s => s.SourceSlot == 1
+                && s.PathSegments != null && string.Join(".", s.PathSegments) == "A.B.C");
+        }
+
+        [TestMethod]
+        public void ParentModelChainInsideForeach_SubscribesEveryHop()
+        {
+            // Inside @foreach a parent Model.A.B read used to subscribe "A" only; it now chains.
+            var binding = MakeBinding("Model.Holder.State.Label", BindingMode.OneTime,
+                ExpressionTarget.TextContent, "e0", "Holder");
+
+            var itemTopology = GraphTopologyBuilder.Build(MakeTemplate(
+                MakeLoop("Model.Rows", "r", new List<IRNode> { binding })))
+                .Collections.Single().ItemTopology;
+
+            var subscription = itemTopology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.SourceSlot.Should().Be(0);
+            subscription.PathSegments.Should().Equal("Holder", "State", "Label");
+        }
+
+        [TestMethod]
+        public void ControlChainInsideForeach_KeepsOneHopShape()
+        {
+            // A row has no template parent for a chain's owner getters, so Control.A.B in an item
+            // graph keeps today's one-hop subscription (the row reads the control from its tuple).
+            var binding = MakeBinding("Control.State.Label", BindingMode.OneTime,
+                ExpressionTarget.TextContent, "e0", "State");
+
+            var itemTopology = GraphTopologyBuilder.Build(MakeTemplate(
+                MakeLoop("Model.Rows", "r", new List<IRNode> { binding })))
+                .Collections.Single().ItemTopology;
+
+            var subscription = itemTopology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.SourceSlot.Should().Be(1);
+            subscription.PropertyName.Should().Be("State");
+            subscription.PathSegments.Should().BeNull();
+        }
+
+        [TestMethod]
+        public void OneHopModelReadOnPlainModel_StaysUnsubscribed()
+        {
+            // A one-hop read on a plain model has nothing to listen to; its shape must not change.
+            var binding = MakeBinding("Model.Name", BindingMode.OneTime,
+                ExpressionTarget.TextContent, "e0", "Name");
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(binding));
+
+            topology.Subscriptions.Should().BeEmpty();
+        }
     }
 }

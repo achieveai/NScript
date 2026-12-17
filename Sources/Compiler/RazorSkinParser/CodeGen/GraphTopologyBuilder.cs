@@ -481,27 +481,44 @@ namespace NScript.RazorSkin.CodeGen
 
         /// <summary>
         /// Subscribes <paramref name="valueIdx"/> to reads the Roslyn analysis does not report as
-        /// dependencies: every <c>Control.P</c> (slot 1), and inside an item graph every parent
-        /// <c>Model.P</c> (slot 0). Reads already covered by <paramref name="deps"/> are skipped.
-        /// A source that does not raise PropertyChanged is ignored at runtime, so an extra
-        /// subscription is harmless while a missing one leaves the binding stale.
+        /// dependencies. A one-hop read subscribes as before: every <c>Control.P</c> (slot 1), and
+        /// inside an item graph every parent <c>Model.P</c> (slot 0). A read of two or more hops
+        /// (<c>Model.A.B</c>, <c>Control.A.B</c>, <c>row.A.B</c>) gets a chained subscription that
+        /// listens on every hop, because a later hop can be observable when the root is not
+        /// (issues #279, #280). <c>Control.A.B</c> inside an item graph keeps its one-hop shape:
+        /// a row has no template parent for a chain's owner getters to start from.
+        /// Reads already covered by <paramref name="deps"/> are skipped. A source that does not
+        /// raise PropertyChanged is ignored at runtime, so an extra subscription is harmless
+        /// while a missing one leaves the binding stale.
         /// </summary>
         private static void SubscribeUndetectedReads(BuildContext ctx, string expression,
             List<ObservableDependency> deps, int valueIdx)
         {
+            bool itemGraph = !string.IsNullOrEmpty(ctx.ItemVariablePrefix);
             foreach (var path in BindingExpressionConverter.CollectMemberPaths(expression))
             {
                 if (path.Count < 2) continue;
                 int slot;
                 if (path[0] == "Control") slot = 1;
-                else if (path[0] == "Model" && !string.IsNullOrEmpty(ctx.ItemVariablePrefix)) slot = 0;
+                else if (path[0] == "Model") slot = 0;
+                else if (itemGraph && path[0] + "." == ctx.ItemVariablePrefix) slot = 2;
                 else continue;
 
-                var propertyName = path[1];
-                if (deps.Any(dep => dep.PropertyName == propertyName
-                        && ctx.GetDependencySourceSlot(dep, expression) == slot))
+                var chain = path.Skip(1).ToArray();
+                bool oneHopRead = slot == 1 || (slot == 0 && itemGraph);
+                if (chain.Length == 1 && !oneHopRead) continue;
+                if (slot == 1 && itemGraph) chain = new[] { chain[0] };
+
+                var propertyName = chain[0];
+                // A one-hop read is covered by any dependency on its property (a chain listens on
+                // its first hop too); a chained read only by a dependency on the same full path.
+                var chainKey = string.Join(".", chain);
+                if (deps.Any(dep => ctx.GetDependencySourceSlot(dep, expression) == slot
+                        && (chain.Length == 1
+                            ? dep.PropertyName == propertyName
+                            : (dep.PropertyChain ?? dep.PropertyName) == chainKey)))
                     continue;
-                ctx.AddSubscription(propertyName, valueIdx, slot);
+                ctx.AddSubscription(propertyName, valueIdx, slot, chain.Length > 1 ? chain : null);
             }
         }
 

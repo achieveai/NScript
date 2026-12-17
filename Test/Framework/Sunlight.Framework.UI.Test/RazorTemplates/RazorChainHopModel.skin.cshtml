@@ -1,0 +1,6 @@
+@model Sunlight.Framework.UI.Test.ChainRow
+
+<div>
+    <span data-test="label">@Model.Holder.State.Label</span>
+    <div data-test="kid"><TwoHopKidView DataContext="@Model.Fired.B" /></div>
+</div>

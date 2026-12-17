@@ -80,6 +80,8 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                                     // Only after both scans above: they read the branch by marker
                                     // position and data-ns-subctl index and must not see caller content.
                                     GraphEngine.PlaceGateBranchProjections(state, i);
+                                    state.GateRenderedSides[i] = gateIsOpen ? 1 : 2;
+                                    GraphEngine.WireGateBranchChains(desc, state, i, gateIsOpen);
                                 }
                             }
                         }
@@ -175,6 +177,8 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 }
             }
 
+            // Deferred gated chains wait for the caller's Flush: a sub-control setter run after
+            // this push can still close a gate.
             GraphEngine.WireTwoWayValues(desc, state);
         }
 
@@ -193,6 +197,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             if (state.Flushing) return;
             state.Flushing = true;
             state.FlushScheduled = false;
+            bool settled = false;
 
             try
             {
@@ -279,6 +284,8 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                                         // Only after both scans above: they read the branch by marker
                                         // position and data-ns-subctl index and must not see caller content.
                                         GraphEngine.PlaceGateBranchProjections(state, i);
+                                        state.GateRenderedSides[i] = gateIsOpen ? 1 : 2;
+                                        GraphEngine.WireGateBranchChains(desc, state, i, gateIsOpen);
                                     }
                                 }
                             }
@@ -444,7 +451,19 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                         hasDirtyNodes = true;
                         break;
                     }
-                if (!hasDirtyNodes) break;
+                if (!hasDirtyNodes)
+                {
+                    // Settled: no gate is dirty, so gate state matches the sources even after a
+                    // setter in this flush closed one. Wiring marks each chain's node dirty, so a
+                    // further pass reads what a setter changed while the chain was deaf. That
+                    // pass counts toward the cap like any other; a sweep that wired nothing
+                    // leaves the graph settled.
+                    if (!state.ChainWirePending || !GraphEngine.WirePendingGatedChains(desc, state))
+                    {
+                        settled = true;
+                        break;
+                    }
+                }
                 if (++passCount >= 100)
                     throw new Exception("Binding graph did not settle after 100 passes.");
                 }
@@ -452,7 +471,26 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             finally
             {
                 state.Flushing = false;
+                if (settled)
+                    state.ChainWireRetried = false;
+                else
+                    GraphEngine.RetryPendingChainWiring(state);
             }
+        }
+
+        /// <summary>
+        /// After a Flush pass throws, schedules one more flush when gated chains still wait to be
+        /// wired: their leaf has no listener, so its next change could not start one. The retry
+        /// re-evaluates the dirty gates before it wires. One retry per failure streak: a node that
+        /// keeps throwing must not re-queue the graph forever; the next flush that settles resets it.
+        /// </summary>
+        private static void RetryPendingChainWiring(GraphState state)
+        {
+            if (!state.ChainWirePending || state.ChainWireRetried
+                || state.Disposed || state.FlushScheduled) return;
+            state.ChainWireRetried = true;
+            state.FlushScheduled = true;
+            GraphFlushCoordinator.ScheduleDirty(state);
         }
 
         /// <summary>
@@ -795,6 +833,11 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         private static void TearDownGateBranch(
             GraphDescriptor desc, GraphState state, GateTargetInfo gateInfo, int gateIdx, bool wasOpen)
         {
+            // No side counts as rendered from here on, even if a step below throws.
+            state.GateRenderedSides[gateIdx] = 0;
+            // Chains first: a sub-control that notifies a shared leaf while disposing must not
+            // reach this branch's owner getters, which may throw once the gate is closed.
+            GraphEngine.UnwireGateBranchChains(desc, state, wasOpen ? gateIdx : -(gateIdx + 2));
             GraphEngine.DisposeGateSubControls(desc, state, gateInfo, wasOpen);
             GraphEngine.UnbindGatedEvents(desc, state, wasOpen ? gateIdx : -(gateIdx + 2));
             GraphEngine.ClearGateChildElems(state, gateInfo, wasOpen);
@@ -1094,6 +1137,11 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 {
                     if (sourceChanged)
                         GraphEngine.WireChildSubscriptions(child.Descriptor, child);
+                    else
+                        // A suspended row ignored its chain callbacks, so a hop replaced
+                        // meanwhile left the listeners on the old objects. Gated chains wait
+                        // for PushInitialValues: a gate may have closed while the row slept.
+                        GraphEngine.RewireChainedSubscriptions(child.Descriptor, child);
                     GraphEngine.SetDefaultSubControlDataContext(child.Descriptor, child, itemContext[2]);
                     GraphEngine.PushInitialValues(child.Descriptor, child);
                     GraphEngine.ApplySubControlBindings(child.Descriptor, child);
@@ -2136,10 +2184,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
                 if (GraphEngine.IsChainedEntry(entry))
                 {
-                    if (object.IsNullOrUndefined(childState.ChainListeners))
-                        childState.ChainListeners =
-                            new NativeArray<NativeArray<ChainListenerHandle>>(subCount);
-                    GraphEngine.WireChainedSubscription(childState, entry, i);
+                    GraphEngine.WireOrDeferChain(desc, childState, entry, i);
                     listeners[i] = null;
                     continue;
                 }
@@ -2210,6 +2255,138 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         }
 
         /// <summary>
+        /// Wires an ungated chained entry now. A chain inside an @if waits for its gate to be
+        /// evaluated for the current sources (Flush wires it once settled):
+        /// gate state left from an earlier activation or source can name a branch that is
+        /// closing, whose owner getters must not run (they may throw).
+        /// </summary>
+        public static void WireOrDeferChain(
+            GraphDescriptor desc, GraphState state, SubscriptionEntry entry, int entryIndex)
+        {
+            if (object.IsNullOrUndefined(state.ChainListeners))
+                state.ChainListeners =
+                    new NativeArray<NativeArray<ChainListenerHandle>>(desc.Subscriptions.Length);
+            if (desc.GateIndices[entry.NodeIdx] == -1)
+                GraphEngine.WireChainedSubscription(state, entry, entryIndex);
+            else
+                state.ChainWirePending = true;
+        }
+
+        /// <summary>
+        /// Wires the deferred gated chains whose branch is rendered. Runs once Flush has settled,
+        /// so every gate reflects the current sources; a closed branch wires its chains when it renders.
+        /// Each node is marked dirty: its chain was deaf since it was evaluated, so a setter run
+        /// meanwhile (a sub-control binding) may have changed the leaf. The caller's Flush re-reads it.
+        /// Returns whether any chain was wired.
+        /// </summary>
+        private static bool WirePendingGatedChains(GraphDescriptor desc, GraphState state)
+        {
+            if (!state.ChainWirePending) return false;
+            state.ChainWirePending = false;
+            if (!state.SubscriptionsActive || object.IsNullOrUndefined(state.ChainListeners)) return false;
+
+            bool wired = false;
+            NativeArray subscriptions = desc.Subscriptions;
+            for (int i = 0; i < subscriptions.Length; i++)
+            {
+                SubscriptionEntry entry = (SubscriptionEntry)subscriptions[i];
+                if (object.IsNullOrUndefined(entry) || !GraphEngine.IsChainedEntry(entry)
+                    || desc.GateIndices[entry.NodeIdx] == -1
+                    || !object.IsNullOrUndefined(state.ChainListeners[i])
+                    || !GraphEngine.IsChainBranchLive(desc, state, entry)) continue;
+                GraphEngine.WireChainedSubscription(state, entry, i);
+                state.Dirty[entry.NodeIdx] = true;
+                wired = true;
+            }
+
+            return wired;
+        }
+
+        /// <summary>
+        /// True when the entry's node is ungated, or its @if (or @else) side is the one rendered.
+        /// Reads the rendered side, not <c>GateOpen</c>: gates start open before their first
+        /// evaluation, and a teardown that throws leaves the gate switched with no branch rendered.
+        /// </summary>
+        private static bool IsChainBranchLive(GraphDescriptor desc, GraphState state, SubscriptionEntry entry)
+        {
+            int gateRef = desc.GateIndices[entry.NodeIdx];
+            if (gateRef == -1) return true;
+            int gate = gateRef >= 0 ? gateRef : -(gateRef + 2);
+            if (object.IsNullOrUndefined(state.GateRenderedSides)) return false;
+            return state.GateRenderedSides[gate] == (gateRef >= 0 ? 1 : 2);
+        }
+
+        /// <summary>
+        /// Wires the chains of the gate side that just rendered (<paramref name="open"/>: the @if
+        /// side, else the @else side). Skipped while the graph's subscriptions are off; wiring
+        /// them back on finds the rendered branch through <see cref="IsChainBranchLive"/>.
+        /// </summary>
+        private static void WireGateBranchChains(GraphDescriptor desc, GraphState state, int gateIdx, bool open)
+        {
+            // ChainListeners exists only when the graph has a chained entry.
+            if (!state.SubscriptionsActive || object.IsNullOrUndefined(state.ChainListeners)) return;
+            NativeArray subscriptions = desc.Subscriptions;
+            if (object.IsNullOrUndefined(subscriptions)) return;
+
+            int gateRef = open ? gateIdx : -(gateIdx + 2);
+            for (int i = 0; i < subscriptions.Length; i++)
+            {
+                SubscriptionEntry entry = (SubscriptionEntry)subscriptions[i];
+                if (object.IsNullOrUndefined(entry) || !GraphEngine.IsChainedEntry(entry)
+                    || desc.GateIndices[entry.NodeIdx] != gateRef) continue;
+                GraphEngine.UnwireChainedSubscription(state, i);
+                if (GraphEngine.IsChainBranchLive(desc, state, entry))
+                    GraphEngine.WireChainedSubscription(state, entry, i);
+            }
+        }
+
+        /// <summary>
+        /// Unwires the chains of one gate side (<paramref name="gateRef"/>) as it is torn down, and
+        /// of both sides of every @if nested there: a nested chain is gated by its own @if, yet
+        /// sits in the branch whose sub-controls are about to be disposed.
+        /// </summary>
+        private static void UnwireGateBranchChains(GraphDescriptor desc, GraphState state, int gateRef)
+        {
+            NativeArray subscriptions = desc.Subscriptions;
+            if (object.IsNullOrUndefined(subscriptions) || object.IsNullOrUndefined(state.ChainListeners)) return;
+
+            for (int i = 0; i < subscriptions.Length; i++)
+            {
+                SubscriptionEntry entry = (SubscriptionEntry)subscriptions[i];
+                if (object.IsNullOrUndefined(entry) || !GraphEngine.IsChainedEntry(entry)
+                    || desc.GateIndices[entry.NodeIdx] != gateRef) continue;
+                GraphEngine.UnwireChainedSubscription(state, i);
+            }
+
+            // A gate node can carry its own index: it is the controller, not a nested @if.
+            for (int i = 0; i < desc.NodeCount; i++)
+            {
+                if (desc.GateIndices[i] != gateRef || i == gateRef
+                    || desc.NodeTypes[i] != GraphNodeType.Gate) continue;
+                GraphEngine.UnwireGateBranchChains(desc, state, i);
+                GraphEngine.UnwireGateBranchChains(desc, state, -(i + 2));
+            }
+        }
+
+        /// <summary>
+        /// Re-wires the chains of a graph whose subscriptions stayed on; gated chains are
+        /// deferred to the next evaluation pass (see <see cref="WireOrDeferChain"/>).
+        /// </summary>
+        private static void RewireChainedSubscriptions(GraphDescriptor desc, GraphState state)
+        {
+            NativeArray subscriptions = desc.Subscriptions;
+            if (!state.SubscriptionsActive || object.IsNullOrUndefined(subscriptions)) return;
+
+            for (int i = 0; i < subscriptions.Length; i++)
+            {
+                SubscriptionEntry entry = (SubscriptionEntry)subscriptions[i];
+                if (object.IsNullOrUndefined(entry) || !GraphEngine.IsChainedEntry(entry)) continue;
+                GraphEngine.UnwireChainedSubscription(state, i);
+                GraphEngine.WireOrDeferChain(desc, state, entry, i);
+            }
+        }
+
+        /// <summary>
         /// Wires PropertyChanged listeners for every hop of a chained property path. Entry
         /// <c>ChainParentGetters[k]</c> yields the object that owns <c>PathSegments[k]</c>, and a
         /// listener is attached to each for its segment. A change at any level re-targets the
@@ -2227,8 +2404,6 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             // so far where UnwireChainedSubscription finds them.
             NativeArray<ChainListenerHandle> handles = new NativeArray<ChainListenerHandle>(0);
             state.ChainListeners[entryIndex] = handles;
-            Action<INotifyPropertyChanged, string> callback =
-                GraphEngine.CreateChainCallback(state, entry, entryIndex);
 
             object dc = state.Sources[GraphSourceSlot.DataContext];
             object tp = state.Sources[GraphSourceSlot.TemplateParent];
@@ -2251,7 +2426,8 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     if (!object.IsNullOrUndefined(getOwner))
                         owner = getOwner(dc, tp);
                 }
-                GraphEngine.AttachChainListener(handles, owner, segments[k], callback);
+                GraphEngine.AttachChainListener(
+                    handles, owner, segments[k], GraphEngine.CreateChainCallback(state, entry, entryIndex, k));
             }
         }
 
@@ -2297,22 +2473,30 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         }
 
         /// <summary>
-        /// Creates the PropertyChanged callback for a chained subscription. On any hop change it
-        /// re-wires the chain (so a replaced mid-path object moves the deeper listeners onto the new
-        /// object), then marks the consuming node dirty and flushes. Built in a separate method so
-        /// each entry gets its own closure scope (NScript compiles C# locals as function-scoped vars).
+        /// Creates the PropertyChanged callback for hop <paramref name="segmentIndex"/> of a chained
+        /// subscription. An earlier hop's change re-wires the chain (a replaced mid-path object
+        /// moves the deeper listeners onto the new object); then the consuming node is marked
+        /// dirty and flushed. Each hop gets its own callback, so a linked notification (which
+        /// passes the source property's name) still says which hop fired. Built in a separate
+        /// method so each hop gets its own closure scope (NScript compiles C# locals as
+        /// function-scoped vars).
         /// </summary>
         private static Action<INotifyPropertyChanged, string> CreateChainCallback(
-            GraphState state, SubscriptionEntry entry, int entryIndex)
+            GraphState state, SubscriptionEntry entry, int entryIndex, int segmentIndex)
         {
             return delegate(INotifyPropertyChanged sender, string propName)
             {
                 if (state.Suspended) return;
+                // A notification already being dispatched still reaches a chain unwired meanwhile
+                // (its branch closed): rewiring it would read the closed branch's getters.
+                if (object.IsNullOrUndefined(state.ChainListeners)
+                    || object.IsNullOrUndefined(state.ChainListeners[entryIndex])) return;
 
                 // A leaf change moves no owner (owners are the path before the leaf), so the
                 // hops stay wired: re-wiring here would unhook and re-hook every row's
                 // listeners on each change of a shared model property.
-                if (!GraphEngine.IsChainLeafChange(state, entry, entryIndex, sender, propName))
+                if (segmentIndex != entry.PathSegments.Length - 1
+                    || !GraphEngine.IsLeafOwnerCurrent(state, entry, sender))
                 {
                     GraphEngine.UnwireChainedSubscription(state, entryIndex);
                     GraphEngine.WireChainedSubscription(state, entry, entryIndex);
@@ -2323,23 +2507,19 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         }
 
         /// <summary>
-        /// True when a chained subscription fired for its leaf hop only: the chain is fully
-        /// wired, the sender and property are the last hop's, and no earlier hop listens to
-        /// the same object and property (then the change could also move an owner).
+        /// True when the leaf listener's sender still owns the leaf. It catches a move nothing
+        /// announced: a plain hop (no listener, issue #279) replaced silently.
         /// </summary>
-        private static bool IsChainLeafChange(
-            GraphState state, SubscriptionEntry entry, int entryIndex,
-            INotifyPropertyChanged sender, string propName)
+        private static bool IsLeafOwnerCurrent(
+            GraphState state, SubscriptionEntry entry, INotifyPropertyChanged sender)
         {
-            if (string.IsNullOrEmpty(propName) || object.IsNullOrUndefined(state.ChainListeners)) return false;
-            NativeArray<ChainListenerHandle> handles = state.ChainListeners[entryIndex];
-            if (object.IsNullOrUndefined(handles) || handles.Length != entry.PathSegments.Length) return false;
-
-            int last = handles.Length - 1;
-            if (handles[last].Observable != sender || handles[last].PropertyName != propName) return false;
-            for (int k = 0; k < last; k++)
-                if (handles[k].Observable == sender && handles[k].PropertyName == propName) return false;
-            return true;
+            NativeArray<Func<object, object, object>> owners = entry.ChainParentGetters;
+            int leaf = entry.PathSegments.Length - 1;
+            if (object.IsNullOrUndefined(owners) || leaf >= owners.Length
+                || object.IsNullOrUndefined(owners[leaf])) return false;
+            object currentOwner = owners[leaf](
+                state.Sources[GraphSourceSlot.DataContext], state.Sources[GraphSourceSlot.TemplateParent]);
+            return currentOwner == (object)sender;
         }
 
         private static object GetCollectionItemSource(GraphState childState, int sourceSlot)
@@ -2525,6 +2705,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             Element root = (Element)state.GateElements[gateNodeIdx];
             if (!object.IsNullOrUndefined(root)) root.Remove();
             state.GateElements[gateNodeIdx] = null;
+            if (!object.IsNullOrUndefined(state.GateRenderedSides)) state.GateRenderedSides[gateNodeIdx] = 0;
 
             if (object.IsNullOrUndefined(state.GateExtraElements)) return;
             NativeArray<Element> extras = (NativeArray<Element>)state.GateExtraElements[gateNodeIdx];

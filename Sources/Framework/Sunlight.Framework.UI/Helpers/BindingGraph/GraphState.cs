@@ -35,6 +35,18 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// </summary>
         public NativeArray<NativeArray<ChainListenerHandle>> ChainListeners;
 
+        /// <summary>
+        /// Set when a chain inside an @if was left unwired because its gate had not been
+        /// evaluated for the current sources; the end of the evaluation pass wires it.
+        /// </summary>
+        public bool ChainWirePending;
+
+        /// <summary>
+        /// Set when a failed Flush scheduled a retry for <see cref="ChainWirePending"/> chains;
+        /// cleared when a Flush settles. Bounds the retries to one per failure streak.
+        /// </summary>
+        public bool ChainWireRetried;
+
         /// <summary>Number of active listeners (for cleanup iteration).</summary>
         public int ListenerCount;
 
@@ -55,6 +67,13 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
         /// <summary>Active cloned DOM element per Gate node (null for non-gate nodes).</summary>
         public NativeArray GateElements;
+
+        /// <summary>
+        /// Side of each gate whose branch is fully rendered: 1 for @if, 2 for @else, anything else
+        /// for none. Set once a branch is set up, cleared as its teardown starts, so a teardown
+        /// that throws does not leave a half-switched gate looking rendered to chain wiring.
+        /// </summary>
+        public NativeArray<int> GateRenderedSides;
 
         /// <summary>
         /// All top-level nodes of the active branch per Gate node, when the
@@ -155,6 +174,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             if (hasGates)
             {
                 this.GateElements = new NativeArray(n);
+                this.GateRenderedSides = new NativeArray<int>(n);
                 this.GateExtraElements = new NativeArray(n);
                 this.GateOpen = new NativeArray<bool>(n);
                 // All gates start open (true). Gate.Evaluate during initial push
