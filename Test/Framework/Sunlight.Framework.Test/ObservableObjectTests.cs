@@ -494,6 +494,28 @@ namespace Sunlight.Framework.Test
             obj.Fire("toString");
             obj.FireAll();
             assert.Equal(log.Text, "", "A removed toString listener stops running");
+
+            var p = log.Listener("p");
+            obj.AddPropertyChangedListener("IntProp", a);
+            obj.AddPropertyChangedListener("__proto__", p);
+            obj.Fire("__proto__");
+            assert.Equal(log.Text, "p:__proto__ ", "A __proto__ listener runs on a direct fire");
+
+            log.Text = "";
+            obj.FireAll();
+            assert.Equal(log.Text, "a:IntProp p:__proto__ ", "Fire-all reaches __proto__ like any other name, in add order");
+
+            obj.RemovePropertyChangedListener("__proto__", p);
+            log.Text = "";
+            obj.Fire("__proto__");
+            obj.FireAll();
+            assert.Equal(log.Text, "a:IntProp ", "A removed __proto__ listener stops running");
+
+            obj.AddPropertyChangedListener("StringProp", log.Listener("s"));
+            obj.AddPropertyChangedListener("__proto__", p);
+            log.Text = "";
+            obj.FireAll();
+            assert.Equal(log.Text, "a:IntProp s:StringProp p:__proto__ ", "The last removal dropped __proto__: re-adding puts it after newer names");
         }
 
         [Test]

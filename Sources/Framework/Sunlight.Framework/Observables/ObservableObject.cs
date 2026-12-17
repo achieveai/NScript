@@ -8,6 +8,7 @@ namespace Sunlight.Framework.Observables
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
 
     /// <summary>
     /// Definition for ObservableObject
@@ -17,8 +18,10 @@ namespace Sunlight.Framework.Observables
         /// <summary>
         /// Listeners per property name. A list, not a combined delegate, so adding and removing
         /// stay cheap when many rows listen to one property (#284).
+        /// A native Map, not a StringDictionary: any name is an own key, "toString" and
+        /// "__proto__" included.
         /// </summary>
-        private StringDictionary<PropertyListenerList> eventHandlers = null;
+        private object eventHandlers = null;
 
         /// <summary>
         /// The linked properties.
@@ -43,14 +46,14 @@ namespace Sunlight.Framework.Observables
 
             if (this.eventHandlers == null)
             {
-                this.eventHandlers = new StringDictionary<PropertyListenerList>();
+                this.eventHandlers = NewListenerTable();
             }
 
             PropertyListenerList listeners;
             if (!this.TryGetListeners(propertyName, out listeners))
             {
                 listeners = new PropertyListenerList();
-                this.eventHandlers[propertyName] = listeners;
+                SetListeners(this.eventHandlers, propertyName, listeners);
             }
 
             listeners.Add(callback);
@@ -76,25 +79,16 @@ namespace Sunlight.Framework.Observables
                 listeners.Remove(callback);
                 if (listeners.Count == 0)
                 {
-                    this.eventHandlers.Remove(propertyName);
+                    DeleteListeners(this.eventHandlers, propertyName);
                 }
             }
         }
 
-        /// <summary>
-        /// The listeners of <paramref name="propertyName"/>. StringDictionary also finds
-        /// Object.prototype members such as "toString", so a hit must be a listener list.
-        /// </summary>
+        /// <summary>The listeners of <paramref name="propertyName"/>, if it has any.</summary>
         private bool TryGetListeners(string propertyName, out PropertyListenerList listeners)
         {
-            if (this.eventHandlers.TryGetValue(propertyName, out listeners)
-                && listeners is PropertyListenerList)
-            {
-                return true;
-            }
-
-            listeners = null;
-            return false;
+            listeners = GetListeners(this.eventHandlers, propertyName);
+            return listeners != null;
         }
 
         /// <summary>
@@ -133,12 +127,13 @@ namespace Sunlight.Framework.Observables
         {
             if (this.eventHandlers != null)
             {
-                var keys = this.eventHandlers.Keys;
-                foreach (var key in keys)
+                // Names as of now; a list removed by an earlier listener is skipped.
+                NativeArray<string> keys = ListenerNames(this.eventHandlers);
+                for (int iKey = 0; iKey < keys.Length; iKey++)
                 {
-                    var value = this.eventHandlers[key];
-                    if (value != null)
-                    { value.Fire(this, key); }
+                    PropertyListenerList value;
+                    if (this.TryGetListeners(keys[iKey], out value))
+                    { value.Fire(this, keys[iKey]); }
                 }
             }
 
@@ -298,5 +293,20 @@ namespace Sunlight.Framework.Observables
 
             }
         }
+
+        [Script("return new window.Map();")]
+        private static extern object NewListenerTable();
+
+        [Script("return table.get(name) || null;")]
+        private static extern PropertyListenerList GetListeners(object table, string name);
+
+        [Script("table.set(name, listeners);")]
+        private static extern void SetListeners(object table, string name, PropertyListenerList listeners);
+
+        [Script("table[\"delete\"](name);")]
+        private static extern void DeleteListeners(object table, string name);
+
+        [Script("return Array.from(table.keys());")]
+        private static extern NativeArray<string> ListenerNames(object table);
     }
 }
