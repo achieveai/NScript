@@ -47,7 +47,7 @@
         [Script(@"
             var rv, funcs;
             if (b == null)
-                return a;
+                return a == null ? null : a;
             if (a == null)
                 return b;
             funcs = typeof a.funcs != ""undefined"" ? a.funcs.concat() : [a];

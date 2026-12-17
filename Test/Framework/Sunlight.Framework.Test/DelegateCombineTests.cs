@@ -29,7 +29,16 @@ namespace Sunlight.Framework.Test
 
             Action both = none;
             both += none;
-            assert.IsTrue(both == null, "null + null is null");
+            assert.StrictEqual<Action>(both, null, "null + null is null");
+
+            // An unwritten NativeArray slot is undefined in JS; the sum is still a real null.
+            var slots = new NativeArray<Action>(1);
+            Action unset = slots[0];
+            unset += none;
+            assert.StrictEqual<Action>(unset, null, "undefined + null is null");
+            Action unsetRight = none;
+            unsetRight += slots[0];
+            assert.StrictEqual<Action>(unsetRight, null, "null + undefined is null");
 
             Action removed = right;
             removed -= a;
