@@ -127,5 +127,13 @@ namespace RealScript
             if (db.Evt != null)
             { db.Evt = null; }
         }
+
+        public static bool CompareEvent(DelegateBlocks db, IntFunction handler)
+        {
+            if (db.Evt == null)
+            { return false; }
+
+            return db.Evt == handler || null != db.Evt && db.Evt != handler;
+        }
     }
 }
