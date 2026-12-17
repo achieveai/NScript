@@ -160,6 +160,10 @@ If you ship a Release-built framework, `Logger.Debug(...)` calls inside *your ap
 
 `string?` vs `string` is a compile-time hint. The emitter doesn't generate null-checks. Treat NRT as documentation; defensive checks are still on you for boundaries.
 
+### Delegates carry no delegate type
+
+A delegate is a plain JS function; a combined delegate (`a + b`) is a function over its list of callbacks. `==` and `!=` compare those callbacks in order, as C# does, but not the delegate type: `Action x = Foo; MyAction y = Foo;` gives `(Delegate)x == (Delegate)y` true, where C# says false because the types differ. Comparing two delegates of different types only happens through `System.Delegate`, so code that keeps its delegate types apart is unaffected.
+
 ### `Task` and `Promise` are the same runtime object
 
 NScript's `Task` is an `[ImportedType]` over JS `Promise`. `await task` and `await promise` are interchangeable. There is no separate scheduler — `Task.Run` doesn't fork a thread; it just defers via a microtask.
