@@ -69,6 +69,13 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         public NativeArray GateElements;
 
         /// <summary>
+        /// Side of each gate whose branch is fully rendered: 1 for @if, 2 for @else, anything else
+        /// for none. Set once a branch is set up, cleared as its teardown starts, so a teardown
+        /// that throws does not leave a half-switched gate looking rendered to chain wiring.
+        /// </summary>
+        public NativeArray<int> GateRenderedSides;
+
+        /// <summary>
         /// All top-level nodes of the active branch per Gate node, when the
         /// branch template has more than one (e.g. a void root element followed
         /// by its event marker span). Null when the branch is a single element.
@@ -167,6 +174,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             if (hasGates)
             {
                 this.GateElements = new NativeArray(n);
+                this.GateRenderedSides = new NativeArray<int>(n);
                 this.GateExtraElements = new NativeArray(n);
                 this.GateOpen = new NativeArray<bool>(n);
                 // All gates start open (true). Gate.Evaluate during initial push

@@ -80,6 +80,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                                     // Only after both scans above: they read the branch by marker
                                     // position and data-ns-subctl index and must not see caller content.
                                     GraphEngine.PlaceGateBranchProjections(state, i);
+                                    state.GateRenderedSides[i] = gateIsOpen ? 1 : 2;
                                     GraphEngine.WireGateBranchChains(desc, state, i, gateIsOpen);
                                 }
                             }
@@ -283,6 +284,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                                         // Only after both scans above: they read the branch by marker
                                         // position and data-ns-subctl index and must not see caller content.
                                         GraphEngine.PlaceGateBranchProjections(state, i);
+                                        state.GateRenderedSides[i] = gateIsOpen ? 1 : 2;
                                         GraphEngine.WireGateBranchChains(desc, state, i, gateIsOpen);
                                     }
                                 }
@@ -831,6 +833,8 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         private static void TearDownGateBranch(
             GraphDescriptor desc, GraphState state, GateTargetInfo gateInfo, int gateIdx, bool wasOpen)
         {
+            // No side counts as rendered from here on, even if a step below throws.
+            state.GateRenderedSides[gateIdx] = 0;
             // Chains first: a sub-control that notifies a shared leaf while disposing must not
             // reach this branch's owner getters, which may throw once the gate is closed.
             GraphEngine.UnwireGateBranchChains(desc, state, wasOpen ? gateIdx : -(gateIdx + 2));
@@ -2300,17 +2304,16 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
         /// <summary>
         /// True when the entry's node is ungated, or its @if (or @else) side is the one rendered.
-        /// Gates start open before their first evaluation, so the rendered branch element, not
-        /// <c>GateOpen</c> alone, says whether the side is live.
+        /// Reads the rendered side, not <c>GateOpen</c>: gates start open before their first
+        /// evaluation, and a teardown that throws leaves the gate switched with no branch rendered.
         /// </summary>
         private static bool IsChainBranchLive(GraphDescriptor desc, GraphState state, SubscriptionEntry entry)
         {
             int gateRef = desc.GateIndices[entry.NodeIdx];
             if (gateRef == -1) return true;
             int gate = gateRef >= 0 ? gateRef : -(gateRef + 2);
-            if (object.IsNullOrUndefined(state.GateElements)
-                || object.IsNullOrUndefined(state.GateElements[gate])) return false;
-            return gateRef >= 0 ? state.GateOpen[gate] : !state.GateOpen[gate];
+            if (object.IsNullOrUndefined(state.GateRenderedSides)) return false;
+            return state.GateRenderedSides[gate] == (gateRef >= 0 ? 1 : 2);
         }
 
         /// <summary>
@@ -2702,6 +2705,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             Element root = (Element)state.GateElements[gateNodeIdx];
             if (!object.IsNullOrUndefined(root)) root.Remove();
             state.GateElements[gateNodeIdx] = null;
+            if (!object.IsNullOrUndefined(state.GateRenderedSides)) state.GateRenderedSides[gateNodeIdx] = 0;
 
             if (object.IsNullOrUndefined(state.GateExtraElements)) return;
             NativeArray<Element> extras = (NativeArray<Element>)state.GateExtraElements[gateNodeIdx];

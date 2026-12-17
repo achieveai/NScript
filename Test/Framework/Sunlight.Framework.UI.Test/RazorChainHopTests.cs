@@ -127,6 +127,26 @@ namespace Sunlight.Framework.UI.Test
             this.other = value;
         }
 
+        /// <summary>When set, reading Boom throws: a node that keeps failing every Flush.</summary>
+        public bool BoomThrows;
+
+        public int BoomReads;
+
+        public string Boom
+        {
+            get
+            {
+                this.BoomReads++;
+                if (this.BoomThrows) throw new Exception("boom getter");
+                return "ok";
+            }
+        }
+
+        public void RaiseBoom()
+        {
+            this.FirePropertyChanged("Boom");
+        }
+
         public ChainHolder Holder
         {
             get
@@ -333,6 +353,18 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopTwoGates.skin.cshtml")]
         public static Skin RazorChainHopTwoGates
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopDisposeThrowGate.skin.cshtml")]
+        public static Skin RazorChainHopDisposeThrowGate
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainHopBoom.skin.cshtml")]
+        public static Skin RazorChainHopBoom
         {
             get { return null; }
         }
@@ -1041,6 +1073,86 @@ namespace Sunlight.Framework.UI.Test
             other.Label = "dos!";
             assert.Equal("two!|dos!", Text(control.Element, ".gated") + "|" + Text(control.Element, ".other"),
                 "Leaf changes render after the retry");
+        }
+
+        [Test]
+        public static void TestRetryAfterAThrowingTeardownDoesNotWireTheUnrenderedElse(Assert assert)
+        {
+            var first = NewTwoGateHost(NewState("one"), NewState("uno"), "dispose-boom-chain");
+            var control = MountControl(first, RazorChainHopTemplates.RazorChainHopDisposeThrowGate);
+            assert.Equal("one", Text(control.Element, ".gated"), "The @if side renders at mount");
+
+            var label = NewState("two");
+            var other = NewState("dos");
+            var second = NewTwoGateHost(label, other, "two");
+            second.Show = false;
+            int throwsLeft = FuDisposeThrowControl.DisposeThrowsLeft;
+            FuDisposeThrowControl.DisposeThrowsLeft = 1;
+            string swapError = null;
+            try
+            {
+                control.DataContext = second;
+            }
+            catch (Exception ex)
+            {
+                swapError = ex.Message;
+            }
+            finally
+            {
+                FuDisposeThrowControl.DisposeThrowsLeft = throwsLeft;
+            }
+            assert.IsTrue(swapError != null && swapError.IndexOf("dispose boom") >= 0,
+                "The @if side's teardown throws while the gate closes");
+
+            GraphFlushCoordinator.FlushNow();
+            assert.Equal("<missing>", Text(control.Element, ".other"), "The @else side was never rendered");
+            assert.Equal(0, other.LiveListeners, "The retry does not wire the unrendered @else chain");
+            assert.Equal(0, label.LiveListeners, "The closed @if chain stays unwired");
+        }
+
+        [Test]
+        public static void TestANodeThatKeepsThrowingGetsOneRetryUntilAFlushSettles(Assert assert)
+        {
+            var first = NewTwoGateHost(NewState("one"), NewState("uno"), "one");
+            var control = MountControl(first, RazorChainHopTemplates.RazorChainHopBoom);
+
+            var label = NewState("two");
+            var second = NewTwoGateHost(label, NewState("dos"), "two");
+            second.BoomThrows = true;
+            string swapError = null;
+            try
+            {
+                control.DataContext = second;
+            }
+            catch (Exception ex)
+            {
+                swapError = ex.Message;
+            }
+            assert.IsTrue(swapError != null && swapError.IndexOf("boom getter") >= 0, "The swap's flush throws");
+
+            // The test timer runs the scheduled retry inline; FlushNow runs it when it is queued.
+            GraphFlushCoordinator.FlushNow();
+            assert.Equal(2, second.BoomReads, "The swap's read plus exactly one retry");
+            GraphFlushCoordinator.FlushNow();
+            assert.Equal(2, second.BoomReads, "The failed retry scheduled no further retry");
+            assert.Equal(0, label.LiveListeners, "No flush settled, so the gated chain is still unwired");
+
+            second.BoomThrows = false;
+            second.RaiseBoom();
+            assert.Equal("ok", Text(control.Element, ".boom"), "A later change settles the flush");
+            assert.Equal(1, label.LiveListeners, "The settled flush wires the pending chain");
+
+            var third = NewTwoGateHost(NewState("three"), NewState("tres"), "three");
+            third.BoomThrows = true;
+            try
+            {
+                control.DataContext = third;
+            }
+            catch (Exception)
+            {
+            }
+            GraphFlushCoordinator.FlushNow();
+            assert.Equal(2, third.BoomReads, "After a settled flush, a new failure gets its retry again");
         }
 
         private static UISkinableElement MountControl(object model, Skin skin)
