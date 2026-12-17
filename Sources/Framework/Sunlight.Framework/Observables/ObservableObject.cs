@@ -8,6 +8,7 @@ namespace Sunlight.Framework.Observables
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
 
     /// <summary>
     /// Definition for ObservableObject
@@ -15,9 +16,12 @@ namespace Sunlight.Framework.Observables
     public abstract class ObservableObject : INotifyPropertyChanged
     {
         /// <summary>
-        /// Collection of event handlers
+        /// Listeners per property name. A list, not a combined delegate, so adding and removing
+        /// stay cheap when many rows listen to one property (#284).
+        /// A native Map, not a StringDictionary: any name is an own key, "toString" and
+        /// "__proto__" included.
         /// </summary>
-        private StringDictionary<Action<INotifyPropertyChanged, string>> eventHandlers = null;
+        private object eventHandlers = null;
 
         /// <summary>
         /// The linked properties.
@@ -35,23 +39,24 @@ namespace Sunlight.Framework.Observables
             string propertyName,
             Action<INotifyPropertyChanged, string> callback)
         {
-            Action<INotifyPropertyChanged, string> cb;
+            if (callback == null)
+            {
+                return;
+            }
 
             if (this.eventHandlers == null)
             {
-                this.eventHandlers = new StringDictionary<Action<INotifyPropertyChanged, string>>();
+                this.eventHandlers = NewListenerTable();
             }
 
-            if (!this.eventHandlers.TryGetValue(propertyName, out cb))
+            PropertyListenerList listeners;
+            if (!this.TryGetListeners(propertyName, out listeners))
             {
-                cb = callback;
-            }
-            else
-            {
-                cb += callback;
+                listeners = new PropertyListenerList();
+                SetListeners(this.eventHandlers, propertyName, listeners);
             }
 
-            this.eventHandlers[propertyName] = cb;
+            listeners.Add(callback);
         }
 
         /// <summary>
@@ -68,19 +73,22 @@ namespace Sunlight.Framework.Observables
                 return;
             }
 
-            Action<INotifyPropertyChanged, string> cb;
-            if (this.eventHandlers.TryGetValue(propertyName, out cb))
+            PropertyListenerList listeners;
+            if (this.TryGetListeners(propertyName, out listeners))
             {
-                cb = (Action<INotifyPropertyChanged, string>)Delegate.Remove(cb, callback);
-                if (cb != null)
+                listeners.Remove(callback);
+                if (listeners.Count == 0)
                 {
-                    this.eventHandlers[propertyName] = cb;
-                }
-                else
-                {
-                    this.eventHandlers.Remove(propertyName);
+                    DeleteListeners(this.eventHandlers, propertyName);
                 }
             }
+        }
+
+        /// <summary>The listeners of <paramref name="propertyName"/>, if it has any.</summary>
+        private bool TryGetListeners(string propertyName, out PropertyListenerList listeners)
+        {
+            listeners = GetListeners(this.eventHandlers, propertyName);
+            return listeners != null;
         }
 
         /// <summary>
@@ -119,12 +127,13 @@ namespace Sunlight.Framework.Observables
         {
             if (this.eventHandlers != null)
             {
-                var keys = this.eventHandlers.Keys;
-                foreach (var key in keys)
+                // Names as of now; a list removed by an earlier listener is skipped.
+                NativeArray<string> keys = ListenerNames(this.eventHandlers);
+                for (int iKey = 0; iKey < keys.Length; iKey++)
                 {
-                    var value = this.eventHandlers[key];
-                    if (value != null)
-                    { value(this, key); }
+                    PropertyListenerList value;
+                    if (this.TryGetListeners(keys[iKey], out value))
+                    { value.Fire(this, keys[iKey]); }
                 }
             }
 
@@ -141,10 +150,10 @@ namespace Sunlight.Framework.Observables
         {
             if (this.eventHandlers != null)
             {
-                Action<INotifyPropertyChanged, string> cb;
-                if (this.eventHandlers.TryGetValue(propertyName, out cb))
+                PropertyListenerList listeners;
+                if (this.TryGetListeners(propertyName, out listeners))
                 {
-                    cb(this, propertyName);
+                    listeners.Fire(this, propertyName);
                 }
 
                 if (this.linkedProperties != null)
@@ -154,9 +163,9 @@ namespace Sunlight.Framework.Observables
                     {
                         for (int iProp = 0; iProp < linkedProperties.Count; iProp++)
                         {
-                            if (this.eventHandlers.TryGetValue(linkedProperties[iProp], out cb))
+                            if (this.TryGetListeners(linkedProperties[iProp], out listeners))
                             {
-                                cb(this, propertyName);
+                                listeners.Fire(this, propertyName);
                             }
                         }
                     }
@@ -246,14 +255,14 @@ namespace Sunlight.Framework.Observables
         {
             if (this.eventHandlers != null)
             {
-                Action<INotifyPropertyChanged, string> cb;
+                PropertyListenerList listeners;
 
                 for (int iProp = 0; iProp < propertyNames.Length; iProp++)
                 {
                     string propertyName = propertyNames[iProp];
-                    if (this.eventHandlers.TryGetValue(propertyName, out cb))
+                    if (this.TryGetListeners(propertyName, out listeners))
                     {
-                        cb(this, propertyName);
+                        listeners.Fire(this, propertyName);
                     }
                 }
 
@@ -267,9 +276,9 @@ namespace Sunlight.Framework.Observables
                         {
                             for (int jProp = 0; jProp < linkedProperties.Count; jProp++)
                             {
-                                if (this.eventHandlers.TryGetValue(linkedProperties[jProp], out cb))
+                                if (this.TryGetListeners(linkedProperties[jProp], out listeners))
                                 {
-                                    cb(this, propertyName);
+                                    listeners.Fire(this, propertyName);
                                 }
                             }
                         }
@@ -284,5 +293,20 @@ namespace Sunlight.Framework.Observables
 
             }
         }
+
+        [Script("return new window.Map();")]
+        private static extern object NewListenerTable();
+
+        [Script("return table.get(name) || null;")]
+        private static extern PropertyListenerList GetListeners(object table, string name);
+
+        [Script("table.set(name, listeners);")]
+        private static extern void SetListeners(object table, string name, PropertyListenerList listeners);
+
+        [Script("table[\"delete\"](name);")]
+        private static extern void DeleteListeners(object table, string name);
+
+        [Script("return Array.from(table.keys());")]
+        private static extern NativeArray<string> ListenerNames(object table);
     }
 }
