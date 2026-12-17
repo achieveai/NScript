@@ -15,9 +15,10 @@ namespace Sunlight.Framework.Observables
     public abstract class ObservableObject : INotifyPropertyChanged
     {
         /// <summary>
-        /// Collection of event handlers
+        /// Listeners per property name. A list, not a combined delegate, so adding and removing
+        /// stay cheap when many rows listen to one property (#284).
         /// </summary>
-        private StringDictionary<Action<INotifyPropertyChanged, string>> eventHandlers = null;
+        private StringDictionary<PropertyListenerList> eventHandlers = null;
 
         /// <summary>
         /// The linked properties.
@@ -35,23 +36,24 @@ namespace Sunlight.Framework.Observables
             string propertyName,
             Action<INotifyPropertyChanged, string> callback)
         {
-            Action<INotifyPropertyChanged, string> cb;
+            if (callback == null)
+            {
+                return;
+            }
 
             if (this.eventHandlers == null)
             {
-                this.eventHandlers = new StringDictionary<Action<INotifyPropertyChanged, string>>();
+                this.eventHandlers = new StringDictionary<PropertyListenerList>();
             }
 
-            if (!this.eventHandlers.TryGetValue(propertyName, out cb))
+            PropertyListenerList listeners;
+            if (!this.eventHandlers.TryGetValue(propertyName, out listeners))
             {
-                cb = callback;
-            }
-            else
-            {
-                cb += callback;
+                listeners = new PropertyListenerList();
+                this.eventHandlers[propertyName] = listeners;
             }
 
-            this.eventHandlers[propertyName] = cb;
+            listeners.Add(callback);
         }
 
         /// <summary>
@@ -68,15 +70,11 @@ namespace Sunlight.Framework.Observables
                 return;
             }
 
-            Action<INotifyPropertyChanged, string> cb;
-            if (this.eventHandlers.TryGetValue(propertyName, out cb))
+            PropertyListenerList listeners;
+            if (this.eventHandlers.TryGetValue(propertyName, out listeners))
             {
-                cb = (Action<INotifyPropertyChanged, string>)Delegate.Remove(cb, callback);
-                if (cb != null)
-                {
-                    this.eventHandlers[propertyName] = cb;
-                }
-                else
+                listeners.Remove(callback);
+                if (listeners.Count == 0)
                 {
                     this.eventHandlers.Remove(propertyName);
                 }
@@ -124,7 +122,7 @@ namespace Sunlight.Framework.Observables
                 {
                     var value = this.eventHandlers[key];
                     if (value != null)
-                    { value(this, key); }
+                    { value.Fire(this, key); }
                 }
             }
 
@@ -141,10 +139,10 @@ namespace Sunlight.Framework.Observables
         {
             if (this.eventHandlers != null)
             {
-                Action<INotifyPropertyChanged, string> cb;
-                if (this.eventHandlers.TryGetValue(propertyName, out cb))
+                PropertyListenerList listeners;
+                if (this.eventHandlers.TryGetValue(propertyName, out listeners))
                 {
-                    cb(this, propertyName);
+                    listeners.Fire(this, propertyName);
                 }
 
                 if (this.linkedProperties != null)
@@ -154,9 +152,9 @@ namespace Sunlight.Framework.Observables
                     {
                         for (int iProp = 0; iProp < linkedProperties.Count; iProp++)
                         {
-                            if (this.eventHandlers.TryGetValue(linkedProperties[iProp], out cb))
+                            if (this.eventHandlers.TryGetValue(linkedProperties[iProp], out listeners))
                             {
-                                cb(this, propertyName);
+                                listeners.Fire(this, propertyName);
                             }
                         }
                     }
@@ -246,14 +244,14 @@ namespace Sunlight.Framework.Observables
         {
             if (this.eventHandlers != null)
             {
-                Action<INotifyPropertyChanged, string> cb;
+                PropertyListenerList listeners;
 
                 for (int iProp = 0; iProp < propertyNames.Length; iProp++)
                 {
                     string propertyName = propertyNames[iProp];
-                    if (this.eventHandlers.TryGetValue(propertyName, out cb))
+                    if (this.eventHandlers.TryGetValue(propertyName, out listeners))
                     {
-                        cb(this, propertyName);
+                        listeners.Fire(this, propertyName);
                     }
                 }
 
@@ -267,9 +265,9 @@ namespace Sunlight.Framework.Observables
                         {
                             for (int jProp = 0; jProp < linkedProperties.Count; jProp++)
                             {
-                                if (this.eventHandlers.TryGetValue(linkedProperties[jProp], out cb))
+                                if (this.eventHandlers.TryGetValue(linkedProperties[jProp], out listeners))
                                 {
-                                    cb(this, propertyName);
+                                    listeners.Fire(this, propertyName);
                                 }
                             }
                         }

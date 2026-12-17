@@ -1,0 +1,92 @@
+namespace Sunlight.Framework.Test
+{
+    using System;
+    using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
+    using Sunlight.Framework.Observables;
+    using SunlightUnit;
+
+    /// <summary>
+    /// Many rows listening to one shared property: each row adds a listener on mount and
+    /// removes it on retire. bench-listeners.mjs sets window.listenerBenchSizes to time it;
+    /// otherwise this runs once at a small size as a correctness check.
+    /// </summary>
+    [TestFixture]
+    public class ObservableListenerScaleTests
+    {
+        private class SharedLeaf : ObservableObject
+        {
+            private int value;
+
+            public int Value
+            {
+                get { return this.value; }
+
+                set
+                {
+                    this.value = value;
+                    this.FirePropertyChanged("Value");
+                }
+            }
+        }
+
+        [Script("return window.listenerBenchSizes || null;")]
+        private static extern NativeArray<int> BenchSizes();
+
+        [Script("(window.listenerBenchResults = window.listenerBenchResults || []).push(result);")]
+        private static extern void Report(string result);
+
+        [Script("return window.performance.now();")]
+        private static extern double Now();
+
+        [Test]
+        public static void RowsMountAndRetireOnASharedProperty(Assert assert)
+        {
+            NativeArray<int> sizes = BenchSizes();
+            if (sizes == null)
+            {
+                sizes = new NativeArray<int>(0);
+                sizes.Push(2000);
+            }
+
+            for (int s = 0; s < sizes.Length; s++)
+            {
+                int count = sizes[s];
+                var leaf = new SharedLeaf();
+                int calls = 0;
+                var rows = new List<Action<INotifyPropertyChanged, string>>();
+                for (int i = 0; i < count; i++)
+                {
+                    rows.Add((sender, propName) => calls++);
+                }
+
+                double start = Now();
+                for (int i = 0; i < count; i++)
+                {
+                    leaf.AddPropertyChangedListener("Value", rows[i]);
+                }
+
+                double mounted = Now();
+                leaf.Value = 1;
+                assert.Equal(calls, count, "Every mounted row hears the shared property, N=" + count);
+
+                // Rows retire oldest first, as a list clear or a scroll-away does.
+                double retireStart = Now();
+                for (int i = 0; i < count; i++)
+                {
+                    leaf.RemovePropertyChangedListener("Value", rows[i]);
+                }
+
+                double retired = Now();
+                calls = 0;
+                leaf.Value = 2;
+                assert.Equal(calls, 0, "No retired row hears the shared property, N=" + count);
+
+                Report(
+                    "{\"n\":" + count
+                    + ",\"mountMs\":" + (mounted - start)
+                    + ",\"retireMs\":" + (retired - retireStart) + "}");
+            }
+        }
+    }
+}

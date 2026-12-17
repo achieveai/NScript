@@ -76,6 +76,42 @@ namespace Sunlight.Framework.Test
 
             [AutoFire]
             public List<int> GenericProp { get; set; }
+
+            public void LinkProperty(string sourceProperty, string otherProperty)
+            {
+                this.AddLinkedProperty(sourceProperty, otherProperty);
+            }
+
+            public void Fire(string propertyName)
+            {
+                this.FirePropertyChanged(propertyName);
+            }
+
+            public void FireMany(string propertyName1, string propertyName2, string propertyName3, string propertyName4, string propertyName5, string propertyName6)
+            {
+                this.FirePropertyChanged(propertyName1, propertyName2, propertyName3, propertyName4, propertyName5, propertyName6);
+            }
+
+            public void FireAll()
+            {
+                this.FireAllPropertiesChanged();
+            }
+
+            public void Clear()
+            {
+                this.ClearListeners();
+            }
+        }
+
+        /// <summary>Accumulates listener calls so a test can assert their order.</summary>
+        private class CallLog
+        {
+            public string Text = "";
+
+            public Action<INotifyPropertyChanged, string> Listener(string name)
+            {
+                return (sender, propName) => this.Text += name + ":" + propName + " ";
+            }
         }
 
         [Test]
@@ -215,6 +251,220 @@ namespace Sunlight.Framework.Test
 
             observableObject.IntProp = 1;
             assert.IsTrue(!changed, "Auto fire change callback not called.");
+        }
+
+        [Test]
+        public static void ListenersFireInAddOrderAndRemoveTakesTheLastDuplicate(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            var a = log.Listener("a");
+            var b = log.Listener("b");
+
+            obj.AddPropertyChangedListener("IntProp", a);
+            obj.AddPropertyChangedListener("IntProp", b);
+            obj.AddPropertyChangedListener("IntProp", a);
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "a:IntProp b:IntProp a:IntProp ", "Listeners run in the order they were added, duplicates included");
+
+            obj.RemovePropertyChangedListener("IntProp", a);
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "a:IntProp b:IntProp ", "Removing a duplicate removes its last occurrence");
+
+            obj.RemovePropertyChangedListener("IntProp", log.Listener("never added"));
+            obj.RemovePropertyChangedListener("StringProp", a);
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "a:IntProp b:IntProp ", "Removing an unknown listener or property changes nothing");
+
+            obj.RemovePropertyChangedListener("IntProp", a);
+            obj.RemovePropertyChangedListener("IntProp", b);
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "", "No listener runs once all are removed");
+
+            obj.AddPropertyChangedListener("IntProp", b);
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "b:IntProp ", "A property listens again after its list emptied");
+        }
+
+        [Test]
+        public static void AFireUsesTheListenersPresentWhenItStarted(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            var late = log.Listener("late");
+            var second = log.Listener("second");
+            bool mutate = true;
+            Action<INotifyPropertyChanged, string> first = (sender, propName) =>
+            {
+                log.Text += "first:" + propName + " ";
+                if (mutate)
+                {
+                    mutate = false;
+                    obj.AddPropertyChangedListener("IntProp", late);
+                    obj.RemovePropertyChangedListener("IntProp", second);
+                }
+            };
+
+            obj.AddPropertyChangedListener("IntProp", first);
+            obj.AddPropertyChangedListener("IntProp", second);
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "first:IntProp second:IntProp ", "A listener added mid-fire waits; one removed mid-fire still runs this fire");
+
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "first:IntProp late:IntProp ", "The next fire sees both changes");
+        }
+
+        [Test]
+        public static void AReentrantFireSeesChangesMadeBeforeIt(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            var added = log.Listener("added");
+            int depth = 0;
+            Action<INotifyPropertyChanged, string> outer = (sender, propName) =>
+            {
+                log.Text += "outer" + depth + " ";
+                if (depth == 0)
+                {
+                    depth = 1;
+                    obj.AddPropertyChangedListener("IntProp", added);
+                    obj.Fire("IntProp");
+                    depth = 2;
+                }
+            };
+
+            obj.AddPropertyChangedListener("IntProp", outer);
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "outer0 outer1 added:IntProp ", "The inner fire runs the listener added before it; the outer one does not");
+
+            log.Text = "";
+            obj.RemovePropertyChangedListener("IntProp", added);
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "outer2 ", "Changes after a nested fire still apply");
+        }
+
+        [Test]
+        public static void AThrowingListenerStopsTheFireButNotLaterFires(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            var after = log.Listener("after");
+            var added = log.Listener("added");
+            Action<INotifyPropertyChanged, string> thrower = (sender, propName) =>
+            {
+                log.Text += "throw ";
+                throw new Exception("listener failed");
+            };
+
+            obj.AddPropertyChangedListener("IntProp", thrower);
+            obj.AddPropertyChangedListener("IntProp", after);
+            bool threw = false;
+            try
+            {
+                obj.Fire("IntProp");
+            }
+            catch (Exception)
+            {
+                threw = true;
+            }
+
+            assert.IsTrue(threw, "The listener's exception reaches the caller");
+            assert.Equal(log.Text, "throw ", "Listeners after the throwing one do not run");
+
+            obj.RemovePropertyChangedListener("IntProp", thrower);
+            obj.AddPropertyChangedListener("IntProp", added);
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "after:IntProp added:IntProp ", "Add and remove work normally after the failed fire");
+        }
+
+        [Test]
+        public static void LinkedAndMultiPropertyFiresReachTheRightListeners(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            obj.LinkProperty("IntProp", "Total");
+            obj.AddPropertyChangedListener("IntProp", log.Listener("int"));
+            obj.AddPropertyChangedListener("Total", log.Listener("total"));
+            obj.AddPropertyChangedListener("StringProp", log.Listener("str"));
+
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "int:IntProp total:IntProp ", "A linked listener runs after the source, with the source's name");
+
+            log.Text = "";
+            obj.FireMany("StringProp", "IntProp", "Nobody", "StringProp", "Total", "Nobody");
+            assert.Equal(
+                log.Text,
+                "str:StringProp int:IntProp str:StringProp total:Total total:IntProp ",
+                "A many-name fire runs direct listeners in name order, then linked ones");
+
+            log.Text = "";
+            obj.FireAll();
+            assert.Equal(log.Text, "int:IntProp total:Total str:StringProp ", "Fire-all runs every property's listeners with its own name");
+
+            obj.Clear();
+            log.Text = "";
+            obj.Fire("IntProp");
+            obj.FireAll();
+            assert.Equal(log.Text, "", "Cleared listeners never run");
+        }
+
+        [Test]
+        public static void ManyListenersSurviveScatteredRemoval(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            int count = 3000;
+            var listeners = new List<Action<INotifyPropertyChanged, string>>();
+            string expected = "";
+            string seen = "";
+            for (int i = 0; i < count; i++)
+            {
+                int id = i;
+                listeners.Add((sender, propName) => seen += id + ",");
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                obj.AddPropertyChangedListener("IntProp", listeners[i]);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                if (i % 3 != 2)
+                {
+                    obj.RemovePropertyChangedListener("IntProp", listeners[i]);
+                }
+                else
+                {
+                    expected += i + ",";
+                }
+            }
+
+            obj.Fire("IntProp");
+            assert.Equal(seen, expected, "Only the kept listeners run, in their original order");
+
+            for (int i = 0; i < count; i += 3)
+            {
+                obj.AddPropertyChangedListener("IntProp", listeners[i]);
+                expected += i + ",";
+            }
+
+            seen = "";
+            obj.Fire("IntProp");
+            assert.Equal(seen, expected, "Re-added listeners run after the kept ones");
+
+            for (int i = count - 1; i >= 0; i--)
+            {
+                obj.RemovePropertyChangedListener("IntProp", listeners[i]);
+            }
+
+            seen = "";
+            obj.Fire("IntProp");
+            assert.Equal(seen, "", "Removing every listener leaves none");
         }
     }
 }
