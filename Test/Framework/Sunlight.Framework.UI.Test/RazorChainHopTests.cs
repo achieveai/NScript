@@ -1105,6 +1105,9 @@ namespace Sunlight.Framework.UI.Test
                 "The @if side's teardown throws while the gate closes");
 
             GraphFlushCoordinator.FlushNow();
+            // A retry that saw the half-switched @if side as live would read Holder (Show is false);
+            // the coordinator only logs that throw, so count the reads.
+            assert.Equal(0, second.HolderReads, "The retry does not read the closed @if side's getters");
             assert.Equal("<missing>", Text(control.Element, ".other"), "The @else side was never rendered");
             assert.Equal(0, other.LiveListeners, "The retry does not wire the unrendered @else chain");
             assert.Equal(0, label.LiveListeners, "The closed @if chain stays unwired");
