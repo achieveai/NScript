@@ -12,8 +12,13 @@
 
         protected extern Delegate(Type target, string method);
 
+        /// <summary>
+        /// C# delegate equality: the same function, or combined delegates with the same callbacks in
+        /// the same order. The compiler calls this for every delegate == and != except a comparison
+        /// with a constant null (#290).
+        /// </summary>
         [Script(@"
-            var i, j, idx, fullMatch, leftArr, rightArr;
+            var j, leftArr, rightArr;
             if (left == right)
                 return true;
             if (!left || !right)
@@ -27,7 +32,7 @@
                 rightArr = right.funcs;
                 if (leftArr.length != rightArr.length) return false;
                 for(j = 0; j < leftArr.length; ++j) {
-                    if (leftArr[i + j] != rightArr[j]) {
+                    if (leftArr[j] != rightArr[j]) {
                         return false;
                     }
                 }

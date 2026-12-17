@@ -252,6 +252,7 @@
     <EmbeddedResource Include="MethodConverterTests\CompilerGeneratedStuff\SetAutoProperty.static.js" />
     <EmbeddedResource Include="MethodConverterTests\CompilerGeneratedStuff\TestEventAddRemove.static.js" />
     <EmbeddedResource Include="MethodConverterTests\DelegateConverters\InstanceReferencingDelegate.js" />
+    <EmbeddedResource Include="MethodConverterTests\DelegateConverters\CompareEvent.js" />
     <EmbeddedResource Include="MethodConverterTests\DelegateConverters\InstanceReferencingDelegate.static.js" />
     <EmbeddedResource Include="MethodConverterTests\DupInstructionConverters\FunctionCallWithInlineAssignment.static.js" />
     <EmbeddedResource Include="MethodConverterTests\DupInstructionConverters\InlineOpAssignment.static.js" />

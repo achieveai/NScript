@@ -379,6 +379,18 @@
             }
 
             var nscriptOp = GetNScriptOperator(op);
+            if (typeMask == BinaryOperatorKind.Delegate
+                && (nscriptOp == CLR.AST.BinaryOperator.Equals || nscriptOp == CLR.AST.BinaryOperator.NotEquals)
+                && DelegateEqualityMethod(nscriptOp, node, arg) is { } delegateEquality)
+            {
+                return UserDefinedBinaryOperator(
+                    node,
+                    arg,
+                    delegateEquality,
+                    op & (BinaryOperatorKind.OpMask | BinaryOperatorKind.Logical),
+                    isLifted);
+            }
+
             if (typeMask <= BinaryOperatorKind.Bool
                 || typeMask == BinaryOperatorKind.Enum
                 || typeMask == BinaryOperatorKind.Delegate
@@ -404,6 +416,28 @@
             {
                 throw new NotImplementedException();
             }
+        }
+
+        /// <summary>
+        /// C# delegate <c>==</c>/<c>!=</c> compares invocation lists, so two separately built
+        /// <c>a + b</c> are equal; JS <c>==</c> only matches the same object. Returns System.Delegate's
+        /// operator for such a comparison (#290), or null to keep plain JS: when either side is a
+        /// constant null, as in <c>handler != null</c>, a reference check is already exact.
+        /// </summary>
+        private static MethodSymbol DelegateEqualityMethod(
+            CLR.AST.BinaryOperator nscriptOp,
+            BoundBinaryOperator node,
+            SerializationContext arg)
+        {
+            if (node.Left.ConstantValueOpt?.IsNull == true || node.Right.ConstantValueOpt?.IsNull == true)
+            {
+                return null;
+            }
+
+            return arg.Compilation.GetSpecialType(SpecialType.System_Delegate)
+                .GetMembers(nscriptOp == CLR.AST.BinaryOperator.Equals ? "op_Equality" : "op_Inequality")
+                .OfType<MethodSymbol>()
+                .FirstOrDefault(m => m.ParameterCount == 2);
         }
 
         private AstBase UserDefinedBinaryOperator(
