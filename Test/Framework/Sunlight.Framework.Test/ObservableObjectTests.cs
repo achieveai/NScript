@@ -110,7 +110,7 @@ namespace Sunlight.Framework.Test
 
             public Action<INotifyPropertyChanged, string> Listener(string name)
             {
-                return (sender, propName) => this.Text += name + ":" + propName + " ";
+                return (sender, propName) => this.Text += name + ":" + (propName == null ? "(null)" : propName) + " ";
             }
         }
 
@@ -465,6 +465,196 @@ namespace Sunlight.Framework.Test
             seen = "";
             obj.Fire("IntProp");
             assert.Equal(seen, "", "Removing every listener leaves none");
+        }
+
+        [Test]
+        public static void PrototypeNamedPropertiesListenLikeAnyOther(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            var a = log.Listener("a");
+
+            obj.Fire("constructor");
+            obj.Fire("toString");
+            obj.FireMany("toString", "valueOf", "hasOwnProperty", "constructor", "IntProp", "__proto__");
+            assert.Equal(log.Text, "", "Firing a prototype-named property with no listeners is a no-op");
+
+            obj.AddPropertyChangedListener("toString", a);
+            obj.Fire("toString");
+            obj.Fire("toString");
+            assert.Equal(log.Text, "a:toString a:toString ", "A toString listener runs on every fire");
+
+            log.Text = "";
+            obj.FireAll();
+            assert.Equal(log.Text, "a:toString ", "Fire-all reaches the toString listener");
+
+            obj.RemovePropertyChangedListener("toString", a);
+            obj.RemovePropertyChangedListener("constructor", a);
+            log.Text = "";
+            obj.Fire("toString");
+            obj.FireAll();
+            assert.Equal(log.Text, "", "A removed toString listener stops running");
+        }
+
+        [Test]
+        public static void CombinedListenersJoinAsPartsAndLeaveAsAWholeRun(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            var a = log.Listener("a");
+            var b = log.Listener("b");
+            var c = log.Listener("c");
+            Action<INotifyPropertyChanged, string> ab = a;
+            ab += b;
+
+            obj.AddPropertyChangedListener("IntProp", ab);
+            obj.AddPropertyChangedListener("IntProp", c);
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "a:IntProp b:IntProp c:IntProp ", "A combined listener runs its parts in order");
+
+            obj.RemovePropertyChangedListener("IntProp", b);
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "a:IntProp c:IntProp ", "One part can leave on its own");
+
+            obj.AddPropertyChangedListener("IntProp", b);
+            obj.RemovePropertyChangedListener("IntProp", ab);
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "a:IntProp c:IntProp b:IntProp ", "A combined removal needs its parts in one unbroken run");
+
+            obj.RemovePropertyChangedListener("IntProp", a);
+            obj.RemovePropertyChangedListener("IntProp", b);
+            obj.AddPropertyChangedListener("IntProp", ab);
+            Action<INotifyPropertyChanged, string> rebuilt = a;
+            rebuilt += b;
+            obj.RemovePropertyChangedListener("IntProp", rebuilt);
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "c:IntProp ", "A rebuilt combination removes the run its twin added");
+        }
+
+        [Test]
+        public static void ACombinedListenerOnTwoPropertiesSurvivesANestedFire(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            bool nested = false;
+            Action<INotifyPropertyChanged, string> a = (sender, propName) =>
+            {
+                log.Text += "A ";
+                if (!nested)
+                {
+                    nested = true;
+                    obj.Fire("StringProp");
+                }
+            };
+            Action<INotifyPropertyChanged, string> b = (sender, propName) => log.Text += "B ";
+            Action<INotifyPropertyChanged, string> ab = a;
+            ab += b;
+
+            obj.AddPropertyChangedListener("IntProp", ab);
+            obj.AddPropertyChangedListener("IntProp", (sender, propName) => log.Text += "first-tail ");
+            obj.AddPropertyChangedListener("StringProp", ab);
+            obj.AddPropertyChangedListener("StringProp", (sender, propName) => log.Text += "second-tail ");
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "A A B second-tail B first-tail ", "The outer fire still runs B after the nested fire");
+        }
+
+        [Test]
+        public static void ANestedFireLeavesTheOuterSnapshotIntact(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            var second = log.Listener("second");
+            bool nested = false;
+            Action<INotifyPropertyChanged, string> first = (sender, propName) =>
+            {
+                log.Text += "first ";
+                if (!nested)
+                {
+                    nested = true;
+                    obj.Fire("IntProp");
+                    obj.RemovePropertyChangedListener("IntProp", second);
+                }
+            };
+
+            obj.AddPropertyChangedListener("IntProp", first);
+            obj.AddPropertyChangedListener("IntProp", second);
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "first first second:IntProp second:IntProp ", "A removal after the nested fire still leaves the outer fire's listeners");
+
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "first ", "The removal applies from the next fire");
+        }
+
+        [Test]
+        public static void DuplicateRemovalSurvivesCompaction(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            var a = log.Listener("a");
+            var b = log.Listener("b");
+            var fillers = new List<Action<INotifyPropertyChanged, string>>();
+            obj.AddPropertyChangedListener("IntProp", a);
+            obj.AddPropertyChangedListener("IntProp", b);
+            obj.AddPropertyChangedListener("IntProp", a);
+            for (int i = 0; i < 40; i++)
+            {
+                fillers.Add(log.Listener("f" + i));
+                obj.AddPropertyChangedListener("IntProp", fillers[i]);
+            }
+
+            // Drop all but f38 and f39: well past half the slots, so the list compacts.
+            for (int i = 0; i < 38; i++)
+            {
+                obj.RemovePropertyChangedListener("IntProp", fillers[i]);
+            }
+
+            obj.RemovePropertyChangedListener("IntProp", a);
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "a:IntProp b:IntProp f38:IntProp f39:IntProp ", "The last a leaves; the first a and the survivors keep their order");
+
+            obj.RemovePropertyChangedListener("IntProp", a);
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "b:IntProp f38:IntProp f39:IntProp ", "The remaining a leaves next");
+
+            obj.RemovePropertyChangedListener("IntProp", a);
+            log.Text = "";
+            obj.Fire("IntProp");
+            assert.Equal(log.Text, "b:IntProp f38:IntProp f39:IntProp ", "A third removal of a changes nothing");
+        }
+
+        [Test]
+        public static void AnyPropertyListenerHearsEveryFireUntilCleared(Assert assert)
+        {
+            var obj = new ObservableTestObject();
+            var log = new CallLog();
+            obj.AnyPropertyListener += log.Listener("any");
+            obj.AddPropertyChangedListener("IntProp", log.Listener("int"));
+
+            obj.Fire("IntProp");
+            obj.Fire("StringProp");
+            assert.Equal(log.Text, "int:IntProp any:IntProp any:StringProp ", "The catch-all runs after property listeners, for any name");
+
+            log.Text = "";
+            obj.FireMany("StringProp", "IntProp", "Nobody", "StringProp", "Total", "Nobody");
+            assert.Equal(
+                log.Text,
+                "int:IntProp any:StringProp any:IntProp any:Nobody any:StringProp any:Total any:Nobody ",
+                "A many-name fire reaches the catch-all once per name");
+
+            log.Text = "";
+            obj.FireAll();
+            assert.Equal(log.Text, "int:IntProp any:(null) ", "Fire-all reaches the catch-all once, with no name");
+
+            obj.Clear();
+            log.Text = "";
+            obj.Fire("IntProp");
+            obj.FireAll();
+            assert.Equal(log.Text, "", "Clearing removes the catch-all too");
         }
     }
 }

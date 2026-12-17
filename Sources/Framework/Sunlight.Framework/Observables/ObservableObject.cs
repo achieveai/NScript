@@ -47,7 +47,7 @@ namespace Sunlight.Framework.Observables
             }
 
             PropertyListenerList listeners;
-            if (!this.eventHandlers.TryGetValue(propertyName, out listeners))
+            if (!this.TryGetListeners(propertyName, out listeners))
             {
                 listeners = new PropertyListenerList();
                 this.eventHandlers[propertyName] = listeners;
@@ -71,7 +71,7 @@ namespace Sunlight.Framework.Observables
             }
 
             PropertyListenerList listeners;
-            if (this.eventHandlers.TryGetValue(propertyName, out listeners))
+            if (this.TryGetListeners(propertyName, out listeners))
             {
                 listeners.Remove(callback);
                 if (listeners.Count == 0)
@@ -79,6 +79,22 @@ namespace Sunlight.Framework.Observables
                     this.eventHandlers.Remove(propertyName);
                 }
             }
+        }
+
+        /// <summary>
+        /// The listeners of <paramref name="propertyName"/>. StringDictionary also finds
+        /// Object.prototype members such as "toString", so a hit must be a listener list.
+        /// </summary>
+        private bool TryGetListeners(string propertyName, out PropertyListenerList listeners)
+        {
+            if (this.eventHandlers.TryGetValue(propertyName, out listeners)
+                && listeners is PropertyListenerList)
+            {
+                return true;
+            }
+
+            listeners = null;
+            return false;
         }
 
         /// <summary>
@@ -140,7 +156,7 @@ namespace Sunlight.Framework.Observables
             if (this.eventHandlers != null)
             {
                 PropertyListenerList listeners;
-                if (this.eventHandlers.TryGetValue(propertyName, out listeners))
+                if (this.TryGetListeners(propertyName, out listeners))
                 {
                     listeners.Fire(this, propertyName);
                 }
@@ -152,7 +168,7 @@ namespace Sunlight.Framework.Observables
                     {
                         for (int iProp = 0; iProp < linkedProperties.Count; iProp++)
                         {
-                            if (this.eventHandlers.TryGetValue(linkedProperties[iProp], out listeners))
+                            if (this.TryGetListeners(linkedProperties[iProp], out listeners))
                             {
                                 listeners.Fire(this, propertyName);
                             }
@@ -249,7 +265,7 @@ namespace Sunlight.Framework.Observables
                 for (int iProp = 0; iProp < propertyNames.Length; iProp++)
                 {
                     string propertyName = propertyNames[iProp];
-                    if (this.eventHandlers.TryGetValue(propertyName, out listeners))
+                    if (this.TryGetListeners(propertyName, out listeners))
                     {
                         listeners.Fire(this, propertyName);
                     }
@@ -265,7 +281,7 @@ namespace Sunlight.Framework.Observables
                         {
                             for (int jProp = 0; jProp < linkedProperties.Count; jProp++)
                             {
-                                if (this.eventHandlers.TryGetValue(linkedProperties[jProp], out listeners))
+                                if (this.TryGetListeners(linkedProperties[jProp], out listeners))
                                 {
                                     listeners.Fire(this, propertyName);
                                 }

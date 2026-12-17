@@ -4,11 +4,12 @@ namespace Sunlight.Framework.Observables
     using System.Runtime.CompilerServices;
 
     /// <summary>
-    /// The listeners of one property of an <see cref="ObservableObject"/>. Adding and removing
-    /// cost O(1) amortized, so N rows listening to one shared property mount and retire in O(N)
-    /// total; a combined delegate copied its whole list on every add and remove.
+    /// The listeners of one property of an <see cref="ObservableObject"/>. Adding and removing a
+    /// listener cost O(1) amortized, so N rows listening to one shared property mount and retire
+    /// in O(N) total; a combined delegate copied its whole list on every add and remove.
     /// Behaves like that delegate: listeners run in add order, a duplicate runs once per add,
-    /// removal takes the last occurrence, and a fire runs the listeners present when it started.
+    /// removal takes the last occurrence, a combined callback joins as its parts and leaves as its
+    /// last whole run of parts, and a fire runs the listeners present when it started.
     /// </summary>
     internal sealed class PropertyListenerList
     {
@@ -19,11 +20,14 @@ namespace Sunlight.Framework.Observables
         private NativeArray<Action<INotifyPropertyChanged, string>> slots =
             new NativeArray<Action<INotifyPropertyChanged, string>>(0);
 
-        /// <summary>Native Map from listener to the slot of its last occurrence.</summary>
-        private readonly object lastSlotOf = NewMap();
+        /// <summary>
+        /// Per slot, the slot of the same listener's previous occurrence, or -1. Removal always
+        /// takes the last occurrence, so the previous one is still live when it is needed.
+        /// </summary>
+        private NativeArray<int> previousSlots = new NativeArray<int>(0);
 
-        /// <summary>Adds beyond the first for listeners already present; removal must then search.</summary>
-        private int duplicates;
+        /// <summary>Native Map from listener to the slot of its last occurrence.</summary>
+        private object lastSlotOf = NewMap();
 
         private int live;
 
@@ -42,57 +46,33 @@ namespace Sunlight.Framework.Observables
 
         public void Add(Action<INotifyPropertyChanged, string> listener)
         {
-            this.Unshare();
-            int slot = this.slots.Length;
-            this.slots.Push(listener);
-            if (MapGet(this.lastSlotOf, listener) >= 0)
+            NativeArray<Action<INotifyPropertyChanged, string>> parts = PartsOf(listener);
+            if (parts == null)
             {
-                this.duplicates++;
-            }
-
-            MapSet(this.lastSlotOf, listener, slot);
-            this.live++;
-        }
-
-        /// <summary>Removes the last occurrence of <paramref name="listener"/>, if any.</summary>
-        public void Remove(Action<INotifyPropertyChanged, string> listener)
-        {
-            int slot = MapGet(this.lastSlotOf, listener);
-            if (slot < 0)
-            {
+                this.AddOne(listener);
                 return;
             }
 
-            this.Unshare();
-            this.slots[slot] = null;
-            this.live--;
-
-            int earlier = -1;
-            if (this.duplicates > 0)
+            for (int i = 0; i < parts.Length; i++)
             {
-                for (int i = slot - 1; i >= 0; i--)
-                {
-                    if ((object)this.slots[i] == (object)listener)
-                    {
-                        earlier = i;
-                        break;
-                    }
-                }
+                this.AddOne(parts[i]);
             }
+        }
 
-            if (earlier >= 0)
+        /// <summary>
+        /// Removes the last occurrence of <paramref name="listener"/>, if any. A combined callback
+        /// removes the last run of live slots that holds exactly its parts.
+        /// </summary>
+        public void Remove(Action<INotifyPropertyChanged, string> listener)
+        {
+            NativeArray<Action<INotifyPropertyChanged, string>> parts = PartsOf(listener);
+            if (parts == null)
             {
-                this.duplicates--;
-                MapSet(this.lastSlotOf, listener, earlier);
+                this.RemoveOne(listener);
             }
             else
             {
-                MapDelete(this.lastSlotOf, listener);
-            }
-
-            if (this.slots.Length >= MinCompactSlots && this.live * 2 < this.slots.Length)
-            {
-                this.Compact();
+                this.RemoveRun(parts);
             }
         }
 
@@ -116,10 +96,93 @@ namespace Sunlight.Framework.Observables
             }
             finally
             {
+                // Only the outermost fire may release the array: an outer fire still iterates it.
                 this.activeFires--;
                 if (this.activeFires == 0)
                 {
                     this.slotsShared = false;
+                }
+            }
+        }
+
+        private void AddOne(Action<INotifyPropertyChanged, string> listener)
+        {
+            this.Unshare();
+            int slot = this.slots.Length;
+            this.slots.Push(listener);
+            this.previousSlots.Push(MapGet(this.lastSlotOf, listener));
+            MapSet(this.lastSlotOf, listener, slot);
+            this.live++;
+        }
+
+        private void RemoveOne(Action<INotifyPropertyChanged, string> listener)
+        {
+            int slot = MapGet(this.lastSlotOf, listener);
+            if (slot < 0)
+            {
+                return;
+            }
+
+            this.Unshare();
+            this.slots[slot] = null;
+            this.live--;
+
+            int previous = this.previousSlots[slot];
+            if (previous >= 0)
+            {
+                MapSet(this.lastSlotOf, listener, previous);
+            }
+            else
+            {
+                MapDelete(this.lastSlotOf, listener);
+            }
+
+            if (this.slots.Length >= MinCompactSlots && this.live * 2 < this.slots.Length)
+            {
+                this.Compact();
+            }
+        }
+
+        /// <summary>
+        /// Delegate.Remove for a combined callback: finds the last run of live slots equal to
+        /// <paramref name="parts"/> and drops it. O(N); combined listeners are rare.
+        /// </summary>
+        private void RemoveRun(NativeArray<Action<INotifyPropertyChanged, string>> parts)
+        {
+            var liveSlots = new NativeArray<int>(0);
+            for (int i = 0; i < this.slots.Length; i++)
+            {
+                if ((object)this.slots[i] != null)
+                {
+                    liveSlots.Push(i);
+                }
+            }
+
+            for (int start = liveSlots.Length - parts.Length; start >= 0; start--)
+            {
+                bool match = true;
+                for (int j = 0; j < parts.Length; j++)
+                {
+                    if ((object)this.slots[liveSlots[start + j]] != (object)parts[j])
+                    {
+                        match = false;
+                        break;
+                    }
+                }
+
+                if (match)
+                {
+                    this.Unshare();
+                    for (int j = 0; j < parts.Length; j++)
+                    {
+                        this.slots[liveSlots[start + j]] = null;
+                    }
+
+                    this.live -= parts.Length;
+
+                    // Parts may sit before later copies of themselves, so rebuild the links.
+                    this.Compact();
+                    return;
                 }
             }
         }
@@ -133,26 +196,36 @@ namespace Sunlight.Framework.Observables
             }
         }
 
-        /// <summary>Drops the null slots. Slots move, so the map is rebuilt; in order, so each
-        /// listener ends on its last occurrence.</summary>
+        /// <summary>Drops the null slots and rebuilds the map and previous-occurrence links.</summary>
         private void Compact()
         {
             var compacted = new NativeArray<Action<INotifyPropertyChanged, string>>(0);
+            var previous = new NativeArray<int>(0);
+            object map = NewMap();
             for (int i = 0; i < this.slots.Length; i++)
             {
                 Action<INotifyPropertyChanged, string> listener = this.slots[i];
                 if ((object)listener != null)
                 {
-                    MapSet(this.lastSlotOf, listener, compacted.Length);
+                    previous.Push(MapGet(map, listener));
+                    MapSet(map, listener, compacted.Length);
                     compacted.Push(listener);
                 }
             }
 
             // A new array: an active fire keeps iterating the old one.
             this.slots = compacted;
+            this.previousSlots = previous;
+            this.lastSlotOf = map;
             this.slotsShared = false;
         }
 
+        /// <summary>The parts of a combined callback (see Delegate.Combine), or null.</summary>
+        [Script("return listener && listener.funcs ? listener.funcs : null;")]
+        private static extern NativeArray<Action<INotifyPropertyChanged, string>> PartsOf(
+            Action<INotifyPropertyChanged, string> listener);
+
+        // The framework runs in browser windows; Map is in every browser it supports.
         [Script("return new window.Map();")]
         private static extern object NewMap();
 
