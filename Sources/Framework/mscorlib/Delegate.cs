@@ -209,9 +209,13 @@
         ")]
         public static extern Delegate Remove(Delegate source, Delegate value);
 
+        /// <summary>
+        /// The combined delegate over <paramref name="array"/>. Its loop index is local to each
+        /// call, so a callback that calls the same delegate again does not cut the outer call short.
+        /// </summary>
         [Script(@"
-            var i, rv = function() {
-                var rv1;
+            var rv = function() {
+                var i, rv1;
                 for(i = 0; i < array.length; ++i) rv1 = array[i].apply(null, arguments);
                 return rv1;
             };
