@@ -1,5 +1,5 @@
 ﻿function DelegateBlocks__WrapDelegate(func) {
   var other;
-  other = func;
+  other = Delegate__FromDelegate(func);
   return other(1);
 }

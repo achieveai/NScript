@@ -1433,11 +1433,21 @@
 
         public override AstBase VisitDelegateCreationExpression(BoundDelegateCreationExpression node, SerializationContext arg)
         {
-            // new D(d) over a delegate value (not a method group): an NScript delegate is a plain
-            // function, so the new delegate is d's value at this point (#295).
+            // new D(d) over a delegate value (not a method group) calls System.Delegate.FromDelegate:
+            // it throws on a null d and returns one forwarder to d, as C# does (#295).
             if (node.Argument is not BoundMethodGroup && node.Argument.Type?.IsDelegateType() == true)
             {
-                return Visit(node.Argument, arg);
+                var fromDelegate = arg.Compilation.GetSpecialType(SpecialType.System_Delegate)
+                    .GetMembers("FromDelegate")
+                    .OfType<MethodSymbol>()
+                    .Single(m => m.ParameterCount == 1);
+                return new MethodCallExpression
+                {
+                    Method = arg.SymbolSerializer.GetMethodSpecId(fromDelegate),
+                    Arguments = ToArgs(fromDelegate, new List<BoundExpression> { node.Argument }, arg),
+                    Location = node.Syntax.Location.GetSerLoc(),
+                    Instance = null,
+                };
             }
 
             return new DelegateCreationExpression

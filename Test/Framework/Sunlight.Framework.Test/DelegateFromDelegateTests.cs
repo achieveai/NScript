@@ -49,5 +49,44 @@ namespace Sunlight.Framework.Test
             OtherFunc other = new OtherFunc(twice);
             assert.Equal(other(21), 42, "Arguments and the result pass through");
         }
+
+        [Test]
+        public static void NewDelegateFromNullThrowsAtConstruction(Assert assert)
+        {
+            Action none = null;
+            string outcome = "no exception";
+            try
+            {
+                OtherAction wrapped = new OtherAction(none);
+                outcome = wrapped == null ? "null delegate" : "delegate";
+            }
+            catch (Exception e)
+            {
+                outcome = e is ArgumentException ? "ArgumentException" : "other exception";
+            }
+
+            assert.Equal(outcome, "ArgumentException", "new D(null delegate) throws ArgumentException, as C# does");
+        }
+
+        [Test]
+        public static void AWrapperIsItsOwnCallback(Assert assert)
+        {
+            int calls = 0;
+            Action a = () => calls++;
+
+            Action source = a;
+            source -= new Action(a);
+            assert.IsTrue(source != null, "Removing a wrapper of a leaves a installed");
+            source();
+            assert.Equal(calls, 1, "a still runs once");
+
+            assert.IsTrue(new Action(a) == new Action(a), "Two wrappers over the same delegate are equal");
+            assert.IsFalse(new Action(a) == a, "A wrapper does not equal the delegate it wraps");
+
+            Action handlers = null;
+            handlers += new Action(a);
+            handlers -= new Action(a);
+            assert.IsTrue(handlers == null, "Removing a second wrapper over a removes the first");
+        }
     }
 }
