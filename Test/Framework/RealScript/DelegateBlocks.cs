@@ -128,6 +128,12 @@ namespace RealScript
             { db.Evt = null; }
         }
 
+        public static int WrapDelegate(IntFunction func)
+        {
+            var other = new Func<int, int>(func);
+            return other(1);
+        }
+
         public static bool CompareEvent(DelegateBlocks db, IntFunction handler)
         {
             if (db.Evt == null)

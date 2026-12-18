@@ -1432,12 +1432,31 @@
             };
 
         public override AstBase VisitDelegateCreationExpression(BoundDelegateCreationExpression node, SerializationContext arg)
-            => new DelegateCreationExpression
+        {
+            // new D(d) over a delegate value (not a method group) calls System.Delegate.FromDelegate:
+            // it throws on a null d and returns one forwarder to d, as C# does (#295).
+            if (node.Argument is not BoundMethodGroup && node.Argument.Type?.IsDelegateType() == true)
+            {
+                var fromDelegate = arg.Compilation.GetSpecialType(SpecialType.System_Delegate)
+                    .GetMembers("FromDelegate")
+                    .OfType<MethodSymbol>()
+                    .Single(m => m.ParameterCount == 1);
+                return new MethodCallExpression
+                {
+                    Method = arg.SymbolSerializer.GetMethodSpecId(fromDelegate),
+                    Arguments = ToArgs(fromDelegate, new List<BoundExpression> { node.Argument }, arg),
+                    Location = node.Syntax.Location.GetSerLoc(),
+                    Instance = null,
+                };
+            }
+
+            return new DelegateCreationExpression
             {
                 Location = node.Syntax.GetSerLoc(),
                 Method = (ExpressionSer)Visit(node.Argument, arg),
                 Type = arg.SymbolSerializer.GetTypeSpecId(node.Type)
             };
+        }
 
         public override AstBase VisitDiscardExpression(BoundDiscardExpression node, SerializationContext arg) =>
             new DiscardExpression

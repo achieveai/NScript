@@ -211,6 +211,40 @@
         public static extern Delegate Remove(Delegate source, Delegate value);
 
         /// <summary>
+        /// <c>new D(source)</c> over a delegate value (#295). As in C#, a null source throws, and the
+        /// result is one callback that runs <paramref name="source"/>: removing it from a delegate
+        /// that holds <paramref name="source"/> removes nothing, while two wrappers over the same
+        /// source are equal. The compiler emits this call; user code writes <c>new D(source)</c>.
+        /// </summary>
+        public static Delegate FromDelegate(Delegate source)
+        {
+            if (source == null)
+            {
+                throw new ArgumentException("Delegate to an instance method cannot have null 'this'.");
+            }
+
+            return Forwarder(source);
+        }
+
+        /// <summary>
+        /// The forwarder for <paramref name="source"/>, cached on it so repeated wrappers are the
+        /// same function.
+        /// </summary>
+        [Script(@"
+            var fn = ""__@Invoke"";
+            if (!(fn in source)) {
+                source[fn] = function() {
+                    return source.apply(this, arguments);
+                };
+                source[fn].@{[mscorlib]System.Type::FullName} = '::Invoke';
+                source[fn].@{[mscorlib]System.Type::IsDelegate} = true;
+            }
+
+            return source[fn];
+        ")]
+        private static extern Delegate Forwarder(Delegate source);
+
+        /// <summary>
         /// The combined delegate over <paramref name="array"/>. Its loop index is local to each
         /// call, so a callback that calls the same delegate again does not cut the outer call short.
         /// </summary>
