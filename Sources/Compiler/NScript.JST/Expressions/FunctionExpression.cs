@@ -255,6 +255,14 @@ namespace NScript.JST
                 .Write(Symbols.BracketOpenCurly)
                 .EnterScope();
 
+            // Directives ('use strict') come first: the hoisted var line would end the prologue.
+            int directiveCount = 0;
+            while (directiveCount < this.Statements.Count
+                && this.Statements[directiveCount] is ExpressionStatement { IsDirective: true })
+            {
+                writer.Write(this.Statements[directiveCount++]);
+            }
+
             if (this.innerScope.UsedLocalIdentifiers.Count > 0)
             {
                 int realIdentifiers = 0;
@@ -286,9 +294,9 @@ namespace NScript.JST
                 }
             }
 
-            foreach (Statement statement in this.Statements)
+            for (int statementIndex = directiveCount; statementIndex < this.Statements.Count; statementIndex++)
             {
-                writer.Write(statement);
+                writer.Write(this.Statements[statementIndex]);
             }
 
             writer.ExitScope().Write(Symbols.BracketCloseCurly);

@@ -23,11 +23,20 @@ namespace NScript.JST
         public ExpressionStatement(
             Location location,
             IdentifierScope scope,
-            Expression expression)
+            Expression expression,
+            bool isDirective = false)
             : base(location, scope)
         {
             this.expression = expression;
+            this.IsDirective = isDirective;
         }
+
+        /// <summary>
+        /// Whether the source wrote this string as a directive, such as 'use strict' at the start
+        /// of a function body. Any other lone string is written in parentheses, so dropped
+        /// parentheses, escapes, a leading ';' or braces never turn it into one (#262).
+        /// </summary>
+        public bool IsDirective { get; }
 
         /// <summary>
         /// Gets the expression.
@@ -135,7 +144,9 @@ namespace NScript.JST
                     .EnterLocation(this.Location);
 
                 // A statement that starts with '{' is a block: keep an object literal an expression.
-                if (ExpressionStatement.StartsWithObjectLiteral(this.Expression))
+                // A lone string is a directive only when the source made it one.
+                if (ExpressionStatement.StartsWithObjectLiteral(this.Expression)
+                    || (this.Expression is StringLiteralExpression && !this.IsDirective))
                 {
                     writer.Write(this.Expression, true);
                 }

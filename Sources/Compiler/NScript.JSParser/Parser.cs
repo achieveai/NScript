@@ -115,11 +115,11 @@ namespace NScript.JSParser
         /// sloppy-mode JS does: octal when every digit is 0-7, else decimal.
         /// </summary>
         /// <param name="text">The number token text.</param>
-        /// <param name="value">The value, when this returns true.</param>
-        /// <returns>True for a legacy octal or a leading-zero decimal that fits a long.</returns>
-        private static bool TryParseLegacyOctal(string text, out long value)
+        /// <param name="value">The exact value, when this returns true; it may be past a long.</param>
+        /// <returns>True for a legacy octal or a leading-zero decimal.</returns>
+        private static bool TryParseLegacyOctal(string text, out System.Numerics.BigInteger value)
         {
-            value = 0;
+            value = System.Numerics.BigInteger.Zero;
             if (text.Length < 2 || text[0] != '0' || !text.All(char.IsAsciiDigit))
             {
                 return false;
@@ -128,15 +128,52 @@ namespace NScript.JSParser
             int radix = text.Any(c => c > '7') ? 10 : 8;
             foreach (char c in text)
             {
-                if (value > (long.MaxValue - (c - '0')) / radix)
-                {
-                    return false;
-                }
-
                 value = (value * radix) + (c - '0');
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Whether a statement node is a string literal standing alone, not in parentheses: the
+        /// only statement that can be a directive. Parentheses leave no node, but the statement
+        /// then starts at '(' rather than at the string.
+        /// </summary>
+        private static bool IsBareStringStatement(CommonTree node)
+            => node.Type == JavaScriptParser.StringLiteral
+                && node.Token != null
+                && node.TokenStartIndex == node.Token.TokenIndex;
+
+        /// <summary>
+        /// Parses the statements of a program or function body. Its leading bare strings are its
+        /// directive prologue; the ones spelled exactly 'use strict' or "use strict" (no escapes)
+        /// are flagged as directives. Every other lone string is written so it stays a plain
+        /// statement (#262).
+        /// </summary>
+        private static void ParseBodyStatements(
+            CommonTree tree,
+            ScopeResolver resolver,
+            Action<JST.Statement> add)
+        {
+            bool inPrologue = true;
+            for (int i = 0; i < tree.ChildCount; i++)
+            {
+                var child = (CommonTree)tree.Children[i];
+                inPrologue = inPrologue && Parser.IsBareStringStatement(child);
+                JST.Statement statement = Parser.ParseStatementNode(child, resolver);
+                if (inPrologue
+                    && (child.Text == "'use strict'" || child.Text == "\"use strict\"")
+                    && statement is JST.ExpressionStatement directive)
+                {
+                    statement = new JST.ExpressionStatement(
+                        directive.Location,
+                        directive.Scope,
+                        directive.Expression,
+                        isDirective: true);
+                }
+
+                add(statement);
+            }
         }
 
         /// <summary>
@@ -160,17 +197,16 @@ namespace NScript.JSParser
                 Parser.ParseStatementNode(tree, identifierResolver);
             }
 
-            foreach (CommonTree treeNode in tree.Children)
-            {
-                JST.Statement statement = Parser.ParseStatementNode(
-                    treeNode,
-                    identifierResolver);
-
-                if (statement != null)
+            Parser.ParseBodyStatements(
+                tree,
+                identifierResolver,
+                statement =>
                 {
-                    statements.Add(statement);
-                }
-            }
+                    if (statement != null)
+                    {
+                        statements.Add(statement);
+                    }
+                });
 
             return new JST.ScopeBlock(
                 null,
@@ -452,9 +488,16 @@ namespace NScript.JSParser
                     // 0x1F, or past long) is written as its source text, like a regex literal.
                     // A legacy octal such as 010 becomes its value, 8, as sloppy-mode JS reads
                     // it: written as typed it would not parse in strict code (#262).
-                    if (Parser.TryParseLegacyOctal(tree.token.Text, out long legacy))
+                    // Past a long it is written as its exact decimal digits, which read as the
+                    // same double.
+                    if (Parser.TryParseLegacyOctal(tree.token.Text, out System.Numerics.BigInteger legacy))
                     {
-                        return new NumberLiteralExpression(resolver.Scope, legacy);
+                        return legacy <= long.MaxValue
+                            ? new NumberLiteralExpression(resolver.Scope, (long)legacy)
+                            : new ScriptLiteralExpression(
+                                null,
+                                resolver.Scope,
+                                legacy.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     }
 
                     if (long.TryParse(
@@ -617,7 +660,8 @@ namespace NScript.JSParser
             IdentifierScope scope = resolver.Scope;
             ScopeBlock scopeBlock = (ScopeBlock)Parser.ParseStatementBlock(
                 (CommonTree)tree.Children[tree.ChildCount-1],
-                resolver);
+                resolver,
+                isFunctionBody: true);
             resolver.PopScope();
 
             var functionExpression = new FunctionExpression(
@@ -727,9 +771,19 @@ namespace NScript.JSParser
         /// <param name="tree">The tree.</param>
         /// <param name="resolver">The resolver.</param>
         /// <returns></returns>
-        private static Statement ParseStatementBlock(CommonTree tree, ScopeResolver resolver)
+        private static Statement ParseStatementBlock(CommonTree tree, ScopeResolver resolver, bool isFunctionBody = false)
         {
             ScopeBlock rv = new ScopeBlock(null, resolver.Scope, new List<Statement>());
+
+            // A function body is FUNCTION_BODY over one STATEMENT_BLOCK. Its statements go straight
+            // into the function: inside a nested block a 'use strict' is no longer a directive.
+            if (isFunctionBody
+                && tree.ChildCount == 1
+                && ((CommonTree)tree.Children[0]).Type == JavaScriptParser.STATEMENT_BLOCK)
+            {
+                Parser.ParseBodyStatements((CommonTree)tree.Children[0], resolver, rv.AddStatement);
+                return rv;
+            }
 
             for (int iStatment = 0; iStatment < tree.ChildCount; iStatment++)
             {

@@ -97,17 +97,43 @@ namespace NScript.JSParser.Test
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
         }
 
-        // The writer may turn a string statement into a directive (it drops parens, escapes, an
-        // empty statement, a block). A legacy octal is already its value, so strict mode can't
-        // break it.
+        // A string that is not a directive in the source stays one: the writer drops parens,
+        // escapes, an empty statement and a singleton block, so it writes the string in
+        // parentheses. A legacy octal is its value either way.
         [DataTestMethod]
         [DataRow(@"('use strict'); return 010;")]
         [DataRow(@"'use\x20strict'; return 010;")]
+        [DataRow(@"'use\040strict'; return 010;")]
         [DataRow(@"; ""use strict""; return 010;")]
         [DataRow(@"{ ""use strict""; } return 010;")]
-        public void Parse_LegacyOctalAfterDirectiveLikeString_IsItsValue(string body)
+        [DataRow(@"return 1; 'use strict'; return 010;")]
+        public void Parse_DirectiveLikeString_StaysAPlainStatement(string body)
         {
-            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, "\"use strict\";\r\nreturn 8;");
+            string expected = body.StartsWith("return 1;")
+                ? "return 1;\r\n(\"use strict\");\r\nreturn 8;"
+                : "(\"use strict\");\r\nreturn 8;";
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected);
+        }
+
+        // A genuine directive, at the start of the body or of a function, is written bare.
+        [DataTestMethod]
+        [DataRow(@"'use strict'; return 1;", "\"use strict\";\r\nreturn 1;")]
+        [DataRow(@"""use strict""; 'other'; return 1;", "\"use strict\";\r\n(\"other\");\r\nreturn 1;")]
+        [DataRow(@"'other'; 'use strict'; return 1;", "(\"other\");\r\n\"use strict\";\r\nreturn 1;")]
+        [DataRow(@"return function () { 'use strict'; ('use strict'); return 1; };", "return function() {\r\n  \"use strict\";\r\n  (\"use strict\");\r\n  return 1;\r\n};")]
+        public void Parse_UseStrictDirective_StaysADirective(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected);
+        }
+
+        // Past a long, a legacy octal is written as its exact decimal value (2^63 here).
+        [DataTestMethod]
+        [DataRow(@"return 01000000000000000000000;", "return 9223372036854775808;")]
+        [DataRow(@"return 0777777777777777777777;", "return 9223372036854775807;")]
+        [DataRow(@"return 09223372036854775808;", "return 9223372036854775808;")]
+        public void Parse_LegacyOctalPastLong_IsItsExactValue(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected);
         }
 
         // #269: a quoted object key is the string's value, not its source text.

@@ -57,7 +57,7 @@ namespace NScript.JSParser.Test
         [DataRow("b = function (x) {};", "b = function(x) { };")]
         [DataRow("b = function () { /* nothing */ };", "b = function() { };")]
         [DataRow("b = function f() {\r\n};", "b = function f() { };")]
-        [DataRow("b = [function () { }, function (x) { return a; }];", "b = [function() { }, function(x) {\r\n    return a;\r\n}];")]
+        [DataRow("b = [function () { }, function (x) { return a; }];", "b = [function() { }, function(x) {\r\n  return a;\r\n}];")]
         public void Parse_EmptyFunctionBody(string source, string expected)
         {
             JSParserAndGeneratorHelper.ParseAndGenerateTest(source, expected, "b", "a");

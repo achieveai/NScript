@@ -326,7 +326,7 @@ namespace NScript.JSParser.Test
         {
             JSParserAndGeneratorHelper.ParseAndGenerateTest(
                 "var key = function (a1, a2) { return a1 + b*a2;}; a = key();",
-                "var key;\r\nkey = function(a1, a2) {\r\n    return a1 + b * a2;\r\n};\r\na = key();",
+                "var key;\r\nkey = function(a1, a2) {\r\n  return a1 + b * a2;\r\n};\r\na = key();",
                 "b", "a");
         }
 

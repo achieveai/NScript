@@ -6,6 +6,7 @@
 
 namespace Sunlight.Framework.Test
 {
+    using System;
     using System.Runtime.CompilerServices;
     using SunlightUnit;
 
@@ -70,6 +71,45 @@ namespace Sunlight.Framework.Test
         public static void LegacyOctalKeepsItsValue(Assert assert)
         {
             assert.StrictEqual(LegacyOctal(), 8.0, "#262: 010 is octal 8, as the browser reads it");
+        }
+
+        // Each body below is sloppy unless the source starts it with a genuine 'use strict'.
+        // A plain call's this is the global object in sloppy code and undefined in strict code.
+        [Script(@"'use\040strict'; return 01000000000000000000000;")]
+        private static extern double OctalPastLongAfterEscapedString();
+
+        [Script(@"('use strict'); return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterParenthesizedString();
+
+        [Script(@"'use\x20strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterEscapedString();
+
+        [Script(@"; 'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterEmptyStatement();
+
+        [Script(@"{ 'use strict'; } return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterBlock();
+
+        [Script(@"'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterDirective();
+
+        [Script(@"'use strict'; var y = 1; return y === 1 && typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterDirectiveWithVar();
+
+        [Script(@"return (function () { 'use strict'; var x = 1; return typeof (function () { return this; })() === 'undefined'; })();")]
+        private static extern bool StrictInsideFunctionWithDirective();
+
+        [Test]
+        public static void OnlyAGenuineDirectiveMakesABodyStrict(Assert assert)
+        {
+            assert.StrictEqual(OctalPastLongAfterEscapedString(), Math.Pow(2, 63), "#262: 01000000000000000000000 is 2^63 after an escaped 'use strict'");
+            assert.StrictEqual(StrictAfterParenthesizedString(), false, "('use strict') is not a directive");
+            assert.StrictEqual(StrictAfterEscapedString(), false, "'use\\x20strict' is not a directive");
+            assert.StrictEqual(StrictAfterEmptyStatement(), false, "a 'use strict' after ';' is not a directive");
+            assert.StrictEqual(StrictAfterBlock(), false, "a 'use strict' in a block is not a directive");
+            assert.StrictEqual(StrictAfterDirective(), true, "a genuine 'use strict' makes the body strict");
+            assert.StrictEqual(StrictAfterDirectiveWithVar(), true, "a genuine 'use strict' before a var makes the body strict");
+            assert.StrictEqual(StrictInsideFunctionWithDirective(), true, "a genuine 'use strict' makes its function strict");
         }
 
         [Script(@"return { a: x, b: y, c: z };")]
