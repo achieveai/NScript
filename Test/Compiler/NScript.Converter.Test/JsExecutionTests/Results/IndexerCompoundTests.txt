@@ -49,4 +49,5 @@ field receiver once 4,x 4,x PPPPPP
 field postfix 5,null 4,null PP
 field rhs 7,7,7 7,50,7,50,7,50 PMMPM
 field null rhs null,null null,null PTPT
+field null int rhs null null PT
 field coalesce a,c a,c PPF

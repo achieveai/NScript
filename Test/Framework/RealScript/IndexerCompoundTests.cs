@@ -165,6 +165,13 @@ namespace RealScript
             Console.WriteLine("field null rhs " + Text(s3) + "," + Text(s4) + " " + Text(none.Count) + "," + Text(full.Count) + " " + log);
             log = "";
 
+            // A non-nullable right side also runs once on a null field; the result and the
+            // store stay null.
+            var missing = new FieldBox { Count = null };
+            var s6 = Pick(missing).Count += TracedInt(4);
+            Console.WriteLine("field null int rhs " + Text(s6) + " " + Text(missing.Count) + " " + log);
+            log = "";
+
             // The fallback runs only on a miss.
             var named = new FieldBox { Name = "a" };
             var unnamed = new FieldBox();
@@ -185,6 +192,12 @@ namespace RealScript
         private static int? MeddleMaybe(BoxHolder holder, FieldBox next) => Meddle(holder, next);
 
         private static int? Traced(int? value)
+        {
+            log += "T";
+            return value;
+        }
+
+        private static int TracedInt(int value)
         {
             log += "T";
             return value;
