@@ -9,6 +9,7 @@ namespace Sunlight.Framework.Test
     using System;
     using System.Collections;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
     using System.Web;
     using System.Web.Html;
     using SunlightUnit;
@@ -99,6 +100,15 @@ namespace Sunlight.Framework.Test
         {
             var done = assert.Async(1);
             var fixture = AsyncTestFinisherTests.throwingTestFixture;
+
+            // QUnit's Rerun link runs one test alone, so the todo partner never ran (#277).
+            if (fixture == null && AsyncTestFinisherTests.QUnitRunsASubset())
+            {
+                assert.IsTrue(true, "skipped: the todo test this one checks did not run in this filtered run");
+                done();
+                return;
+            }
+
             assert.IsTrue(fixture != null, "the todo test attached its fixture");
             assert.IsFalse(fixture != null && fixture.IsConnected, "the fixture was removed before this test started");
             Globals.SetTimeout(
@@ -113,5 +123,11 @@ namespace Sunlight.Framework.Test
                 },
                 ContinuationWaitMs);
         }
+
+        /// <summary>
+        /// True when QUnit runs only some tests: a Rerun link (testId), a filter or a module.
+        /// </summary>
+        [Script(@"var c = @:QUnit.config; return !!((c.testId && c.testId.length) || c.filter || c.module);")]
+        private static extern bool QUnitRunsASubset();
     }
 }

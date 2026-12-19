@@ -69,7 +69,15 @@ function sel(classMap, selector) {
   const BASE_URL = await startServer(PORT);
   console.log(`=== To Do App E2E Tests (${BASE_URL}) ===\n`);
 
-  const browser = await chromium.launch({ headless: true });
+  // A missing browser must say so: the pre-commit hook shows only "  FAIL:" lines (#262).
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true });
+  } catch (err) {
+    console.log(`  FAIL: browser launch: ${String(err.message).split('\n')[0]}`);
+    console.log('  FAIL: browser launch: install it with: npx playwright install chromium');
+    process.exit(2);
+  }
   const results = { passed: 0, failed: 0, tests: [] };
 
   // Optional substring filter: E2E_FILTER=BATCH node e2e-todo-tests.js

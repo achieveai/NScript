@@ -150,8 +150,16 @@ namespace Sunlight.Framework.Test
         // one, the message is all there is.
         private static string Describe(Exception ex)
         {
+            // V8 starts the stack with "Error: <message>"; Firefox and Safari leave the message out.
             string stack = ex.Stack;
-            return stack != null && stack.Length > 0 ? stack : ex.Message;
+            if (stack == null || stack.Length == 0)
+            {
+                return ex.Message;
+            }
+
+            return ex.Message != null && ex.Message.Length > 0 && stack.IndexOf(ex.Message) < 0
+                ? ex.Message + "\n" + stack
+                : stack;
         }
     }
 }

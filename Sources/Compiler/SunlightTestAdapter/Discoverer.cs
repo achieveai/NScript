@@ -114,13 +114,18 @@ public class Discoverer : ITestDiscoverer
         return rv.ToArray();
     }
 
+    /// <summary>
+    /// The attribute data, or none when it names a type the runtime's mscorlib lacks (see
+    /// <see cref="HasAttribute"/>). Any other failure, such as a missing assembly, is thrown,
+    /// so a test DLL that can't be read is reported instead of having no tests (#256).
+    /// </summary>
     private static IList<CustomAttributeData> SafeGetAttributesData(Func<IList<CustomAttributeData>> get)
     {
         try
         {
             return get();
         }
-        catch
+        catch (TypeLoadException)
         {
             return Array.Empty<CustomAttributeData>();
         }

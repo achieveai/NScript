@@ -72,6 +72,47 @@ namespace Probe
     }
 
     /// <summary>
+    /// #256: a test DLL whose SunlightUnit.dll is not beside it can't be read. Discovery says
+    /// so instead of finding no tests.
+    /// </summary>
+    [TestMethod]
+    public void MissingSunlightUnitFailsLoudly()
+    {
+        const string Source = @"
+using SunlightUnit;
+
+namespace Probe
+{
+    [TestFixture]
+    public class ProbeTests
+    {
+        [Test]
+        public void Runs() { }
+    }
+}";
+        var framework = FrameworkPaths("mscorlib.dll", "SunlightUnit.dll");
+        var dir = Directory.CreateTempSubdirectory("nscript-discoverer-").FullName;
+        try
+        {
+            var testDll = Path.Combine(dir, "Probe.Test.dll");
+            var compilation = CSharpCompilation.Create(
+                "Probe.Test",
+                new[] { CSharpSyntaxTree.ParseText(Source) },
+                framework.Select(path => MetadataReference.CreateFromFile(path)),
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            var emit = compilation.Emit(testDll);
+            Assert.IsTrue(emit.Success, string.Join("\n", emit.Diagnostics));
+
+            var error = Assert.ThrowsException<FileNotFoundException>(() => Discoverer.GetTests(testDll));
+            StringAssert.Contains(error.Message, "SunlightUnit");
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
+
+    /// <summary>
     /// The paths of <paramref name="fileNames"/> in NScriptToolSet/lib/&lt;configuration&gt;. That folder
     /// is build output, so a fresh checkout lacks it; say what to build instead of failing in setup.
     /// </summary>
