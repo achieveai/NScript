@@ -128,6 +128,31 @@ namespace Sunlight.Framework.Test.Logging
             assert.Equal(0, sink.InFlightCount, "Ack removed from in-flight map");
         }
 
+        /// <summary>
+        /// #249: an ack frame from the socket is a JSON string. Its parsed ids reach
+        /// <see cref="WebSocketLogSink.HandleAck"/> as a real C# array.
+        /// </summary>
+        [Test]
+        public static void TestAckFrameFromSocketRemovesInFlight(Assert assert)
+        {
+            var payloads = new List<string>();
+            var sink = NewSink(payloads, () => true, new ManualWindowTimer(), new FakeClock(), batchSize: 2, ackTimeoutMs: 1000, maxRetry: 3);
+            sink.Handle(MakeEvent("id-a", "a"));
+            sink.Handle(MakeEvent("id-b", "b"));
+            assert.Equal(2, sink.InFlightCount, "Both events in flight");
+
+            string[] ids = WindowWebSocketTransport.ParseAckIds("{\"ackIds\":[\"id-a\",\"id-b\"]}");
+            assert.Equal(2, ids.Length, "Two ids parsed");
+            assert.Equal("id-b", ids[1], "Ids keep their order");
+
+            sink.HandleAck(ids);
+            assert.Equal(0, sink.InFlightCount, "Both acked events left the in-flight map");
+
+            assert.IsTrue(WindowWebSocketTransport.ParseAckIds("{}") == null, "A frame without ackIds is ignored");
+            assert.IsTrue(WindowWebSocketTransport.ParseAckIds("not json") == null, "A frame that is not JSON is ignored");
+            assert.IsTrue(WindowWebSocketTransport.ParseAckIds("{\"ackIds\":\"id-a\"}") == null, "ackIds that is not an array is ignored");
+        }
+
         [Test]
         public static void TestTimeoutTriggersResendIncrementingRetryCount(Assert assert)
         {
