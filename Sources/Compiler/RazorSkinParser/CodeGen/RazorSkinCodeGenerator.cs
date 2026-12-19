@@ -423,6 +423,106 @@ namespace NScript.RazorSkin.CodeGen
             return VoidTags.Contains(tagContent.Substring(0, end));
         }
 
+        /// <summary>
+        /// Index of the first of <paramref name="targets"/> at or after <paramref name="from"/>
+        /// that is outside a quoted attribute value, or -1. A '&gt;' in <c>title="a &gt; b"</c>
+        /// does not end the tag (#281).
+        /// </summary>
+        internal static int IndexOfUnquoted(string html, int from, params char[] targets)
+        {
+            char quote = '\0';
+            for (int i = from; i < html.Length; i++)
+            {
+                char c = html[i];
+                if (quote != '\0')
+                {
+                    if (c == quote) quote = '\0';
+                }
+                else if (c == '"' || c == '\'')
+                {
+                    quote = c;
+                }
+                else if (Array.IndexOf(targets, c) >= 0)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        /// <summary>
+        /// The attributes of an opening tag (the text between '&lt;' and '&gt;'), read the way the
+        /// HTML tokenizer reads them, and whether it ends in a self-closing slash. Text inside a
+        /// quoted value is never an attribute, and a slash inside an unquoted value
+        /// (<c>href=/docs/</c>) is part of the value (#281). A valueless attribute has a null value.
+        /// </summary>
+        internal static (List<KeyValuePair<string, string>> Attributes, bool SelfClosing) ScanOpenTag(string tagContent)
+        {
+            var attributes = new List<KeyValuePair<string, string>>();
+            bool selfClosing = false;
+            int n = tagContent.Length;
+            int i = 0;
+            while (i < n && !char.IsWhiteSpace(tagContent[i]) && tagContent[i] != '/')
+                i++;
+
+            while (i < n)
+            {
+                char c = tagContent[i];
+                if (char.IsWhiteSpace(c))
+                {
+                    i++;
+                    continue;
+                }
+
+                if (c == '/')
+                {
+                    selfClosing = i == n - 1;
+                    i++;
+                    continue;
+                }
+
+                // The name ends at a space, a slash or an '='; a leading '=' belongs to it.
+                int nameStart = i++;
+                while (i < n && !char.IsWhiteSpace(tagContent[i]) && tagContent[i] != '/' && tagContent[i] != '=')
+                    i++;
+                string name = tagContent.Substring(nameStart, i - nameStart);
+                string value = null;
+
+                int j = i;
+                while (j < n && char.IsWhiteSpace(tagContent[j]))
+                    j++;
+                if (j < n && tagContent[j] == '=')
+                {
+                    j++;
+                    while (j < n && char.IsWhiteSpace(tagContent[j]))
+                        j++;
+                    int valueStart = j;
+                    if (j < n && (tagContent[j] == '"' || tagContent[j] == '\''))
+                    {
+                        int close = tagContent.IndexOf(tagContent[j], j + 1);
+                        int valueEnd = close < 0 ? n : close;
+                        value = tagContent.Substring(valueStart + 1, valueEnd - valueStart - 1);
+                        i = close < 0 ? n : close + 1;
+                    }
+                    else
+                    {
+                        while (j < n && !char.IsWhiteSpace(tagContent[j]))
+                            j++;
+                        value = tagContent.Substring(valueStart, j - valueStart);
+                        i = j;
+                    }
+                }
+
+                attributes.Add(new KeyValuePair<string, string>(name, value));
+            }
+
+            return (attributes, selfClosing);
+        }
+
+        private static bool IsMarkerIndex(string value)
+            => !string.IsNullOrEmpty(value) && value.All(char.IsAsciiDigit);
+
         private static void ValidateSubControlMarker(SubControlNode sub)
         {
             if (sub.RuntimeMarkerIdx < 0)
@@ -492,36 +592,28 @@ namespace NScript.RazorSkin.CodeGen
                     }
 
                     // Opening tag
-                    var tagEnd = html.IndexOf('>', i);
+                    var tagEnd = IndexOfUnquoted(html, i, '>');
                     if (tagEnd < 0) break;
 
                     var tagContent = html.Substring(i + 1, tagEnd - i - 1);
-                    bool selfClosing = tagContent.EndsWith("/") || IsVoidTag(tagContent);
+                    var tag = ScanOpenTag(tagContent);
+                    bool selfClosing = tag.SelfClosing || IsVoidTag(tagContent);
 
                     // This element's index within its parent = current child count at this level
                     int myIndex = childCountStack[childCountStack.Count - 1];
 
-                    // Check for data-bind-idx markers (may have multiple on same element for attr bindings)
-                    var markerMatches = System.Text.RegularExpressions.Regex.Matches(
-                        tagContent, @"data-bind-idx=""(\d+)""");
-                    foreach (System.Text.RegularExpressions.Match markerMatch in markerMatches)
+                    // data-bind-idx markers (several on one element for attribute bindings), and
+                    // data-evt-idx markers for event targets. Only real attributes count, not
+                    // text inside a quoted value.
+                    foreach (var attribute in tag.Attributes)
                     {
-                        var idx = int.Parse(markerMatch.Groups[1].Value);
-                        // Build path: all ancestor indices + this element's index
-                        var path = new List<int>(indexStack) { myIndex };
-                        pathMap[idx] = path;
-                    }
-
-                    // Check for data-evt-idx markers (event target elements)
-                    if (outEventPaths != null)
-                    {
-                        var evtMarkerMatches = System.Text.RegularExpressions.Regex.Matches(
-                            tagContent, @"data-evt-idx=""(\d+)""");
-                        foreach (System.Text.RegularExpressions.Match evtMatch in evtMarkerMatches)
+                        var map = attribute.Key == "data-bind-idx" ? pathMap
+                            : attribute.Key == "data-evt-idx" && outEventPaths != null ? eventPathMap
+                            : null;
+                        if (map != null && IsMarkerIndex(attribute.Value))
                         {
-                            var idx = int.Parse(evtMatch.Groups[1].Value);
-                            var path = new List<int>(indexStack) { myIndex };
-                            eventPathMap[idx] = path;
+                            // Build path: all ancestor indices + this element's index
+                            map[int.Parse(attribute.Value)] = new List<int>(indexStack) { myIndex };
                         }
                     }
 

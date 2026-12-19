@@ -205,6 +205,29 @@ namespace Sunlight.Framework.UI.Test
             assert.Equal(SpanText(element, "before"), "Agent \u00b7 Ok", "the space survives an update");
         }
 
+        // #281: a '>' inside a quoted static attribute does not end the tag, so the bindings
+        // after it still find their nodes.
+        [Test]
+        public static void TestFuQuotedGreaterThanInAttributeKeepsBindings(Assert assert)
+        {
+            var vm = new RazorTestVM();
+            vm.Name = "Hi";
+            vm.IsActive = true;
+            var element = Mount(vm, RazorSkinTemplatesClass.AwbQuotedGreaterThan);
+
+            var line = element.QuerySelector("[data-test='line']");
+            assert.Equal(line.TextContent, "Hi", "the text binding after a double-quoted '>' renders");
+            assert.Equal(line.ClassName, "line line-warn", "the class binding renders");
+            assert.Equal(SpanText(element, "plain"), "Hi", "the text binding after a single-quoted '>' renders");
+            assert.Equal(Count(element, "[data-test='host'] [data-test='gate']"), 1, "the @if inside a quoted-'>' host opens");
+
+            vm.Name = "Yo";
+            vm.IsActive = false;
+            assert.Equal(line.TextContent, "Yo", "the text binding updates");
+            assert.Equal(line.ClassName, "line", "the class binding updates");
+            assert.Equal(Count(element, "[data-test='gate']"), 0, "the @if closes");
+        }
+
         // #161: the same holds inside a @foreach row and an @if branch.
         [Test]
         public static void TestFuLoopAndIfKeepSpaceNextToInlineBinding(Assert assert)
