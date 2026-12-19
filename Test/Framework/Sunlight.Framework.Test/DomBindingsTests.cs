@@ -628,6 +628,13 @@ namespace Sunlight.Framework.Test
             var paramsHigh = canvas.GetDataUrl("image/jpeg", (object)0.95);
             assert.Equal(paramsLow, low, "params quality 0.1 matches the typed overload");
             assert.Equal(paramsHigh, high, "params quality 0.95 matches the typed overload");
+            // Each of these comes out at the default quality if its unboxing is lost.
+            assert.Equal(canvas.GetDataUrl("image/jpeg", (object)0.1f), canvas.GetDataUrl("image/jpeg", (double)0.1f),
+                "a boxed float quality matches the typed overload");
+            assert.Equal(canvas.GetDataUrl("image/jpeg", (object)0), canvas.GetDataUrl("image/jpeg", 0.0),
+                "a boxed int quality matches the typed overload");
+            assert.Equal(canvas.GetDataUrl("image/jpeg", 0.1, 0.95), low,
+                "an extra argument after the quality is ignored");
             assert.Equal(canvas.GetDataUrl("image/jpeg", new object[0]), canvas.GetDataUrl("image/jpeg"), "no params is the default quality");
         }
 
