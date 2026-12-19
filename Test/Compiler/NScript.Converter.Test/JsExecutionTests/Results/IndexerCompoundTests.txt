@@ -45,3 +45,4 @@ ref ^next 1,2,7 9,9 x
 ref array ^ 1,56,7 Ai5Ai2i6
 captured ^next = a7- b1- xcasa3
 captured ^next += 9 a9- b1- xcaga3sa3
+field receiver once 4,x 4,x PPPPPP

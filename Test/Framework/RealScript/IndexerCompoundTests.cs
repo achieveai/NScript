@@ -106,6 +106,37 @@ namespace RealScript
             FromEnd();
             Rebind();
             RefFromEnd();
+            FieldReceiverOnce();
+        }
+
+        /// <summary>
+        /// Lifted <c>++</c>/<c>op=</c> and <c>??=</c> on a field read its receiver once (#274).
+        /// </summary>
+        private static void FieldReceiverOnce()
+        {
+            var box = new FieldBox();
+            log = "";
+            Pick(box).Count++;
+            Pick(box).Count += 2;
+            var c = ++Pick(box).Count;
+            Pick(box).Name ??= "x";
+            Pick(box).Name ??= "y";
+            var n = Pick(box).Name ??= "z";
+            Console.WriteLine("field receiver once " + c + "," + n + " " + box.Count + "," + box.Name + " " + log);
+            log = "";
+        }
+
+        private static FieldBox Pick(FieldBox box)
+        {
+            log += "P";
+            return box;
+        }
+
+        private class FieldBox
+        {
+            public int? Count = 0;
+
+            public string Name;
         }
 
         /// <summary>
