@@ -27,7 +27,6 @@ The `TestGenerator` plugin ([compiler/plugins.md](../compiler/plugins.md)) bridg
 | `NScript.Csc.Lib.Test` | Forked Roslyn integration, `OnBoundExpressionGenerated` capture, `$$BstInfo$$` round-trip |
 | `NScript.JSParser.Test` | JS parser used by `[Script]` and Razor expressions |
 | `NScript.Utils.Test` | Shared utilities |
-| `NScriptTest` | Whole-pipeline regression tests, source-map checks |
 | `CssParser.Test` | Strict CSS class parser |
 | `RazorSkinParser.Test` | Razor `.skin.cshtml` parsing + binder graph emission |
 | `XwmlParser.Test` | XWML template parser + emitted-binding graph |
@@ -70,7 +69,7 @@ dotnet test NScript_Full.sln -c Release -m:1
 dotnet test Test/Compiler/CssParser.Test/CssParser.Test.csproj
 
 # Single test by name
-dotnet test Test/Compiler/NScriptTest/NScriptTest.csproj \
+dotnet test Test/Compiler/NScript.Converter.Test/NScript.Converter.Test.csproj \
   --filter "FullyQualifiedName~MyMethodName"
 ```
 
