@@ -241,6 +241,26 @@ namespace RealScript
             Console.WriteLine("x" + (some[0] ??= "s"));
         }
 
+        // A receiver call goes into a temp first, so the ??= sits at the end of a sequence (#274).
+        public static void PlusCoalesceAssignField()
+        {
+            var slot = new Slot { Value = named };
+            Console.WriteLine("x" + (Pick(slot).Value ??= "s"));
+        }
+
+        public static void PlusCoalesceAssignFieldNull()
+        {
+            var slot = new Slot();
+            Console.WriteLine("x" + (Pick(slot).Value ??= "s") + ((string)slot.Value).Length);
+        }
+
+        private static Slot Pick(Slot slot) => slot;
+
+        private class Slot
+        {
+            public object Value;
+        }
+
         public static void PlusAssign()
         {
             object some = null;
