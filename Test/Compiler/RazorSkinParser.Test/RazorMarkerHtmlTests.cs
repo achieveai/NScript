@@ -125,6 +125,35 @@ namespace RazorSkinParser.Test
             paths[1].Should().Equal(0, 1, 0);
         }
 
+        // #281: a '>' inside a quoted attribute value does not end the tag, so it does not
+        // shift the paths of the bindings after it.
+        [DataTestMethod]
+        [DataRow("<div><span class=\"@Model.Name\" title=\"a > b\">@Model.Other</span></div>")]
+        [DataRow("<div><span class=\"@Model.Name\" title='a > b'>@Model.Other</span></div>")]
+        public void QuotedGreaterThanInStaticAttribute_KeepsBindingPaths(string template)
+        {
+            var ir = BuildIR("@model TestVM\n" + template);
+
+            var events = RazorSkinCodeGenerator.CollectEventsPublic(ir.Children);
+            var paths = new List<List<int>>();
+            RazorSkinCodeGenerator.CollectHtmlWithPathsPublic(ir.Children, events, paths);
+
+            paths.Should().HaveCount(2);
+            paths[0].Should().Equal(0, 0);
+            paths[1].Should().Equal(0, 0, 0);
+        }
+
+        [TestMethod]
+        public void QuotedGreaterThanInStaticAttribute_KeepsPlaceholderPath()
+        {
+            RazorSkinJSTGenerator.FindNthEmptySpanPath(
+                "<div title=\"a > b\"><template data-ns-ph></template></div>", 0)
+                .Should().Equal(0, 0);
+            RazorSkinJSTGenerator.FindNthEmptySpanPath(
+                "<div title='a > b'><i></i><span data-ns-ph></span></div>", 0)
+                .Should().Equal(0, 1);
+        }
+
         [TestMethod]
         public void RawTextMixedContent_FailsTheBuildNamingTheElement()
         {
@@ -154,6 +183,15 @@ namespace RazorSkinParser.Test
 
             withHandler.DomTargets.Single().TwoWaySourceProperty.Should().BeNull("the author's onchange owns write-back");
             without.DomTargets.Single().TwoWaySourceProperty.Should().Be("Title", "the handler is on another element");
+
+            // #281: a quoted '>' between the binding and the handler is still the same tag.
+            var quotedGreaterThan = GraphTopologyBuilder.Build(TopologyTestHelpers.MakeTemplate(
+                new HtmlNode { HtmlContent = "<input " },
+                ValueBinding("Model.Title"),
+                new HtmlNode { HtmlContent = " title=\"a > b\" " },
+                TopologyTestHelpers.MakeEvent("change", "Model.OnTitleChange"),
+                new HtmlNode { HtmlContent = " />" }));
+            quotedGreaterThan.DomTargets.Single().TwoWaySourceProperty.Should().BeNull("the quoted '>' does not end the tag");
         }
 
         // #145: the loop variable of a T[] / List<T> source resolves to T.

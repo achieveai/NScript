@@ -423,6 +423,34 @@ namespace NScript.RazorSkin.CodeGen
             return VoidTags.Contains(tagContent.Substring(0, end));
         }
 
+        /// <summary>
+        /// Index of the first of <paramref name="targets"/> at or after <paramref name="from"/>
+        /// that is outside a quoted attribute value, or -1. A '&gt;' in <c>title="a &gt; b"</c>
+        /// does not end the tag (#281).
+        /// </summary>
+        internal static int IndexOfUnquoted(string html, int from, params char[] targets)
+        {
+            char quote = '\0';
+            for (int i = from; i < html.Length; i++)
+            {
+                char c = html[i];
+                if (quote != '\0')
+                {
+                    if (c == quote) quote = '\0';
+                }
+                else if (c == '"' || c == '\'')
+                {
+                    quote = c;
+                }
+                else if (Array.IndexOf(targets, c) >= 0)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
         private static void ValidateSubControlMarker(SubControlNode sub)
         {
             if (sub.RuntimeMarkerIdx < 0)
@@ -492,7 +520,7 @@ namespace NScript.RazorSkin.CodeGen
                     }
 
                     // Opening tag
-                    var tagEnd = html.IndexOf('>', i);
+                    var tagEnd = IndexOfUnquoted(html, i, '>');
                     if (tagEnd < 0) break;
 
                     var tagContent = html.Substring(i + 1, tagEnd - i - 1);

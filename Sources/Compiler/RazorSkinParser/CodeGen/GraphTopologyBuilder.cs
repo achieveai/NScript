@@ -223,6 +223,22 @@ namespace NScript.RazorSkin.CodeGen
         }
 
         /// <summary>
+        /// True when <paramref name="html"/> is more attributes of the open tag: no '&lt;' or
+        /// '&gt;' outside a quoted value, as in <c> title="a &gt; b" </c> (#281). A piece with
+        /// an unpaired quote can't be read alone, so any '&lt;' or '&gt;' in it ends the tag.
+        /// </summary>
+        private static bool StaysInOpenTag(string html)
+        {
+            if (html.IndexOfAny(new[] { '<', '>' }) < 0)
+                return true;
+
+            int doubles = html.Count(c => c == '"');
+            int singles = html.Count(c => c == '\'');
+            return doubles % 2 == 0 && singles % 2 == 0
+                && RazorSkinCodeGenerator.IndexOfUnquoted(html, 0, '<', '>') < 0;
+        }
+
+        /// <summary>
         /// Groups the attribute bindings and events that sit on one open tag (siblings with
         /// only attribute HTML between them) and records the bindings of every tag that has
         /// its own <c>oninput</c>/<c>onchange</c> handler. Such a tag keeps <c>value=</c>
@@ -254,7 +270,7 @@ namespace NScript.RazorSkin.CodeGen
                         || string.Equals(evt.DomEventName, "change", System.StringComparison.OrdinalIgnoreCase))
                         hasValueHandler = true;
                 }
-                else if (node is HtmlNode html && (html.HtmlContent ?? string.Empty).IndexOfAny(new[] { '<', '>' }) < 0)
+                else if (node is HtmlNode html && StaysInOpenTag(html.HtmlContent ?? string.Empty))
                 {
                     // More attributes of the same open tag.
                 }

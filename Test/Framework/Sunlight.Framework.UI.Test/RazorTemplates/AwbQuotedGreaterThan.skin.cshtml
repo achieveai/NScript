@@ -1,0 +1,2 @@
+@model Sunlight.Framework.UI.Test.RazorTestVM
+<div><span data-test="line" class="@(Model.IsActive ? "line line-warn" : "line")" title="Estimated. Settings > Daily spend.">@Model.Name</span><span data-test="plain" title='a > b'>@Model.Name</span><p data-test="host" title="x > y">@if (Model.IsActive) { <i data-test="gate">on</i> }</p></div>

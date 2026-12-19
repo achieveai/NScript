@@ -947,7 +947,7 @@ namespace NScript.RazorSkin.CodeGen
                         continue;
                     }
 
-                    var tagEnd = html.IndexOf('>', i);
+                    var tagEnd = RazorSkinCodeGenerator.IndexOfUnquoted(html, i, '>');
                     if (tagEnd < 0) break;
                     var tagContent = html.Substring(i + 1, tagEnd - i - 1);
                     bool selfClosing = tagContent.EndsWith("/") || RazorSkinCodeGenerator.IsVoidTag(tagContent);
