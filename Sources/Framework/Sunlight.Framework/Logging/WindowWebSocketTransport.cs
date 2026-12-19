@@ -110,19 +110,25 @@ namespace Sunlight.Framework
         }
 
         /// <summary>
-        /// Parse <c>{"ackIds":[...]}</c> via native <c>JSON.parse</c> +
-        /// a small JS shim. Returns the ids array, or null if the frame
-        /// shape is wrong.
+        /// Parse <c>{"ackIds":[...]}</c>. Returns the ids as a C# array, or null if the
+        /// frame shape is wrong. JSON.parse gives a raw JS array, which has no C# array
+        /// members such as <c>Length</c>, so it is wrapped first (#249).
         /// </summary>
+        internal static string[] ParseAckIds(object data)
+        {
+            var ids = WindowWebSocketTransport.ParseAckIdsNative(data);
+            return ids == null ? null : ids.GetArray();
+        }
+
         [Script(@"
             try {
                 var parsed = (typeof data === 'string') ? @:JSON.parse(data) : data;
-                if (parsed && parsed.ackIds && parsed.ackIds.length !== undefined) {
+                if (parsed && @:Array.isArray(parsed.ackIds)) {
                     return parsed.ackIds;
                 }
                 return null;
             } catch (e) { return null; }
         ")]
-        private static extern string[] ParseAckIds(object data);
+        private static extern NativeArray<string> ParseAckIdsNative(object data);
     }
 }
