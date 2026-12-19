@@ -97,6 +97,19 @@ namespace NScript.JSParser.Test
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
         }
 
+        // The writer may turn a string statement into a directive (it drops parens, escapes, an
+        // empty statement, a block). A legacy octal is already its value, so strict mode can't
+        // break it.
+        [DataTestMethod]
+        [DataRow(@"('use strict'); return 010;")]
+        [DataRow(@"'use\x20strict'; return 010;")]
+        [DataRow(@"; ""use strict""; return 010;")]
+        [DataRow(@"{ ""use strict""; } return 010;")]
+        public void Parse_LegacyOctalAfterDirectiveLikeString_IsItsValue(string body)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, "\"use strict\";\r\nreturn 8;");
+        }
+
         // #269: a quoted object key is the string's value, not its source text.
         [DataTestMethod]
         [DataRow("b = { 'text/plain': a };", "b = {\r\n  \"text/plain\": a\r\n};")]
