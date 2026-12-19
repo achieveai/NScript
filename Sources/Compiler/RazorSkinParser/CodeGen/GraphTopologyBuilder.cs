@@ -897,6 +897,26 @@ namespace NScript.RazorSkin.CodeGen
             /// <summary>The loop item has no type, so its one-hop reads have no dependencies (#283).</summary>
             public bool ItemTypeUnknown { get; set; }
 
+            /// <summary>
+            /// The source a getter needs: the engine skips a getter whose source is null. A
+            /// computed expression that reads only the control (<c>(Control.A)</c>,
+            /// <c>!(Control.A || Control.B)</c>) needs only the control, so it runs without a
+            /// model (#283).
+            /// </summary>
+            private int GetGetterSourceSlot(string expression)
+            {
+                if (expression == null) return 0;
+                if (expression.StartsWith("!Control.")) return 1;
+                int slot = GetSourceSlot(expression);
+                if (slot != 0) return slot;
+
+                var roots = BindingExpressionConverter.CollectMemberPaths(expression)
+                    .Select(path => path[0]).ToList();
+                bool readsItem = !string.IsNullOrEmpty(_itemVariablePrefix)
+                    && roots.Any(root => root + "." == _itemVariablePrefix);
+                return roots.Contains("Control") && !roots.Contains("Model") && !readsItem ? 1 : 0;
+            }
+
             public int GetSourceSlot(string expression)
             {
                 if ((expression ?? string.Empty).StartsWith("Control.")) return 1;
@@ -1104,9 +1124,7 @@ namespace NScript.RazorSkin.CodeGen
                 Topology.NodeTypes = _nodeTypes.ToArray();
                 Topology.GetterExpressions = _getterExpressions.ToArray();
                 Topology.GetterLocations = _getterLocations.ToArray();
-                Topology.GetterSourceSlots = _getterExpressions.Select(expression =>
-                    expression != null && expression.StartsWith("!Control.")
-                        ? 1 : GetSourceSlot(expression)).ToArray();
+                Topology.GetterSourceSlots = _getterExpressions.Select(GetGetterSourceSlot).ToArray();
                 Topology.Consumers = _consumers.ToArray();
                 UngateSharedPropertyNodes();
                 Topology.GateIndices = _gateIndices.ToArray();

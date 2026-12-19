@@ -65,13 +65,16 @@ namespace NScript.RazorSkin.CodeGen
             foreach (var node in syntax.DescendantNodesAndSelf().OfType<ExpressionSyntax>())
             {
                 // Only the outermost node of a chain: skip `Model` in `Model.Flag`
-                // and the `Flag` name part itself.
+                // and the `Flag` name part itself, and every part of `Model.A?.B`.
                 if (node.Parent is MemberAccessExpressionSyntax parent
                     && parent.Kind() == SyntaxKind.SimpleMemberAccessExpression)
                     continue;
+                if (Converter.IsInsideConditionalAccess(node))
+                    continue;
 
                 var segments = new List<string>();
-                if (Converter.TryFlatten(node, segments))
+                if (Converter.TryFlatten(node, segments)
+                    || Converter.TryFlattenConditional(node, segments, new List<int>()))
                     paths.Add(segments);
             }
             return paths;
@@ -204,6 +207,9 @@ namespace NScript.RazorSkin.CodeGen
 
                     case InvocationExpressionSyntax invocation:
                         return VisitInvocation(invocation);
+
+                    case ConditionalAccessExpressionSyntax conditionalAccess:
+                        return VisitConditionalAccess(conditionalAccess);
 
                     case IdentifierNameSyntax _:
                     case MemberAccessExpressionSyntax _:
@@ -339,6 +345,96 @@ namespace NScript.RazorSkin.CodeGen
                     throw Fail("'" + invocation + "' cannot be resolved to an instance method on "
                         + "Model, Control or the loop variable");
                 return resolved;
+            }
+
+            /// <summary>
+            /// Lowers <c>Model.A?.B</c> to <c>Model.A == null ? null : Model.A.B</c>, one check per
+            /// <c>?.</c>. Loose <c>==</c> treats undefined as null. The prefix is read again rather
+            /// than kept in a temp: a binding path is a chain of property reads.
+            /// </summary>
+            private Expression VisitConditionalAccess(ConditionalAccessExpressionSyntax node)
+            {
+                var segments = new List<string>();
+                var nullChecks = new List<int>();
+                if (!TryFlattenConditional(node, segments, nullChecks))
+                    throw Fail("'" + node + "' is not a simple member path");
+
+                Expression result = ResolveSegments(segments, node);
+                for (int i = nullChecks.Count - 1; i >= 0; i--)
+                {
+                    var prefix = ResolveSegments(segments.Take(nullChecks[i]).ToList(), node);
+                    result = new ConditionalOperatorExpression(null, _scope,
+                        new BinaryExpression(null, _scope, BinaryOperator.Equals,
+                            prefix, new NullLiteralExpression(_scope)),
+                        new NullLiteralExpression(_scope),
+                        result);
+                }
+
+                return result;
+            }
+
+            private Expression ResolveSegments(List<string> segments, ExpressionSyntax node)
+            {
+                var resolved = _resolvePath(segments);
+                if (resolved == null)
+                    throw Fail("'" + node + "' cannot be resolved (supported: Model, Control or the loop "
+                        + "variable, an instance property path on any of them, Root.Property, or a static Type.Member)");
+                return resolved;
+            }
+
+            /// <summary>
+            /// Flattens a member path that uses <c>?.</c> (<c>Model.A?.B.C?.D</c>) into its names,
+            /// and records in <paramref name="nullChecks"/> how many names precede each <c>?.</c>.
+            /// </summary>
+            internal static bool TryFlattenConditional(
+                ExpressionSyntax node, List<string> segments, List<int> nullChecks)
+            {
+                switch (node)
+                {
+                    case ConditionalAccessExpressionSyntax conditional:
+                        if (!TryFlattenConditional(conditional.Expression, segments, nullChecks)) return false;
+                        nullChecks.Add(segments.Count);
+                        return TryFlattenBound(conditional.WhenNotNull, segments, nullChecks);
+                    default:
+                        return TryFlatten(node, segments);
+                }
+            }
+
+            /// <summary>The part after a <c>?.</c>: it starts with a member binding (<c>.B</c>).</summary>
+            private static bool TryFlattenBound(
+                ExpressionSyntax node, List<string> segments, List<int> nullChecks)
+            {
+                switch (node)
+                {
+                    case MemberBindingExpressionSyntax binding when binding.Name is IdentifierNameSyntax name:
+                        segments.Add(name.Identifier.ValueText);
+                        return true;
+                    case MemberAccessExpressionSyntax member
+                        when member.Kind() == SyntaxKind.SimpleMemberAccessExpression
+                            && member.Name is IdentifierNameSyntax name:
+                        if (!TryFlattenBound(member.Expression, segments, nullChecks)) return false;
+                        segments.Add(name.Identifier.ValueText);
+                        return true;
+                    case ConditionalAccessExpressionSyntax conditional:
+                        if (!TryFlattenBound(conditional.Expression, segments, nullChecks)) return false;
+                        nullChecks.Add(segments.Count);
+                        return TryFlattenBound(conditional.WhenNotNull, segments, nullChecks);
+                    default:
+                        return false;
+                }
+            }
+
+            /// <summary>Whether <paramref name="node"/> is a part of a larger <c>?.</c> path.</summary>
+            internal static bool IsInsideConditionalAccess(ExpressionSyntax node)
+            {
+                for (var parent = node.Parent; parent is ExpressionSyntax; parent = parent.Parent)
+                {
+                    if (parent is ConditionalAccessExpressionSyntax) return true;
+                    if (!(parent is MemberAccessExpressionSyntax || parent is MemberBindingExpressionSyntax))
+                        return false;
+                }
+
+                return false;
             }
 
             private Expression VisitPath(ExpressionSyntax node)

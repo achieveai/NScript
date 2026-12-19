@@ -1077,5 +1077,31 @@ namespace RazorSkinParser.Test
 
             topology.Subscriptions.Should().BeEmpty();
         }
+
+        [DataTestMethod]
+        [DataRow("(Control.Flag)", BindingSourceKind.TemplateParent, 1)]
+        [DataRow("!(Control.Flag)", BindingSourceKind.TemplateParent, 1)]
+        [DataRow("(Control.Flag) && Model.On", BindingSourceKind.Mixed, 0)]
+        public void GroupedControlCondition_ReadsTheTemplateParent(
+            string condition, BindingSourceKind kind, int expectedSlot)
+        {
+            // #283: a Control-only getter must run with no model, even when it is not a bare
+            // "Control." path; one that also reads Model keeps the data-context slot.
+            var gate = new ConditionalNode
+            {
+                IsReactive = true,
+                Condition = new BindingClassification
+                {
+                    CSharpExpression = condition, Mode = BindingMode.OneWay, SourceKind = kind,
+                    Dependencies = { new ObservableDependency(BindingSourceKind.TemplateParent, "Flag", "Flag") }
+                }
+            };
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(gate));
+
+            int getter = System.Array.FindIndex(topology.GetterExpressions, e => e == condition);
+            getter.Should().BeGreaterThan(0);
+            topology.GetterSourceSlots[getter].Should().Be(expectedSlot);
+        }
     }
 }

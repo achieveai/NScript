@@ -158,7 +158,6 @@ namespace RazorSkinParser.Test
         [TestMethod]
         public void UnsupportedSyntax_FailsWithLocatedDiagnostic()
         {
-            ShouldReject("Model.A?.B", "is not supported");
             ShouldReject("$\"x{Model.A}\"", "is not supported");
             ShouldReject("'c'", "is not supported");
             ShouldReject("Model.A +", "not a valid C# expression");
@@ -168,12 +167,26 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
+        public void NullConditionalAccess_ShortCircuitsOnEachPrefix()
+        {
+            // #283: each `?.` reads its prefix once more; a null prefix makes the whole access null.
+            ToJs("Model.A?.B").Should().Be("Model_A == null ? null : Model_A_B");
+            ToJs("Model.A?.B.C").Should().Be("Model_A == null ? null : Model_A_B_C");
+            ToJs("Model.A?.B?.C")
+                .Should().Be("Model_A == null ? null : Model_A_B == null ? null : Model_A_B_C");
+            ToJs("Model.A?.B == true").Should().Be("(Model_A == null ? null : Model_A_B) == true");
+        }
+
+        [TestMethod]
         public void CollectMemberPaths_ReturnsOnlyMaximalChains()
         {
             BindingExpressionConverter.CollectMemberPaths("\"c-\" + Control.Label == Model.A.B ? x : \"y\"")
                 .Select(p => string.Join(".", p))
                 .Should().BeEquivalentTo("Control.Label", "Model.A.B", "x");
             BindingExpressionConverter.CollectMemberPaths("Model.A +").Should().BeEmpty();
+            BindingExpressionConverter.CollectMemberPaths("Model.A?.B?.C == true")
+                .Select(p => string.Join(".", p))
+                .Should().BeEquivalentTo("Model.A.B.C");
         }
     }
 }

@@ -1,0 +1,4 @@
+@model Sunlight.Framework.UI.Test.ChainRowList
+@control Sunlight.Framework.UI.Test.ChainRowsView
+
+<div>@foreach (var r in Model.Rows) { <i class="chain">@Control.Relay.State.Label</i> }</div>

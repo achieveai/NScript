@@ -2441,9 +2441,11 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         {
             while (handles.Length > from)
             {
-                ChainListenerHandle handle = handles.Pop();
+                // Removed before it is dropped: a remover that throws leaves the handle in place.
+                ChainListenerHandle handle = handles[handles.Length - 1];
                 if (!object.IsNullOrUndefined(handle) && !object.IsNullOrUndefined(handle.Observable))
                     handle.Observable.RemovePropertyChangedListener(handle.PropertyName, handle.Callback);
+                handles.Pop();
             }
         }
 
@@ -2501,9 +2503,9 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
         /// <summary>
         /// Creates the PropertyChanged callback for hop <paramref name="segmentIndex"/> of a chained
-        /// subscription. The hop's new value is the owner of the next hop: when it is another
-        /// object, only the hops after this one are re-wired onto it, and when it is the same
-        /// object (or an equal string or number) nothing is (#283). Then the consuming node is
+        /// subscription. The owners after this hop are read again, and the hops are re-wired from
+        /// the first whose owner changed; when none changed (the same object, or an equal string
+        /// or number) nothing is (#283). Then the consuming node is
         /// marked dirty and flushed. Each hop gets its own callback, so a linked notification (which
         /// passes the source property's name) still says which hop fired. Built in a separate
         /// method so each hop gets its own closure scope (NScript compiles C# locals as
@@ -2528,16 +2530,23 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     GraphEngine.UnwireChainedSubscription(state, entryIndex);
                     GraphEngine.WireChainedSubscription(state, entry, entryIndex);
                 }
-                else if (segmentIndex + 1 < entry.PathSegments.Length)
+                else
                 {
-                    // Only the hops after this one can move. Re-wiring all of them on every
+                    // Only the hops after this one can move, and only from the first whose owner
+                    // changed. The next owner can stay while a deeper one moved: a plain hop
+                    // between them has no listener of its own. Re-wiring every hop on every
                     // change would unhook and re-hook every row's listeners for a shared model.
-                    int next = segmentIndex + 1;
-                    if (handles.Length <= next
-                        || GraphEngine.GetChainOwner(state, entry, next) != handles[next].Owner)
+                    for (int k = segmentIndex + 1; k < entry.PathSegments.Length; k++)
                     {
-                        GraphEngine.UnwireChainFrom(handles, next);
-                        GraphEngine.WireChainFrom(state, entry, entryIndex, handles, next);
+                        if (handles.Length <= k
+                            || GraphEngine.GetChainOwner(state, entry, k) != handles[k].Owner)
+                        {
+                            GraphEngine.UnwireChainFrom(handles, k);
+                            GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
+                            break;
+                        }
+
+                        if (object.IsNullOrUndefined(handles[k].Owner)) break;
                     }
                 }
 
