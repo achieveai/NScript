@@ -76,9 +76,22 @@ namespace NScript.JSParser.Test
         [DataRow("b = 9223372036854775808;")]
         [DataRow("b = 99999999999999999999;")]
         [DataRow("b = a - -2.5;")]
+        [DataRow("b = 010;")]
+        [DataRow("b = 00;")]
+        [DataRow("b = 0;")]
         public void Parse_NumberLiteral_IsWrittenUnchanged(string body)
         {
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, body, "b", "a");
+        }
+
+        // #269: a quoted object key is the string's value, not its source text.
+        [DataTestMethod]
+        [DataRow("b = { 'text/plain': a };", "b = {\r\n  \"text/plain\": a\r\n};")]
+        [DataRow("b = { \"x-y\": a };", "b = {\r\n  \"x-y\": a\r\n};")]
+        [DataRow("b = { 'it\\'s': a };", "b = {\r\n  \"it's\": a\r\n};")]
+        public void Parse_QuotedObjectKey_DropsTheQuotes(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
         }
 
         [TestMethod]

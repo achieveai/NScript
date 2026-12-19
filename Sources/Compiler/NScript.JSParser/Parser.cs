@@ -401,6 +401,12 @@ namespace NScript.JSParser
                 case JavaScriptParser.NumericLiteral:
                     // A decimal integer becomes a number node. Any other form (2.5, 1e3, .5,
                     // 0x1F, or past long) is written as its source text, like a regex literal.
+                    // So is a legacy octal such as 010, which sloppy-mode JS reads as 8 (#262).
+                    if (tree.token.Text.Length > 1 && tree.token.Text[0] == '0')
+                    {
+                        return new ScriptLiteralExpression(null, resolver.Scope, tree.token.Text);
+                    }
+
                     if (long.TryParse(
                         tree.token.Text,
                         System.Globalization.NumberStyles.None,
@@ -740,8 +746,12 @@ namespace NScript.JSParser
 
                     if (nameValuePair.Token.Type == JavaScriptParser.PROP_NAME_VALUE)
                     {
+                        // A quoted key's name is the string's value, not its source text (#269).
+                        var key = nameValuePair.Children[0];
                         rv.AddInitializer(
-                            nameValuePair.Children[0].Text,
+                            key.Type == JavaScriptParser.StringLiteral
+                                ? Parser.UnescapeStringLiteral(key.Text)
+                                : key.Text,
                             Parser.ParseExpression(
                                 (CommonTree)nameValuePair.Children[1],
                                 resolver));
