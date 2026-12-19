@@ -1166,7 +1166,8 @@
                         Operator = (int)nscriptOp,
                         Location = node.Syntax.Location.GetSerLoc()
                     },
-                    arg);
+                    arg,
+                    isLifted);
             }
             else
             {
@@ -1759,7 +1760,8 @@
                     node.OperatorKind,
                     arg,
                     operand),
-                arg);
+                arg,
+                IsLifted(node.OperatorKind));
         }
 
         /// <summary>
@@ -1948,9 +1950,10 @@
             BoundExpression node,
             BoundExpression target,
             Func<ExpressionSer, ExpressionSer> build,
-            SerializationContext arg)
+            SerializationContext arg,
+            bool stage2RereadsField = false)
         {
-            if (!TargetPartsHaveEffects(target))
+            if (!TargetPartsHaveEffects(target, stage2RereadsField))
             { return build((ExpressionSer)Visit(target, arg)); }
 
             var effects = new List<ExpressionSer>();
@@ -1961,8 +1964,11 @@
 
         /// <summary>
         /// True when a receiver or an index of <paramref name="target"/> has side effects.
+        /// A field counts only with <paramref name="includeField"/>: JS reads a plain
+        /// <c>f().x += 1</c> once, but Stage 2 writes a lifted operator and <c>??=</c> on a
+        /// field as a read and a separate write of the same expression (#274).
         /// </summary>
-        private static bool TargetPartsHaveEffects(BoundExpression target)
+        private static bool TargetPartsHaveEffects(BoundExpression target, bool includeField = false)
         {
             BoundExpression receiverOpt;
             IEnumerable<BoundExpression> indices;
@@ -1970,6 +1976,14 @@
             {
                 case BoundPropertyAccess property when !property.PropertySymbol.IsExtensionBlockMember():
                     receiverOpt = property.PropertySymbol.IsStatic ? null : property.ReceiverOpt;
+                    indices = Array.Empty<BoundExpression>();
+                    break;
+
+                // A struct receiver stays in place: a temp would hold a copy.
+                case BoundFieldAccess field when includeField
+                    && !field.FieldSymbol.IsStatic
+                    && field.ReceiverOpt?.Type?.IsReferenceType == true:
+                    receiverOpt = field.ReceiverOpt;
                     indices = Array.Empty<BoundExpression>();
                     break;
 
@@ -3671,7 +3685,8 @@
                     Left = left,
                     Right = (ExpressionSer)Visit(node.RightOperand, arg)
                 },
-                arg);
+                arg,
+                true);
 
         /// <summary>
         /// <c>x ??= v</c> on a property or an indexer is <c>x ?? (x = v)</c>: the getter runs

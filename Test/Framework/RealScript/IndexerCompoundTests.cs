@@ -106,6 +106,114 @@ namespace RealScript
             FromEnd();
             Rebind();
             RefFromEnd();
+            FieldReceiverOnce();
+            FieldReceiverValues();
+        }
+
+        /// <summary>
+        /// Lifted <c>++</c>/<c>op=</c> and <c>??=</c> on a field read its receiver once (#274).
+        /// </summary>
+        private static void FieldReceiverOnce()
+        {
+            var box = new FieldBox();
+            log = "";
+            Pick(box).Count++;
+            Pick(box).Count += 2;
+            var c = ++Pick(box).Count;
+            Pick(box).Name ??= "x";
+            Pick(box).Name ??= "y";
+            var n = Pick(box).Name ??= "z";
+            Console.WriteLine("field receiver once " + c + "," + n + " " + box.Count + "," + box.Name + " " + log);
+            log = "";
+        }
+
+        /// <summary>
+        /// The values of lifted <c>--</c>, <c>op=</c> and <c>??=</c> on a field, and when each
+        /// part runs (#274). C# reads the receiver, then the field, then the right side.
+        /// </summary>
+        private static void FieldReceiverValues()
+        {
+            var full = new FieldBox { Count = 5 };
+            var empty = new FieldBox { Count = null };
+            log = "";
+            var d1 = Pick(full).Count--;
+            var d2 = Pick(empty).Count--;
+            Console.WriteLine("field postfix " + Text(d1) + "," + Text(d2) + " " + Text(full.Count) + "," + Text(empty.Count) + " " + log);
+            log = "";
+
+            // The right side writes the field and moves the receiver: the old value and the
+            // first receiver win.
+            var a = new FieldBox { Count = 5 };
+            var b = new FieldBox { Count = 50 };
+            var holder = new BoxHolder { Box = a };
+            var s1 = Pick(holder.Box).Count += Meddle(holder, b);
+            var c = new FieldBox { Count = 5 };
+            var d = new FieldBox { Count = 50 };
+            var holder2 = new BoxHolder { Box = c };
+            var s2 = holder2.Box.Count += Meddle(holder2, d);
+            var e = new FieldBox { Count = 5 };
+            var f = new FieldBox { Count = 50 };
+            var holder3 = new BoxHolder { Box = e };
+            var s5 = Pick(holder3.Box).Count += MeddleMaybe(holder3, f);
+            Console.WriteLine("field rhs " + Text(s1) + "," + Text(s2) + "," + Text(s5) + " " + Text(a.Count) + "," + Text(b.Count) + "," + Text(c.Count) + "," + Text(d.Count) + "," + Text(e.Count) + "," + Text(f.Count) + " " + log);
+            log = "";
+
+            // A nullable right side runs even when the field is null.
+            var none = new FieldBox { Count = null };
+            var s3 = Pick(none).Count += Traced(3);
+            var s4 = Pick(full).Count += Traced(null);
+            Console.WriteLine("field null rhs " + Text(s3) + "," + Text(s4) + " " + Text(none.Count) + "," + Text(full.Count) + " " + log);
+            log = "";
+
+            // The fallback runs only on a miss.
+            var named = new FieldBox { Name = "a" };
+            var unnamed = new FieldBox();
+            var hit = Pick(named).Name ??= Fallback("b");
+            var miss = Pick(unnamed).Name ??= Fallback("c");
+            Console.WriteLine("field coalesce " + hit + "," + miss + " " + named.Name + "," + unnamed.Name + " " + log);
+            log = "";
+        }
+
+        private static int Meddle(BoxHolder holder, FieldBox next)
+        {
+            log += "M";
+            holder.Box.Count = 100;
+            holder.Box = next;
+            return 2;
+        }
+
+        private static int? MeddleMaybe(BoxHolder holder, FieldBox next) => Meddle(holder, next);
+
+        private static int? Traced(int? value)
+        {
+            log += "T";
+            return value;
+        }
+
+        private static string Fallback(string value)
+        {
+            log += "F";
+            return value;
+        }
+
+        private static string Text(int? value) => value == null ? "null" : "" + value.Value;
+
+        private class BoxHolder
+        {
+            public FieldBox Box;
+        }
+
+        private static FieldBox Pick(FieldBox box)
+        {
+            log += "P";
+            return box;
+        }
+
+        private class FieldBox
+        {
+            public int? Count = 0;
+
+            public string Name;
         }
 
         /// <summary>

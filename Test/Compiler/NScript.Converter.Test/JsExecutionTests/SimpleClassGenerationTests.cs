@@ -286,6 +286,8 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow("PlusConditionalNested", "xnamed")]
         [DataRow("PlusCoalesceAssign", "xnamed")]
         [DataRow("PlusCoalesceAssignElement", "xnamed")]
+        [DataRow("PlusCoalesceAssignField", "xnamed")]
+        [DataRow("PlusCoalesceAssignFieldNull", "xs1")]
         [DataRow("PlusAssign", "xnamed")]
         [DataRow("PlusSwitch", "xnamed")]
         [DataRow("PlusAccess", "xnamed")]
