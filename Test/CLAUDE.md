@@ -96,8 +96,12 @@ For CI or headless runs, use Playwright to launch a browser, navigate to each pe
 Standard MSTest projects under `Test/Compiler/`:
 
 ```bash
-# Run all compiler tests
-dotnet test NScript_Full.sln -c Release
+# Build first: the tests load the Release framework DLLs from NScriptToolSet/lib/Release,
+# which a single test project's build does not produce
+dotnet build NScript_Full.sln -c Release
+
+# Run one project at a time (never `dotnet test NScript_Full.sln`: the projects share
+# Test/Compiler/bin, so a parallel run fails bogusly)
 
 # Run a single project
 dotnet test Test/Compiler/CssParser.Test/CssParser.Test.csproj

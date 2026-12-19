@@ -76,7 +76,10 @@ function sel(classMap, selector) {
   } catch (err) {
     console.log(`  FAIL: browser launch: ${String(err.message).split('\n')[0]}`);
     console.log('  FAIL: browser launch: install it with: npx playwright install chromium');
-    process.exit(2);
+    // exitCode, not exit(): a backed-up stdout pipe must still drain both lines.
+    process.exitCode = 2;
+    if (_server) _server.close();
+    return;
   }
   const results = { passed: 0, failed: 0, tests: [] };
 

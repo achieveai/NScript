@@ -7,6 +7,9 @@ import { createSourceMapRouteHandler } from './source-map-route.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 // QUNIT_SUITES (a non-empty JSON [{ name, scripts }]) replaces the list; run-qunit.test.mjs uses it.
+// A suite may also set `query` (QUnit URL parameters, e.g. "filter=Guard") and `rerun` (a test
+// name: after the run, follow that test's Rerun link and report the rerun). Either one lists
+// every test that ran.
 const QUNIT_SUITES = process.env.QUNIT_SUITES ? suitesFromEnv(process.env.QUNIT_SUITES) : [
   {
     name: 'Sunlight.Framework.Test',
@@ -82,16 +85,28 @@ ${scriptTags}
 }
 
 async function runSuite(page, port, suite) {
-  await page.goto(`http://localhost:${port}/__qunit?name=${encodeURIComponent(suite.name)}`, { waitUntil: 'domcontentloaded' });
+  const query = suite.query ? `&${suite.query}` : '';
+  await page.goto(`http://localhost:${port}/__qunit?name=${encodeURIComponent(suite.name)}${query}`, { waitUntil: 'domcontentloaded' });
 
   if (suite.clickFixture) {
     await page.locator(suite.clickFixture).click({ timeout: 120000 });
   }
 
-  await page.waitForFunction(() => {
-    const b = document.getElementById('qunit-banner');
-    return b && (b.className.includes('qunit-pass') || b.className.includes('qunit-fail'));
-  }, { timeout: 120000 });
+  await waitForQUnit(page);
+
+  if (suite.rerun) {
+    // The link QUnit renders next to the test (its testId), as a person would click it.
+    const href = await page.evaluate(name => {
+      for (const li of document.querySelectorAll('#qunit-tests > li')) {
+        if (li.querySelector('.test-name')?.textContent === name) return li.querySelector('a')?.href ?? null;
+      }
+      return null;
+    }, suite.rerun);
+    if (!href) throw new Error(`No Rerun link for test: ${suite.rerun}`);
+    console.log(`Rerun: ${new URL(href).search}`);
+    await page.goto(href, { waitUntil: 'domcontentloaded' });
+    await waitForQUnit(page);
+  }
 
   return await page.evaluate(() => {
     const banner = document.getElementById('qunit-banner');
@@ -123,8 +138,19 @@ async function runSuite(page, port, suite) {
       if (li.className.includes('fail')) failCount++;
     }
 
-    return { passed, summary, passCount, failCount, failed };
+    const tests = [...allTests].filter(li => li.className.trim() !== '').map(li =>
+      `${li.className} | ${li.querySelector('.module-name')?.textContent ?? ''} > ${li.querySelector('.test-name')?.textContent ?? ''}`
+      + ` | ${[...li.querySelectorAll('.qunit-assert-list .test-message')].map(m => m.textContent.split(':')[0]).join(' / ')}`);
+
+    return { passed, summary, passCount, failCount, failed, tests };
   });
+}
+
+async function waitForQUnit(page) {
+  await page.waitForFunction(() => {
+    const b = document.getElementById('qunit-banner');
+    return b && (b.className.includes('qunit-pass') || b.className.includes('qunit-fail'));
+  }, { timeout: 120000 });
 }
 
 // Simple static file server
@@ -211,6 +237,9 @@ server.listen(0, async () => {
       console.log(`\n=== QUnit Results: ${suite.name} ===`);
       console.log(results.summary);
       console.log(`Tests: ${results.passCount} passed, ${results.failCount} failed`);
+      if (suite.query || suite.rerun) {
+        for (const line of results.tests) console.log(`Ran: ${line}`);
+      }
       for (const resource of notLoaded) {
         console.log(`❌ Not loaded: ${resource}`);
       }

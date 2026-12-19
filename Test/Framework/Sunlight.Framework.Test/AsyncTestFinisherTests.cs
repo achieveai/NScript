@@ -28,6 +28,7 @@ namespace Sunlight.Framework.Test
 
         private static readonly List<string> throwingTestFailures = new List<string>();
         private static Element throwingTestFixture;
+        private static bool throwingTestStarted;
 
         // Static constructor because SunlightUnit has no todo attribute ([Test] emits only QUnit.test); TestSetup's docs register from here.
         static AsyncTestFinisherTests()
@@ -81,9 +82,32 @@ namespace Sunlight.Framework.Test
             assert.IsFalse(lateBodyRan, "Guard does not run a body after the test ended");
         }
 
+        // A stack without the message (Firefox, Safari) gets the message in front of it; a
+        // stack that has it (V8) is used as is.
+        [Test]
+        public static void GuardThrowKeepsMessageAndStack(Assert assert)
+        {
+            var failures = new List<string>();
+            var finisher = AsyncTestFinisher.Create(
+                "the fake callback",
+                message => failures.Add(message),
+                () => { },
+                scheduled => { });
+
+            var thrown = new Exception("distinct message");
+            AsyncTestFinisherTests.SetStack(thrown, "at controlledFrame (fake.js:1:1)");
+            finisher.Guard(() => { throw thrown; });
+
+            assert.StrictEqual(failures.Count, 1, "one failure");
+            string failure = failures.Count > 0 ? failures[0] : string.Empty;
+            assert.IsTrue(failure.IndexOf("distinct message") >= 0, "the failure carries the message: " + failure);
+            assert.IsTrue(failure.IndexOf("at controlledFrame (fake.js:1:1)") >= 0, "the failure carries the stack unchanged: " + failure);
+        }
+
         // QUnit.todo: passes only because the Guard throw records a failed assertion.
         private static void ThrowInsideGuard(Assert assert)
         {
+            AsyncTestFinisherTests.throwingTestStarted = true;
             var finisher = AsyncTestFinisher.Start(assert, ThrowingTestWait, ThrowingTestWatchdogMs);
             var doc = Window.Instance.Document;
             var fixture = doc.CreateElement("div");
@@ -101,8 +125,9 @@ namespace Sunlight.Framework.Test
             var done = assert.Async(1);
             var fixture = AsyncTestFinisherTests.throwingTestFixture;
 
-            // QUnit's Rerun link runs one test alone, so the todo partner never ran (#277).
-            if (fixture == null && AsyncTestFinisherTests.QUnitRunsASubset())
+            // QUnit's Rerun link runs one test alone, so the todo partner never ran (#277). Only
+            // a todo that never started is skipped: one that failed in setup still fails here.
+            if (!AsyncTestFinisherTests.throwingTestStarted && AsyncTestFinisherTests.QUnitRunsASubset())
             {
                 assert.IsTrue(true, "skipped: the todo test this one checks did not run in this filtered run");
                 done();
@@ -127,6 +152,9 @@ namespace Sunlight.Framework.Test
         /// <summary>
         /// True when QUnit runs only some tests: a Rerun link (testId), a filter or a module.
         /// </summary>
+        [Script(@"ex.stack = stack;")]
+        private static extern void SetStack(Exception ex, string stack);
+
         [Script(@"var c = @:QUnit.config; return !!((c.testId && c.testId.length) || c.filter || c.module);")]
         private static extern bool QUnitRunsASubset();
     }
