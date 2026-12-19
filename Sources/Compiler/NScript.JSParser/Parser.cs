@@ -71,7 +71,27 @@ namespace NScript.JSParser
                     case 'r': builder.Append('\r'); break;
                     case 't': builder.Append('\t'); break;
                     case 'v': builder.Append('\v'); break;
-                    case '0': builder.Append('\0'); break;
+                    case '0':
+                    case '1':
+                    case '2':
+                    case '3':
+                    case '4':
+                    case '5':
+                    case '6':
+                    case '7':
+                        // A legacy octal escape: \0 alone is NUL, and \01 or \101 are octal
+                        // codes. Up to three digits from 0-3, two from 4-7, so at most \377.
+                        int code = ch - '0';
+                        int maxDigits = ch <= '3' ? 3 : 2;
+                        for (int digits = 1;
+                            digits < maxDigits && index + 1 < token.Length - 1 && token[index + 1] >= '0' && token[index + 1] <= '7';
+                            digits++)
+                        {
+                            code = (code * 8) + (token[++index] - '0');
+                        }
+
+                        builder.Append((char)code);
+                        break;
                     case 'x':
                         builder.Append((char)Convert.ToInt32(token.Substring(index + 1, 2), 16));
                         index += 2;
@@ -88,6 +108,35 @@ namespace NScript.JSParser
             }
 
             return builder.ToString();
+        }
+
+        /// <summary>
+        /// Reads a number with a leading zero and only digits, such as 010 or 08, the way
+        /// sloppy-mode JS does: octal when every digit is 0-7, else decimal.
+        /// </summary>
+        /// <param name="text">The number token text.</param>
+        /// <param name="value">The value, when this returns true.</param>
+        /// <returns>True for a legacy octal or a leading-zero decimal that fits a long.</returns>
+        private static bool TryParseLegacyOctal(string text, out long value)
+        {
+            value = 0;
+            if (text.Length < 2 || text[0] != '0' || !text.All(char.IsAsciiDigit))
+            {
+                return false;
+            }
+
+            int radix = text.Any(c => c > '7') ? 10 : 8;
+            foreach (char c in text)
+            {
+                if (value > (long.MaxValue - (c - '0')) / radix)
+                {
+                    return false;
+                }
+
+                value = (value * radix) + (c - '0');
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -401,6 +450,13 @@ namespace NScript.JSParser
                 case JavaScriptParser.NumericLiteral:
                     // A decimal integer becomes a number node. Any other form (2.5, 1e3, .5,
                     // 0x1F, or past long) is written as its source text, like a regex literal.
+                    // A legacy octal such as 010 becomes its value, 8, as sloppy-mode JS reads
+                    // it: written as typed it would not parse in strict code (#262).
+                    if (Parser.TryParseLegacyOctal(tree.token.Text, out long legacy))
+                    {
+                        return new NumberLiteralExpression(resolver.Scope, legacy);
+                    }
+
                     if (long.TryParse(
                         tree.token.Text,
                         System.Globalization.NumberStyles.None,
@@ -740,8 +796,12 @@ namespace NScript.JSParser
 
                     if (nameValuePair.Token.Type == JavaScriptParser.PROP_NAME_VALUE)
                     {
+                        // A quoted key's name is the string's value, not its source text (#269).
+                        var key = nameValuePair.Children[0];
                         rv.AddInitializer(
-                            nameValuePair.Children[0].Text,
+                            key.Type == JavaScriptParser.StringLiteral
+                                ? Parser.UnescapeStringLiteral(key.Text)
+                                : key.Text,
                             Parser.ParseExpression(
                                 (CommonTree)nameValuePair.Children[1],
                                 resolver));

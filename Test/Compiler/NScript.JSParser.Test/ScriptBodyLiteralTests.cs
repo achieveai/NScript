@@ -76,9 +76,69 @@ namespace NScript.JSParser.Test
         [DataRow("b = 9223372036854775808;")]
         [DataRow("b = 99999999999999999999;")]
         [DataRow("b = a - -2.5;")]
+        [DataRow("b = 0;")]
         public void Parse_NumberLiteral_IsWrittenUnchanged(string body)
         {
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, body, "b", "a");
+        }
+
+        // #262: a legacy octal becomes the value sloppy-mode JS reads, so strict code still
+        // parses it. With an 8 or a 9 it is decimal.
+        [DataTestMethod]
+        [DataRow("b = 010;", "b = 8;")]
+        [DataRow("b = 00;", "b = 0;")]
+        [DataRow("b = 0777;", "b = 511;")]
+        [DataRow("b = 08;", "b = 8;")]
+        [DataRow("b = 019;", "b = 19;")]
+        [DataRow("b = (08).toString();", "b = (8).toString();")]
+        [DataRow("b = (010).toString();", "b = (8).toString();")]
+        public void Parse_LegacyOctal_IsWrittenAsItsValue(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
+        }
+
+        // The writer may turn a string statement into a directive (it drops parens, escapes, an
+        // empty statement, a block). A legacy octal is already its value, so strict mode can't
+        // break it.
+        [DataTestMethod]
+        [DataRow(@"('use strict'); return 010;")]
+        [DataRow(@"'use\x20strict'; return 010;")]
+        [DataRow(@"; ""use strict""; return 010;")]
+        [DataRow(@"{ ""use strict""; } return 010;")]
+        public void Parse_LegacyOctalAfterDirectiveLikeString_IsItsValue(string body)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, "\"use strict\";\r\nreturn 8;");
+        }
+
+        // #269: a quoted object key is the string's value, not its source text.
+        [DataTestMethod]
+        [DataRow("b = { 'text/plain': a };", "b = {\r\n  \"text/plain\": a\r\n};")]
+        [DataRow("b = { \"x-y\": a };", "b = {\r\n  \"x-y\": a\r\n};")]
+        [DataRow("b = { 'it\\'s': a };", "b = {\r\n  \"it's\": a\r\n};")]
+        [DataRow("b = { '\\u0022': a };", "b = {\r\n  \"\\\"\": a\r\n};")]
+        public void Parse_QuotedObjectKey_DropsTheQuotes(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
+        }
+
+        // \0 alone is NUL, and an 8 or 9 after it is a plain digit. The writer emits NUL raw.
+        [DataTestMethod]
+        [DataRow(@"b = '\0';", "b = \"\0\";")]
+        [DataRow(@"b = '\08';", "b = \"\08\";")]
+        public void Parse_NulEscape_IsDecoded(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b");
+        }
+
+        // A legacy octal escape is its code: '\01' is U+0001, not NUL then '1'. So it no
+        // longer collides with '\x001' (NUL then '1'), and both properties survive.
+        [TestMethod]
+        public void Parse_OctalEscapeKeys_StayDistinct()
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(
+                @"b = { '\01': 1, '\x001': 2 };",
+                "b = {\r\n  \"\u0001\": 1,\r\n  \"\u00001\": 2\r\n};",
+                "b");
         }
 
         [TestMethod]

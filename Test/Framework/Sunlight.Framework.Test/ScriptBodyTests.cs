@@ -57,6 +57,19 @@ namespace Sunlight.Framework.Test
         {
             assert.Equal(SumOfThree(1), 6, "1+2+3");
             assert.Equal(Join3(Make3("x", "y", "z")), "x|y|z", "#142: returned literal keeps the middle property");
+            assert.Equal(QuotedKeys("v", "w"), "v|w", "#269: a quoted key is read back by its value");
+        }
+
+        [Script(@"var o = { 'a-b': x, ""c/d"": y }; return o['a-b'] + '|' + o['c/d'];")]
+        private static extern string QuotedKeys(string x, string y);
+
+        [Script(@"return 010;")]
+        private static extern double LegacyOctal();
+
+        [Test]
+        public static void LegacyOctalKeepsItsValue(Assert assert)
+        {
+            assert.StrictEqual(LegacyOctal(), 8.0, "#262: 010 is octal 8, as the browser reads it");
         }
 
         [Script(@"return { a: x, b: y, c: z };")]
