@@ -46,3 +46,7 @@ ref array ^ 1,56,7 Ai5Ai2i6
 captured ^next = a7- b1- xcasa3
 captured ^next += 9 a9- b1- xcaga3sa3
 field receiver once 4,x 4,x PPPPPP
+field postfix 5,null 4,null PP
+field rhs 7,7,7 7,50,7,50,7,50 PMMPM
+field null rhs null,null null,null PTPT
+field coalesce a,c a,c PPF

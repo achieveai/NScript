@@ -512,6 +512,50 @@ namespace NScript.Converter.ExpressionsConverter
                     rightExpression);
             }
 
+            // C# reads both operands before it checks for null. A right side that runs code runs
+            // even when the left is null, and after the left is read: (l = a, r = f(), l === null
+            // || r === null ? null : l + r). It stays inside the store, so a.b.c += f() still
+            // picks a.b before f() runs (#274).
+            List<JST.Expression> operandsFirst = null;
+            if (leftConditionPartExpression != null
+                && !BinaryExpressionConverter.IsPure(rightConditionPartExpression ?? rightJstExpression))
+            {
+                operandsFirst = new List<JST.Expression>();
+                if (ReferenceEquals(leftConditionPartExpression, leftJstExpression))
+                {
+                    if (isAssignmentOp)
+                    {
+                        leftStoreExpression = leftJstExpression;
+                    }
+
+                    leftConditionPartExpression = BinaryExpressionConverter.ToTemp(
+                        converter,
+                        leftJstExpression,
+                        out leftJstExpression);
+                }
+
+                operandsFirst.Add(leftConditionPartExpression);
+                leftConditionPartExpression = leftJstExpression;
+
+                if (rightConditionPartExpression == null
+                    || ReferenceEquals(rightConditionPartExpression, rightJstExpression))
+                {
+                    operandsFirst.Add(BinaryExpressionConverter.ToTemp(
+                        converter,
+                        rightJstExpression,
+                        out rightJstExpression));
+                }
+                else
+                {
+                    operandsFirst.Add(rightConditionPartExpression);
+                }
+
+                if (rightConditionPartExpression != null)
+                {
+                    rightConditionPartExpression = rightJstExpression;
+                }
+            }
+
             if (jstOperator == JST.BinaryOperator.StrictNotEquals
                 || jstOperator == JST.BinaryOperator.StrictEquals)
             {
@@ -711,6 +755,19 @@ namespace NScript.Converter.ExpressionsConverter
                         rv);
                 }
 
+                if (operandsFirst != null)
+                {
+                    for (int i = operandsFirst.Count - 1; i >= 0; i--)
+                    {
+                        rv = new JST.BinaryExpression(
+                            location,
+                            converter.Scope,
+                            JST.BinaryOperator.Comma,
+                            operandsFirst[i],
+                            rv);
+                    }
+                }
+
                 if (isAssignmentOp && op != BinaryOperator.Assignment)
                 {
                     rv = new JST.BinaryExpression(
@@ -753,6 +810,10 @@ namespace NScript.Converter.ExpressionsConverter
                     return CallsToString(converter, assignment.Left);
                 case BinaryExpression { Operator: BinaryOperator.Assignment } assignment:
                     return CallsToString(converter, assignment.Right);
+
+                // A sequence has the value of its last part: (t = receiver, t.f ??= v) (#274).
+                case BinaryExpression { Operator: BinaryOperator.Comma } sequence:
+                    return CallsToString(converter, sequence.Right);
 
                 // The same for the element of an array and the result of a delegate chosen that way.
                 case ArrayElementExpression { Array: ConditionalOperatorExpression or NullCoalsecingAssignmentExpression or BinaryExpression }:
@@ -817,6 +878,53 @@ namespace NScript.Converter.ExpressionsConverter
         {
             return typeReferenceBase.IsDouble()
                 || typeReferenceBase.FullName == "System.Number";
+        }
+
+        /// <summary>
+        /// Determines whether reading the expression runs no code: a name, a literal, <c>this</c>,
+        /// or a member or element of those.
+        /// </summary>
+        /// <param name="expression">The expression.</param>
+        /// <returns>true if reading it runs no code.</returns>
+        private static bool IsPure(JST.Expression expression)
+        {
+            switch (expression)
+            {
+                case JST.IdentifierExpression _:
+                case JST.ThisExpression _:
+                case JST.NumberLiteralExpression _:
+                case JST.StringLiteralExpression _:
+                case JST.BooleanLiteralExpression _:
+                case JST.NullLiteralExpression _:
+                    return true;
+                case JST.IndexExpression index:
+                    return BinaryExpressionConverter.IsPure(index.LeftExpression)
+                        && BinaryExpressionConverter.IsPure(index.RightExpression);
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Stores the value in a new temp.
+        /// </summary>
+        /// <param name="converter">The converter.</param>
+        /// <param name="value">The value.</param>
+        /// <param name="read">A read of the temp.</param>
+        /// <returns><c>temp = value</c>.</returns>
+        private static JST.Expression ToTemp(
+            IMethodScopeConverter converter,
+            JST.Expression value,
+            out JST.Expression read)
+        {
+            var tmpVar = converter.GetTempVariable();
+            read = new JST.IdentifierExpression(tmpVar, converter.Scope, value.Location);
+            return new JST.BinaryExpression(
+                value.Location,
+                converter.Scope,
+                JST.BinaryOperator.Assignment,
+                new JST.IdentifierExpression(tmpVar, converter.Scope, value.Location),
+                value);
         }
 
         /// <summary>
