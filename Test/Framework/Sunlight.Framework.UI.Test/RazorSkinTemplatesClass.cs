@@ -697,6 +697,12 @@ namespace Sunlight.Framework.UI.Test
             get { return null; }
         }
 
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.AwbQuotedGreaterThan.skin.cshtml")]
+        public static Skin AwbQuotedGreaterThan
+        {
+            get { return null; }
+        }
+
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.AwbLoopInlineSpace.skin.cshtml")]
         public static Skin AwbLoopInlineSpace
         {

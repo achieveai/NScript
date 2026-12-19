@@ -947,14 +947,16 @@ namespace NScript.RazorSkin.CodeGen
                         continue;
                     }
 
-                    var tagEnd = html.IndexOf('>', i);
+                    var tagEnd = RazorSkinCodeGenerator.IndexOfUnquoted(html, i, '>');
                     if (tagEnd < 0) break;
                     var tagContent = html.Substring(i + 1, tagEnd - i - 1);
-                    bool selfClosing = tagContent.EndsWith("/") || RazorSkinCodeGenerator.IsVoidTag(tagContent);
+                    var tag = RazorSkinCodeGenerator.ScanOpenTag(tagContent);
+                    bool selfClosing = tag.SelfClosing || RazorSkinCodeGenerator.IsVoidTag(tagContent);
                     int myIndex = childCountStack[childCountStack.Count - 1];
                     childCountStack[childCountStack.Count - 1]++;
 
-                    if (System.Text.RegularExpressions.Regex.IsMatch(tagContent, @"\sdata-ns-ph(?=[\s=/]|$)"))
+                    // The placeholder marker is written bare; data-ns-ph="" is an authored attribute.
+                    if (tag.Attributes.Exists(attribute => attribute.Raw == "data-ns-ph"))
                     {
                         if (placeholderCount == n)
                             return new List<int>(indexStack) { myIndex };
