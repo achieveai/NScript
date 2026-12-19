@@ -132,7 +132,7 @@ public class MyOptimisationPass : IConverterPass
 }
 ```
 
-Register in `Builder.cs` and add tests under `Test/Compiler/NScriptTest/`.
+Register in `Builder.cs` and add tests under `Test/Compiler/NScript.Converter.Test/`.
 
 ## Known gotchas
 

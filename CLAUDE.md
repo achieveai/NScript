@@ -22,7 +22,7 @@ dotnet test NScript_Full.sln -c Release
 dotnet test Test/Compiler/CssParser.Test/CssParser.Test.csproj
 
 # Run a specific test by name
-dotnet test Test/Compiler/NScriptTest/NScriptTest.csproj --filter "FullyQualifiedName~TestMethodName"
+dotnet test Test/Compiler/NScript.Converter.Test/NScript.Converter.Test.csproj --filter "FullyQualifiedName~TestMethodName"
 ```
 
 **NuGet package generation**: Set `<GenerateNScriptPackages>true</GenerateNScriptPackages>` in root `Directory.Build.props`, then build Release. Packages output to `NScriptToolSet/`.
