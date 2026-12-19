@@ -171,7 +171,7 @@ namespace NScript.RazorSkin.CodeGen
     {
         public static GraphTopology Build(SkinTemplateNode template)
         {
-            var ctx = new BuildContext(template.ItemVariablePrefix);
+            var ctx = new BuildContext(template.ItemVariablePrefix) { ItemTypeUnknown = template.ItemTypeUnknown };
 
             // Node 0 is always the Source node (DataContext root)
             ctx.AddNode(GraphNodeTypeConstants.Source, null, null);
@@ -269,12 +269,24 @@ namespace NScript.RazorSkin.CodeGen
 
         private static void ProcessBinding(ExpressionBindingNode binding, BuildContext ctx, int gateIndex)
         {
-            var deps = binding.Classification.Dependencies;
-            var isOneWay = binding.Classification.Mode == BindingMode.OneWay;
+            int valueIdx = AddValueNode(binding.Classification, ctx, gateIndex);
+            ctx.AddDomTarget(binding, valueIdx, gateIndex);
+        }
+
+        /// <summary>
+        /// Adds the node that holds the value of <paramref name="classification"/>'s expression,
+        /// subscribed to every read it depends on, and returns its index. A plain one-hop read is
+        /// a Property node; a chained, compound or computed expression is a Computed node that
+        /// evaluates the whole expression. Text bindings and @if conditions share it (#283).
+        /// </summary>
+        private static int AddValueNode(BindingClassification classification, BuildContext ctx, int gateIndex)
+        {
+            var deps = classification.Dependencies;
+            var isOneWay = classification.Mode == BindingMode.OneWay;
 
             if (deps.Count == 0)
             {
-                var expression = binding.Classification.CSharpExpression;
+                var expression = classification.CSharpExpression;
                 int propIdx;
                 if (IsComplexExpression(expression))
                 {
@@ -287,9 +299,7 @@ namespace NScript.RazorSkin.CodeGen
                 }
                 if (gateIndex != -1) ctx.SetGateIndex(propIdx, gateIndex);
                 SubscribeUndetectedReads(ctx, expression, deps, propIdx);
-
-                int domIdx = ctx.AddDomTarget(binding, propIdx, gateIndex);
-                return;
+                return propIdx;
             }
 
             if (deps.Count == 1)
@@ -305,13 +315,13 @@ namespace NScript.RazorSkin.CodeGen
                     // marking the root node would be dropped by Flush's flip-flop elimination and the
                     // DOM would stay stale. Re-evaluating the full chain picks up the leaf change.
                     int propIdx = ctx.GetOrCreatePropertyNode(
-                        GetGetterPropertyName(dep, binding.Classification.CSharpExpression,
+                        GetGetterPropertyName(dep, classification.CSharpExpression,
                             ctx.ItemVariablePrefix), 0);
                     if (gateIndex != -1) ctx.SetGateIndex(propIdx, gateIndex);
 
                     // Computed node evaluates the full chain expression
                     int computedIdx = ctx.AddNode(GraphNodeTypeConstants.Computed,
-                        binding.Classification.CSharpExpression, null);
+                        classification.CSharpExpression, null);
                     if (gateIndex != -1) ctx.SetGateIndex(computedIdx, gateIndex);
                     ctx.AddEdge(0, computedIdx);
                     ctx.AddEdge(propIdx, computedIdx);
@@ -320,12 +330,12 @@ namespace NScript.RazorSkin.CodeGen
                     {
                         var segments = dep.PropertyChain.Split('.');
                         ctx.AddSubscription(dep.PropertyName, computedIdx,
-                            ctx.GetDependencySourceSlot(dep, binding.Classification.CSharpExpression),
+                            ctx.GetDependencySourceSlot(dep, classification.CSharpExpression),
                             segments);
                     }
 
-                    SubscribeUndetectedReads(ctx, binding.Classification.CSharpExpression, deps, computedIdx);
-                    int domIdx = ctx.AddDomTarget(binding, computedIdx, gateIndex);
+                    SubscribeUndetectedReads(ctx, classification.CSharpExpression, deps, computedIdx);
+                    return computedIdx;
                 }
                 else
                 {
@@ -333,17 +343,17 @@ namespace NScript.RazorSkin.CodeGen
                     // Ternary expressions, comparisons, etc. need a Computed node to preserve
                     // the full expression logic. A Property node only returns the property value.
                     bool isComplexExpression = IsComplexExpression(
-                        binding.Classification.CSharpExpression);
+                        classification.CSharpExpression);
 
                     int propIdx = ctx.GetOrCreatePropertyNode(
-                        GetGetterPropertyName(dep, binding.Classification.CSharpExpression,
+                        GetGetterPropertyName(dep, classification.CSharpExpression,
                             ctx.ItemVariablePrefix), 0);
                     if (gateIndex != -1) ctx.SetGateIndex(propIdx, gateIndex);
 
                     if (isOneWay)
                     {
                         ctx.AddSubscription(dep.PropertyName, propIdx,
-                            ctx.GetDependencySourceSlot(dep, binding.Classification.CSharpExpression));
+                            ctx.GetDependencySourceSlot(dep, classification.CSharpExpression));
                     }
 
                     if (isComplexExpression)
@@ -351,19 +361,17 @@ namespace NScript.RazorSkin.CodeGen
                         // Complex expression with single dep: Property node for subscription +
                         // Computed node for full expression evaluation (like multi-dep case)
                         int computedIdx = ctx.AddNode(GraphNodeTypeConstants.Computed,
-                            binding.Classification.CSharpExpression, null);
+                            classification.CSharpExpression, null);
                         if (gateIndex != -1) ctx.SetGateIndex(computedIdx, gateIndex);
                         ctx.AddEdge(0, computedIdx);
                         ctx.AddEdge(propIdx, computedIdx);
-                        SubscribeUndetectedReads(ctx, binding.Classification.CSharpExpression, deps, computedIdx);
-                        ctx.AddDomTarget(binding, computedIdx, gateIndex);
+                        SubscribeUndetectedReads(ctx, classification.CSharpExpression, deps, computedIdx);
+                        return computedIdx;
                     }
-                    else
-                    {
-                        // Simple single property — existing behavior
-                        SubscribeUndetectedReads(ctx, binding.Classification.CSharpExpression, deps, propIdx);
-                        ctx.AddDomTarget(binding, propIdx, gateIndex);
-                    }
+
+                    // Simple single property — existing behavior
+                    SubscribeUndetectedReads(ctx, classification.CSharpExpression, deps, propIdx);
+                    return propIdx;
                 }
             }
             else
@@ -373,7 +381,7 @@ namespace NScript.RazorSkin.CodeGen
                 foreach (var dep in deps)
                 {
                     int propIdx = ctx.GetOrCreatePropertyNode(
-                        GetGetterPropertyName(dep, binding.Classification.CSharpExpression,
+                        GetGetterPropertyName(dep, classification.CSharpExpression,
                             ctx.ItemVariablePrefix), 0);
                     if (gateIndex != -1) ctx.SetGateIndex(propIdx, gateIndex);
                     propIndices.Add(propIdx);
@@ -381,13 +389,13 @@ namespace NScript.RazorSkin.CodeGen
                     if (isOneWay)
                     {
                         ctx.AddSubscription(dep.PropertyName, propIdx,
-                            ctx.GetDependencySourceSlot(dep, binding.Classification.CSharpExpression));
+                            ctx.GetDependencySourceSlot(dep, classification.CSharpExpression));
                     }
                 }
 
                 // Create Computed node
                 int computedIdx = ctx.AddNode(GraphNodeTypeConstants.Computed,
-                    binding.Classification.CSharpExpression, null);
+                    classification.CSharpExpression, null);
                 if (gateIndex != -1) ctx.SetGateIndex(computedIdx, gateIndex);
 
                 // Wire Source(0) -> Computed FIRST so FindParentValue returns the source.
@@ -412,14 +420,13 @@ namespace NScript.RazorSkin.CodeGen
                         if (dep.PropertyChain == null || !dep.PropertyChain.Contains("."))
                             continue;
                         ctx.AddSubscription(dep.PropertyName, computedIdx,
-                            ctx.GetDependencySourceSlot(dep, binding.Classification.CSharpExpression),
+                            ctx.GetDependencySourceSlot(dep, classification.CSharpExpression),
                             dep.PropertyChain.Split('.'));
                     }
                 }
 
-                // Create DomTarget consuming from computed
-                SubscribeUndetectedReads(ctx, binding.Classification.CSharpExpression, deps, computedIdx);
-                int domIdx = ctx.AddDomTarget(binding, computedIdx, gateIndex);
+                SubscribeUndetectedReads(ctx, classification.CSharpExpression, deps, computedIdx);
+                return computedIdx;
             }
         }
 
@@ -482,11 +489,12 @@ namespace NScript.RazorSkin.CodeGen
         /// <summary>
         /// Subscribes <paramref name="valueIdx"/> to reads the Roslyn analysis does not report as
         /// dependencies. A one-hop read subscribes as before: every <c>Control.P</c> (slot 1), and
-        /// inside an item graph every parent <c>Model.P</c> (slot 0). A read of two or more hops
+        /// inside an item graph every parent <c>Model.P</c> (slot 0), and every <c>row.P</c> (slot 2)
+        /// when the analysis could not type the row (#283). A read of two or more hops
         /// (<c>Model.A.B</c>, <c>Control.A.B</c>, <c>row.A.B</c>) gets a chained subscription that
         /// listens on every hop, because a later hop can be observable when the root is not
-        /// (issues #279, #280). <c>Control.A.B</c> inside an item graph keeps its one-hop shape:
-        /// a row has no template parent for a chain's owner getters to start from.
+        /// (issues #279, #280), inside an item graph too: a row has the control as its template
+        /// parent (#283).
         /// Reads already covered by <paramref name="deps"/> are skipped. A source that does not
         /// raise PropertyChanged is ignored at runtime, so an extra subscription is harmless
         /// while a missing one leaves the binding stale.
@@ -505,9 +513,8 @@ namespace NScript.RazorSkin.CodeGen
                 else continue;
 
                 var chain = path.Skip(1).ToArray();
-                bool oneHopRead = slot == 1 || (slot == 0 && itemGraph);
+                bool oneHopRead = slot == 1 || (slot == 0 && itemGraph) || (slot == 2 && ctx.ItemTypeUnknown);
                 if (chain.Length == 1 && !oneHopRead) continue;
-                if (slot == 1 && itemGraph) chain = new[] { chain[0] };
 
                 var propertyName = chain[0];
                 // A one-hop read is covered by any dependency on its property (a chain listens on
@@ -522,99 +529,13 @@ namespace NScript.RazorSkin.CodeGen
             }
         }
 
-        private static bool TryGetControlProperty(string expression, out string propertyName)
-        {
-            propertyName = null;
-            if (string.IsNullOrEmpty(expression))
-                return false;
-            var candidate = expression.TrimStart();
-            if (candidate.StartsWith("!")) candidate = candidate.Substring(1).TrimStart();
-            if (!candidate.StartsWith("Control."))
-                return false;
-            candidate = candidate.Substring("Control.".Length);
-            if (candidate.Length == 0 || !char.IsLetter(candidate[0]))
-                return false;
-            int length = 1;
-            while (length < candidate.Length
-                && (char.IsLetterOrDigit(candidate[length]) || candidate[length] == '_'))
-                length++;
-            propertyName = candidate.Substring(0, length);
-            return true;
-        }
-
         private static void ProcessConditional(ConditionalNode cond, BuildContext ctx, int gateIndex)
         {
-            // Create property node for the condition's dependencies
-            var deps = cond.Condition.Dependencies;
-            int conditionSourceIdx;
-
-            if (deps.Count == 1)
-            {
-                var condExpr = cond.Condition.CSharpExpression ?? "";
-                var propName = deps[0].PropertyName;
-                var getterPropertyName = GetGetterPropertyName(deps[0], condExpr,
-                    ctx.ItemVariablePrefix);
-
-                // Classify the condition expression to determine how to feed the gate:
-                // - "!Model.X" → negated property (gate checks !field)
-                // - "Model.X != null" → direct property (gate checks truthiness = non-null)
-                // - "Model.X == null" → negated property (gate checks !truthiness = null)
-                // - "!Model.X != null" → unsupported degenerate case; falls through to direct property (non-negated).
-                bool isNegated = condExpr.TrimStart().StartsWith("!");
-                bool isNotNull = condExpr.Contains("!= null") || condExpr.Contains("!=null");
-                bool isNull = !isNotNull && (condExpr.Contains("== null") || condExpr.Contains("==null"));
-
-                // "X != null" is equivalent to truthiness check on X — no special handling needed
-                // "X == null" is equivalent to !X (negated truthiness)
-                if (isNull)
-                    isNegated = true;
-
-                if (isNegated && !isNotNull)
-                {
-                    // Simple negation — create a dedicated Property node with negated getter.
-                    // Use "!" prefix convention: the emitter will build "return !dc.field;"
-                    int propIdx = ctx.GetOrCreatePropertyNode(getterPropertyName, 0);
-                    if (gateIndex != -1) ctx.SetGateIndex(propIdx, gateIndex);
-                    if (cond.Condition.Mode == BindingMode.OneWay)
-                    {
-                        ctx.AddSubscription(propName, propIdx,
-                            ctx.GetDependencySourceSlot(deps[0], condExpr));
-                    }
-
-                    // Create a new non-shared Property node with "!" + propName as getter
-                    conditionSourceIdx = ctx.AddNode(GraphNodeTypeConstants.Property,
-                        "!" + getterPropertyName, null);
-                    if (gateIndex != -1) ctx.SetGateIndex(conditionSourceIdx, gateIndex);
-                    ctx.AddEdge(propIdx, conditionSourceIdx);
-                }
-                else
-                {
-                    conditionSourceIdx = ctx.GetOrCreatePropertyNode(getterPropertyName, 0);
-                    if (gateIndex != -1) ctx.SetGateIndex(conditionSourceIdx, gateIndex);
-                    if (cond.Condition.Mode == BindingMode.OneWay)
-                    {
-                        ctx.AddSubscription(propName, conditionSourceIdx,
-                            ctx.GetDependencySourceSlot(deps[0], condExpr));
-                    }
-                }
-            }
-            else
-            {
-                var conditionExpression = cond.Condition.CSharpExpression?.Trim();
-                if (TryGetControlProperty(conditionExpression, out var controlProperty)
-                    && (conditionExpression == "Control." + controlProperty
-                        || conditionExpression == "!Control." + controlProperty))
-                {
-                    conditionSourceIdx = ctx.GetOrCreatePropertyNode(
-                        "Control." + controlProperty, 0);
-                    ctx.AddSubscription(controlProperty, conditionSourceIdx, 1);
-                }
-                else
-                {
-                    // Use source directly for 0-dep conditions
-                    conditionSourceIdx = 0;
-                }
-            }
+            // The gate opens on the truthiness of the whole condition. It reads the same node a
+            // text binding of that expression would: a chained, compound or computed condition
+            // (Model.A.B, Model.A && Model.B, Control.A.B != null) is evaluated in full and
+            // follows every hop it reads (#283).
+            int conditionSourceIdx = AddValueNode(cond.Condition, ctx, gateIndex);
 
             // Create Gate node.
             // A gate's gateIndex is always itself — the runtime uses this to identify gate nodes.
@@ -699,6 +620,7 @@ namespace NScript.RazorSkin.CodeGen
                     TemplateName = "ItemTemplate",
                     ModelTypeName = null,
                     ItemVariablePrefix = loop.ItemVariableName + ".",
+                    ItemTypeUnknown = loop.ItemTypeUnknown,
                     Children = loop.ItemTemplate
                 };
                 itemTopology = Build(itemTemplate);
@@ -971,6 +893,9 @@ namespace NScript.RazorSkin.CodeGen
             }
 
             public string ItemVariablePrefix => _itemVariablePrefix;
+
+            /// <summary>The loop item has no type, so its one-hop reads have no dependencies (#283).</summary>
+            public bool ItemTypeUnknown { get; set; }
 
             public int GetSourceSlot(string expression)
             {

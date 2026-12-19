@@ -228,6 +228,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
     /// </summary>
     public class ChainListenerHandle
     {
+        /// <summary>The object that owned this hop when it was wired; null past a null hop.</summary>
+        public object Owner;
+
+        /// <summary>The owner, when it is observable and has the listener attached.</summary>
         public INotifyPropertyChanged Observable;
         public string PropertyName;
         public Action<INotifyPropertyChanged, string> Callback;

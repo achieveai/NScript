@@ -814,6 +814,13 @@ namespace NScript.RazorSkin.CodeGen
                     new IdentifierExpression(_scopeManager.Resolve(backingField), scope));
             }
 
+            // A native JS property (String.Length is length) is read, not called.
+            if (_scopeManager.Context.IsIntrinsicProperty(property))
+            {
+                return new IndexExpression(null, scope, receiver,
+                    new IdentifierExpression(_scopeManager.Resolve(property), scope));
+            }
+
             var method = property.GetMethod;
             return IsMethodDevirtualized(method)
                 ? new MethodCallExpression(null, scope,

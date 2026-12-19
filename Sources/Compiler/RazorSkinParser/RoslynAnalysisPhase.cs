@@ -119,6 +119,7 @@ namespace NScript.RazorSkin
                     loop.IsObservableCollection = ObservableAnalyzer.IsObservableCollection(collectionType);
                     var itemType = ResolveElementType(collectionType);
                     var itemPrefix = loop.ItemVariableName + ".";
+                    loop.ItemTypeUnknown = itemType == null;
                     if (itemType != null)
                     {
                         RefineNodes(loop.ItemTemplate, itemType, controlType, compilation, semanticModel,

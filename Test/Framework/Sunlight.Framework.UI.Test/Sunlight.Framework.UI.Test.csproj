@@ -113,6 +113,12 @@
     <EmbeddedResource Include="RazorTemplates\RazorTwoHopDc.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopModel.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopControl.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainIfModel.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainIfControl.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainIfBoth.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainControlInRows.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainUntypedRows.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainLength.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopRows.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopGate.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopFiredRows.skin.cshtml" />

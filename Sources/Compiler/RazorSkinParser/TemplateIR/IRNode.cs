@@ -35,6 +35,11 @@ namespace NScript.RazorSkin.TemplateIR
         /// </summary>
         public string ItemVariablePrefix { get; set; }
         /// <summary>
+        /// For an item template: the analysis could not type the loop item, so its reads carry
+        /// no dependencies of their own (#283).
+        /// </summary>
+        public bool ItemTypeUnknown { get; set; }
+        /// <summary>
         /// Ordered list of CSS stylesheet resource names referenced via @styles directives.
         /// Used for CSS class validation and output emission.
         /// </summary>
@@ -92,6 +97,7 @@ namespace NScript.RazorSkin.TemplateIR
         public string ItemVariableName { get; set; }       // "order" in @foreach(var order in ...)
         public string CollectionExpression { get; set; }   // "Model.Orders"
         public bool IsObservableCollection { get; set; }   // true → incremental DOM updates
+        public bool ItemTypeUnknown { get; set; }          // analysis could not type the item
         public BindingSourceKind CollectionSourceKind { get; set; }
         public List<IRNode> ItemTemplate { get; set; } = new List<IRNode>(); // Loop body IR
     }

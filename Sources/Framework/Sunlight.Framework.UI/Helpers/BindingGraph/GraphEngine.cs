@@ -1078,6 +1078,9 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             itemContext[2] = item;
             childState.Sources[GraphSourceSlot.DataContext] = itemContext;
 
+            // Getters read the control from the template parent slot: @Control.X in a row (#283).
+            childState.Sources[GraphSourceSlot.TemplateParent] = itemContext[1];
+
             // A row that throws while it builds (a sub-control refusing its content, a
             // setter) is retired before the error goes on, so nothing it wired stays live.
             // The build error wins over one from the retire.
@@ -1131,6 +1134,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     GraphEngine.UnwireChildSubscriptions(child.Descriptor, child);
                 itemContext[0] = state.Sources[GraphSourceSlot.DataContext];
                 itemContext[1] = state.Sources[GraphSourceSlot.TemplateParent];
+                child.Sources[GraphSourceSlot.TemplateParent] = itemContext[1];
                 child.Suspended = false;
                 child.Flushing = true;
                 try
@@ -2389,66 +2393,89 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// <summary>
         /// Wires PropertyChanged listeners for every hop of a chained property path. Entry
         /// <c>ChainParentGetters[k]</c> yields the object that owns <c>PathSegments[k]</c>, and a
-        /// listener is attached to each for its segment. A change at any level re-targets the
-        /// deeper listeners and marks the consuming node dirty. Handles are stored in
-        /// <c>state.ChainListeners[entryIndex]</c> for cleanup. Wiring stops at the first null
-        /// hop, so a null DataContext or a null mid-path object wires only the live prefix.
+        /// listener is attached to each for its segment. A change at a hop re-targets only the
+        /// hops after it and marks the consuming node dirty. Handles are stored in
+        /// <c>state.ChainListeners[entryIndex]</c>, one per hop reached, for cleanup. Wiring stops
+        /// at the first null hop, so a null DataContext or a null mid-path object wires only the
+        /// live prefix.
         /// </summary>
         public static void WireChainedSubscription(
             GraphState state, SubscriptionEntry entry, int entryIndex)
         {
-            NativeArray<string> segments = entry.PathSegments;
-            if (object.IsNullOrUndefined(segments)) return;
+            if (object.IsNullOrUndefined(entry.PathSegments)) return;
 
             // Stored first: an owner getter that throws partway still leaves the hops attached
             // so far where UnwireChainedSubscription finds them.
             NativeArray<ChainListenerHandle> handles = new NativeArray<ChainListenerHandle>(0);
             state.ChainListeners[entryIndex] = handles;
+            GraphEngine.WireChainFrom(state, entry, entryIndex, handles, 0);
+        }
 
-            object dc = state.Sources[GraphSourceSlot.DataContext];
-            object tp = state.Sources[GraphSourceSlot.TemplateParent];
-            NativeArray<Func<object, object, object>> owners = entry.ChainParentGetters;
-
-            int count = segments.Length;
-            object owner = null;
-            for (int k = 0; k < count; k++)
+        /// <summary>
+        /// Attaches the hops of a chain from <paramref name="from"/> on. <paramref name="handles"/>
+        /// holds one handle for each hop before it.
+        /// </summary>
+        private static void WireChainFrom(
+            GraphState state, SubscriptionEntry entry, int entryIndex,
+            NativeArray<ChainListenerHandle> handles, int from)
+        {
+            NativeArray<string> segments = entry.PathSegments;
+            for (int k = from; k < segments.Length; k++)
             {
                 // Owner k is root.PathSegments[0..k-1]. When owner k-1 is null/undefined — a null
                 // DataContext (e.g. the skin was handed a foreign view-model type) or a mid-path
                 // object that is not set yet — owner k cannot exist and its getter would read a
                 // property of null. Stop at the last live hop; a change there re-wires the rest.
-                if (k > 0 && object.IsNullOrUndefined(owner)) break;
+                if (k > 0 && object.IsNullOrUndefined(handles[k - 1].Owner)) break;
 
-                owner = null;
-                if (!object.IsNullOrUndefined(owners) && k < owners.Length)
-                {
-                    Func<object, object, object> getOwner = owners[k];
-                    if (!object.IsNullOrUndefined(getOwner))
-                        owner = getOwner(dc, tp);
-                }
                 GraphEngine.AttachChainListener(
-                    handles, owner, segments[k], GraphEngine.CreateChainCallback(state, entry, entryIndex, k));
+                    handles, GraphEngine.GetChainOwner(state, entry, k), segments[k],
+                    GraphEngine.CreateChainCallback(state, entry, entryIndex, k));
             }
         }
 
         /// <summary>
-        /// Attaches one PropertyChanged listener for a chained-path hop and records a handle so it
-        /// can be removed later. No-op when the owner is not observable (e.g. a null mid-path value).
+        /// Removes the listeners of the hops from <paramref name="from"/> on and drops their handles.
+        /// </summary>
+        private static void UnwireChainFrom(NativeArray<ChainListenerHandle> handles, int from)
+        {
+            while (handles.Length > from)
+            {
+                ChainListenerHandle handle = handles.Pop();
+                if (!object.IsNullOrUndefined(handle) && !object.IsNullOrUndefined(handle.Observable))
+                    handle.Observable.RemovePropertyChangedListener(handle.PropertyName, handle.Callback);
+            }
+        }
+
+        /// <summary>The object that owns hop <paramref name="k"/> of the chain now, or null.</summary>
+        private static object GetChainOwner(GraphState state, SubscriptionEntry entry, int k)
+        {
+            NativeArray<Func<object, object, object>> owners = entry.ChainParentGetters;
+            if (object.IsNullOrUndefined(owners) || k >= owners.Length
+                || object.IsNullOrUndefined(owners[k])) return null;
+            return owners[k](
+                state.Sources[GraphSourceSlot.DataContext], state.Sources[GraphSourceSlot.TemplateParent]);
+        }
+
+        /// <summary>
+        /// Records the owner of a chained-path hop and, when the owner is observable, attaches its
+        /// PropertyChanged listener. Every hop gets a handle, so handle k is hop k.
         /// </summary>
         private static void AttachChainListener(
             NativeArray<ChainListenerHandle> handles, object owner, string propertyName,
             Action<INotifyPropertyChanged, string> callback)
         {
+            ChainListenerHandle handle = new ChainListenerHandle();
+            handle.Owner = owner;
+            handle.PropertyName = propertyName;
+            handle.Callback = callback;
+            handles.Push(handle);
+
             INotifyPropertyChanged observable = owner as INotifyPropertyChanged;
             if (object.IsNullOrUndefined(observable)) return;
 
             observable.AddPropertyChangedListener(propertyName, callback);
-
-            ChainListenerHandle handle = new ChainListenerHandle();
             handle.Observable = observable;
-            handle.PropertyName = propertyName;
-            handle.Callback = callback;
-            handles.Push(handle);
         }
 
         /// <summary>
@@ -2474,9 +2501,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
         /// <summary>
         /// Creates the PropertyChanged callback for hop <paramref name="segmentIndex"/> of a chained
-        /// subscription. An earlier hop's change re-wires the chain (a replaced mid-path object
-        /// moves the deeper listeners onto the new object); then the consuming node is marked
-        /// dirty and flushed. Each hop gets its own callback, so a linked notification (which
+        /// subscription. The hop's new value is the owner of the next hop: when it is another
+        /// object, only the hops after this one are re-wired onto it, and when it is the same
+        /// object (or an equal string or number) nothing is (#283). Then the consuming node is
+        /// marked dirty and flushed. Each hop gets its own callback, so a linked notification (which
         /// passes the source property's name) still says which hop fired. Built in a separate
         /// method so each hop gets its own closure scope (NScript compiles C# locals as
         /// function-scoped vars).
@@ -2492,34 +2520,29 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 if (object.IsNullOrUndefined(state.ChainListeners)
                     || object.IsNullOrUndefined(state.ChainListeners[entryIndex])) return;
 
-                // A leaf change moves no owner (owners are the path before the leaf), so the
-                // hops stay wired: re-wiring here would unhook and re-hook every row's
-                // listeners on each change of a shared model property.
-                if (segmentIndex != entry.PathSegments.Length - 1
-                    || !GraphEngine.IsLeafOwnerCurrent(state, entry, sender))
+                // A sender that no longer owns its hop means an earlier plain hop (no listener,
+                // issue #279) was replaced silently: every owner after it may be stale.
+                NativeArray<ChainListenerHandle> handles = state.ChainListeners[entryIndex];
+                if (GraphEngine.GetChainOwner(state, entry, segmentIndex) != (object)sender)
                 {
                     GraphEngine.UnwireChainedSubscription(state, entryIndex);
                     GraphEngine.WireChainedSubscription(state, entry, entryIndex);
                 }
+                else if (segmentIndex + 1 < entry.PathSegments.Length)
+                {
+                    // Only the hops after this one can move. Re-wiring all of them on every
+                    // change would unhook and re-hook every row's listeners for a shared model.
+                    int next = segmentIndex + 1;
+                    if (handles.Length <= next
+                        || GraphEngine.GetChainOwner(state, entry, next) != handles[next].Owner)
+                    {
+                        GraphEngine.UnwireChainFrom(handles, next);
+                        GraphEngine.WireChainFrom(state, entry, entryIndex, handles, next);
+                    }
+                }
 
                 GraphEngine.NotifyDirty(state, entry.NodeIdx);
             };
-        }
-
-        /// <summary>
-        /// True when the leaf listener's sender still owns the leaf. It catches a move nothing
-        /// announced: a plain hop (no listener, issue #279) replaced silently.
-        /// </summary>
-        private static bool IsLeafOwnerCurrent(
-            GraphState state, SubscriptionEntry entry, INotifyPropertyChanged sender)
-        {
-            NativeArray<Func<object, object, object>> owners = entry.ChainParentGetters;
-            int leaf = entry.PathSegments.Length - 1;
-            if (object.IsNullOrUndefined(owners) || leaf >= owners.Length
-                || object.IsNullOrUndefined(owners[leaf])) return false;
-            object currentOwner = owners[leaf](
-                state.Sources[GraphSourceSlot.DataContext], state.Sources[GraphSourceSlot.TemplateParent]);
-            return currentOwner == (object)sender;
         }
 
         private static object GetCollectionItemSource(GraphState childState, int sourceSlot)
