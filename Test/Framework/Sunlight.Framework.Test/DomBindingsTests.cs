@@ -622,7 +622,29 @@ namespace Sunlight.Framework.Test
             var high = canvas.GetDataUrl("image/jpeg", 0.95);
             assert.IsTrue(low.StartsWith("data:image/jpeg"), "low quality is a jpeg");
             assert.IsTrue(high.Length > low.Length, "0.95 encodes larger than 0.1: " + high.Length + " vs " + low.Length);
+
+            // #261: the params overload passes the quality as a number, not a wrapped array or a box.
+            var paramsLow = canvas.GetDataUrl("image/jpeg", (object)0.1);
+            var paramsHigh = canvas.GetDataUrl("image/jpeg", (object)0.95);
+            assert.Equal(paramsLow, low, "params quality 0.1 matches the typed overload");
+            assert.Equal(paramsHigh, high, "params quality 0.95 matches the typed overload");
+            assert.Equal(canvas.GetDataUrl("image/jpeg", new object[0]), canvas.GetDataUrl("image/jpeg"), "no params is the default quality");
         }
+
+        // #261: the transfer list reaches postMessage as a plain array, so the buffer moves.
+        [Test]
+        public static void PostMessageTransfersTheBuffer(Assert assert)
+        {
+            var buffer = DomBindingsTests.NewBuffer(8);
+            Window.Instance.PostMessage("nscript-261-probe", "*", buffer);
+            assert.Equal(DomBindingsTests.ByteLength(buffer), 0, "a transferred ArrayBuffer is detached");
+        }
+
+        [Script("return new @:ArrayBuffer(size);")]
+        private static extern object NewBuffer(int size);
+
+        [Script("return buffer.byteLength;")]
+        private static extern int ByteLength(object buffer);
 
         [Test]
         public static void FileSystemEntryCallbacksBecomeTasks(Assert assert)

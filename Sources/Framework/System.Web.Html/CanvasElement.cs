@@ -97,8 +97,20 @@ namespace System.Web.Html
         /// <returns>
         /// The data url.
         /// </returns>
-        [ScriptName("toDataURL")]
-        public extern string GetDataUrl(string type, params object[] typeArguments);
+        public string GetDataUrl(string type, params object[] typeArguments)
+        {
+            // toDataURL's only option is a quality number. Passed as object it is a boxed
+            // value, which the browser ignores, so unbox it for the typed overload (#261).
+            if (typeArguments != null && typeArguments.Length > 0)
+            {
+                object quality = typeArguments[0];
+                if (quality is double d) { return this.GetDataUrl(type, d); }
+                if (quality is float f) { return this.GetDataUrl(type, f); }
+                if (quality is int i) { return this.GetDataUrl(type, i); }
+            }
+
+            return this.GetDataUrl(type);
+        }
 
         /// <summary>
         /// Encodes the canvas as a PNG <see cref="Blob"/>.
