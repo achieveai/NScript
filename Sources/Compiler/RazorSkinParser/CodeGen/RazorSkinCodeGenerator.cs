@@ -457,9 +457,9 @@ namespace NScript.RazorSkin.CodeGen
         /// quoted value is never an attribute, and a slash inside an unquoted value
         /// (<c>href=/docs/</c>) is part of the value (#281). A valueless attribute has a null value.
         /// </summary>
-        internal static (List<KeyValuePair<string, string>> Attributes, bool SelfClosing) ScanOpenTag(string tagContent)
+        internal static (List<TagAttribute> Attributes, bool SelfClosing) ScanOpenTag(string tagContent)
         {
-            var attributes = new List<KeyValuePair<string, string>>();
+            var attributes = new List<TagAttribute>();
             bool selfClosing = false;
             int n = tagContent.Length;
             int i = 0;
@@ -514,14 +514,29 @@ namespace NScript.RazorSkin.CodeGen
                     }
                 }
 
-                attributes.Add(new KeyValuePair<string, string>(name, value));
+                attributes.Add(new TagAttribute(name, value, tagContent.Substring(nameStart, i - nameStart)));
             }
 
             return (attributes, selfClosing);
         }
 
-        private static bool IsMarkerIndex(string value)
-            => !string.IsNullOrEmpty(value) && value.All(char.IsAsciiDigit);
+        /// <summary>
+        /// One attribute of an opening tag: its name, its value (null when valueless) and its
+        /// text exactly as written, quotes included.
+        /// </summary>
+        internal readonly record struct TagAttribute(string Name, string Value, string Raw)
+        {
+            /// <summary>
+            /// Whether this is the index marker <paramref name="name"/> as the code generator
+            /// writes it: <c>name="N"</c>, double-quoted digits. An authored
+            /// <c>data-bind-idx='0'</c> or <c>data-bind-idx=0</c> is not a marker.
+            /// </summary>
+            public bool IsIndexMarker(string name)
+                => this.Name == name
+                    && !string.IsNullOrEmpty(this.Value)
+                    && this.Value.All(char.IsAsciiDigit)
+                    && this.Raw == name + "=\"" + this.Value + "\"";
+        }
 
         private static void ValidateSubControlMarker(SubControlNode sub)
         {
@@ -607,10 +622,10 @@ namespace NScript.RazorSkin.CodeGen
                     // text inside a quoted value.
                     foreach (var attribute in tag.Attributes)
                     {
-                        var map = attribute.Key == "data-bind-idx" ? pathMap
-                            : attribute.Key == "data-evt-idx" && outEventPaths != null ? eventPathMap
+                        var map = attribute.IsIndexMarker("data-bind-idx") ? pathMap
+                            : attribute.IsIndexMarker("data-evt-idx") && outEventPaths != null ? eventPathMap
                             : null;
-                        if (map != null && IsMarkerIndex(attribute.Value))
+                        if (map != null)
                         {
                             // Build path: all ancestor indices + this element's index
                             map[int.Parse(attribute.Value)] = new List<int>(indexStack) { myIndex };

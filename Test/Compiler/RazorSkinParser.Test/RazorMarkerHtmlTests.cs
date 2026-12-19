@@ -160,6 +160,7 @@ namespace RazorSkinParser.Test
         [DataTestMethod]
         [DataRow("<div><p title=\"a > data-ns-ph x\"></p><section><template data-ns-ph></template></section></div>")]
         [DataRow("<div><p title='data-ns-ph'></p><section><template data-ns-ph></template></section></div>")]
+        [DataRow("<div><p title='a data-ns-ph b'></p><section><template data-ns-ph></template></section></div>")]
         public void MarkerTextInQuotedValue_IsNotAPlaceholder(string html)
         {
             RazorSkinJSTGenerator.FindNthEmptySpanPath(html, 0).Should().Equal(0, 1, 0);
@@ -170,12 +171,60 @@ namespace RazorSkinParser.Test
         [TestMethod]
         public void SlashInUnquotedValue_DoesNotCloseTheTag()
         {
-            var ir = BuildIR("@model TestVM\n<div><a title=\"a > b\" href=/docs/></a><section>@if (Model.Flag) { <b>on</b> }</section></div>");
+            var ir = BuildIR("@model TestVM\n<div><a title=\"a > b\" href=/docs/></a><section>@if (Model.Flag) { <b>on</b> }</section><i>@Model.Name</i></div>");
             var events = RazorSkinCodeGenerator.CollectEventsPublic(ir.Children);
-            var html = RazorSkinCodeGenerator.CollectHtmlWithPathsPublic(ir.Children, events, new List<List<int>>());
+            var paths = new List<List<int>>();
+            var html = RazorSkinCodeGenerator.CollectHtmlWithPathsPublic(ir.Children, events, paths);
 
             html.Should().Contain("href=/docs/></a>");
             RazorSkinJSTGenerator.FindNthEmptySpanPath(html, 0).Should().Equal(0, 1, 0);
+            paths.Should().HaveCount(1);
+            paths[0].Should().Equal(0, 2, 0);
+        }
+
+        // Only the marker spelling the code generator writes counts. An authored
+        // data-bind-idx / data-evt-idx with single quotes, no quotes or spaces around '='
+        // must not take over the path of the real marker.
+        [DataTestMethod]
+        [DataRow("<i data-bind-idx='0'></i>")]
+        [DataRow("<i data-bind-idx=0></i>")]
+        [DataRow("<i data-bind-idx = \"0\"></i>")]
+        public void AuthoredBindingMarker_IsNotACompilerMarker(string decoy)
+        {
+            var ir = BuildIR("@model TestVM\n<div><span>@Model.Name</span>" + decoy + "</div>");
+            var events = RazorSkinCodeGenerator.CollectEventsPublic(ir.Children);
+            var paths = new List<List<int>>();
+            var html = RazorSkinCodeGenerator.CollectHtmlWithPathsPublic(ir.Children, events, paths);
+
+            html.Should().Contain(decoy, "Razor keeps the authored attribute");
+            paths.Should().HaveCount(1);
+            paths[0].Should().Equal(0, 0, 0);
+        }
+
+        [DataTestMethod]
+        [DataRow("<i data-evt-idx='0'></i>")]
+        [DataRow("<i data-evt-idx=0></i>")]
+        [DataRow("<i data-evt-idx = \"0\"></i>")]
+        public void AuthoredEventMarker_IsNotACompilerMarker(string decoy)
+        {
+            var ir = BuildIR("@model TestVM\n<div><button onclick=\"@Model.IncrementClick\"></button>" + decoy + "</div>");
+            var events = RazorSkinCodeGenerator.CollectEventsPublic(ir.Children);
+            var eventPaths = new List<List<int>>();
+            var html = RazorSkinCodeGenerator.CollectHtmlWithPathsPublic(
+                ir.Children, events, new List<List<int>>(), eventPaths);
+
+            html.Should().Contain(decoy, "Razor keeps the authored attribute");
+            eventPaths.Should().HaveCount(1);
+            eventPaths[0].Should().Equal(0, 0);
+        }
+
+        // The placeholder marker is written bare; an authored data-ns-ph="" is not one.
+        [TestMethod]
+        public void AuthoredPlaceholderWithValue_IsNotAPlaceholder()
+        {
+            RazorSkinJSTGenerator.FindNthEmptySpanPath(
+                "<div><p data-ns-ph=\"\"></p><section><template data-ns-ph></template></section></div>", 0)
+                .Should().Equal(0, 1, 0);
         }
 
         [DataTestMethod]

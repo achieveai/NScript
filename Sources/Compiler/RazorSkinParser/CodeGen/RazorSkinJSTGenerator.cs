@@ -955,7 +955,8 @@ namespace NScript.RazorSkin.CodeGen
                     int myIndex = childCountStack[childCountStack.Count - 1];
                     childCountStack[childCountStack.Count - 1]++;
 
-                    if (tag.Attributes.Exists(attribute => attribute.Key == "data-ns-ph"))
+                    // The placeholder marker is written bare; data-ns-ph="" is an authored attribute.
+                    if (tag.Attributes.Exists(attribute => attribute.Raw == "data-ns-ph"))
                     {
                         if (placeholderCount == n)
                             return new List<int>(indexStack) { myIndex };
