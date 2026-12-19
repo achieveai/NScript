@@ -38,6 +38,11 @@ hence the thin wrapper above. The wrapper should copy your NScript-compiled
 test DLL (and its SunlightUnit / framework siblings) into its own `bin/` so
 the adapter can resolve attribute metadata.
 
+Copy NScript's `mscorlib.dll` too. Without it, the test DLL's mscorlib
+reference resolves to the .NET runtime's, which has no NScript attributes
+such as `[ImportedType]`. Discovery skips those attributes, but a missing
+`SunlightUnit.dll` stops discovery with a `FileNotFoundException`.
+
 ## Configure
 
 Point the adapter at your test assembly and the NScript-emitted JS bundle via
