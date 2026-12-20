@@ -171,7 +171,7 @@ namespace NScript.RazorSkin
                 return null;
             }
 
-            foreach (var segment in path.Split('.'))
+            foreach (var segment in path.Replace("?.", ".").Split('.'))
             {
                 var prop = current is INamedTypeSymbol owner ? FindProperty(owner, segment) : null;
                 if (prop == null) return null;

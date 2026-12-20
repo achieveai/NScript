@@ -248,7 +248,53 @@ namespace NScript.RazorSkin.CodeGen
                         throw Fail("operator '" + binary.OperatorToken.Text + "' is not supported");
                 }
 
+                if (IsRelational(op))
+                    return VisitRelational(binary, op);
+
                 return new BinaryExpression(null, _scope, op, Visit(binary.Left), Visit(binary.Right));
+            }
+
+            private static bool IsRelational(BinaryOperator op)
+                => op == BinaryOperator.LessThan || op == BinaryOperator.LessThanOrEqual
+                    || op == BinaryOperator.GreaterThan || op == BinaryOperator.GreaterThanOrEqual;
+
+            /// <summary>
+            /// C# relational operators on a nullable are false when an operand is null; JavaScript
+            /// coerces null to 0, so <c>null &lt;= 0</c> is true. An operand that can be null
+            /// because of <c>?.</c> is read once into a temp and tested first:
+            /// <c>(t = a) != null &amp;&amp; t &lt;= b</c>. Other operands compare unguarded: their
+            /// type is not known here, and most are never null.
+            /// </summary>
+            private Expression VisitRelational(BinaryExpressionSyntax binary, BinaryOperator op)
+            {
+                var left = Visit(binary.Left);
+                var right = Visit(binary.Right);
+                Expression guard = null;
+
+                left = GuardNullable(binary.Left, left, ref guard);
+                right = GuardNullable(binary.Right, right, ref guard);
+
+                Expression comparison = new BinaryExpression(null, _scope, op, left, right);
+                return guard == null
+                    ? comparison
+                    : new BinaryExpression(null, _scope, BinaryOperator.LogicalAnd, guard, comparison);
+            }
+
+            private Expression GuardNullable(ExpressionSyntax operand, Expression value, ref Expression guard)
+            {
+                while (operand is ParenthesizedExpressionSyntax parenthesized)
+                    operand = parenthesized.Expression;
+                if (!(operand is ConditionalAccessExpressionSyntax)) return value;
+
+                var temp = SimpleIdentifier.CreateScopeIdentifier(_scope, "nc" + _coalesceTemp++, true);
+                var test = new BinaryExpression(null, _scope, BinaryOperator.NotEquals,
+                    new BinaryExpression(null, _scope, BinaryOperator.Assignment,
+                        new IdentifierExpression(temp, _scope), value),
+                    new NullLiteralExpression(_scope));
+                guard = guard == null
+                    ? test
+                    : new BinaryExpression(null, _scope, BinaryOperator.LogicalAnd, guard, test);
+                return new IdentifierExpression(temp, _scope);
             }
 
             /// <summary>
@@ -348,9 +394,11 @@ namespace NScript.RazorSkin.CodeGen
             }
 
             /// <summary>
-            /// Lowers <c>Model.A?.B</c> to <c>Model.A == null ? null : Model.A.B</c>, one check per
-            /// <c>?.</c>. Loose <c>==</c> treats undefined as null. The prefix is read again rather
-            /// than kept in a temp: a binding path is a chain of property reads.
+            /// Lowers <c>Model.A?.B</c>. The resolver reads every property after the first hop null-safe
+            /// and once, as <c>(h = Model.A) == null ? null : h.B</c>, so a <c>?.</c> after the first
+            /// hop needs no check of its own: a second read of its prefix could see a different value
+            /// from a computed getter. A <c>?.</c> on the root (<c>Model?.A</c>) is checked here:
+            /// the root is a getter argument, so reading it twice is stable.
             /// </summary>
             private Expression VisitConditionalAccess(ConditionalAccessExpressionSyntax node)
             {
@@ -360,12 +408,12 @@ namespace NScript.RazorSkin.CodeGen
                     throw Fail("'" + node + "' is not a simple member path");
 
                 Expression result = ResolveSegments(segments, node);
-                for (int i = nullChecks.Count - 1; i >= 0; i--)
+                if (nullChecks.Contains(1))
                 {
-                    var prefix = ResolveSegments(segments.Take(nullChecks[i]).ToList(), node);
+                    var root = ResolveSegments(segments.Take(1).ToList(), node);
                     result = new ConditionalOperatorExpression(null, _scope,
                         new BinaryExpression(null, _scope, BinaryOperator.Equals,
-                            prefix, new NullLiteralExpression(_scope)),
+                            root, new NullLiteralExpression(_scope)),
                         new NullLiteralExpression(_scope),
                         result);
                 }

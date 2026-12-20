@@ -2295,7 +2295,6 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             {
                 SubscriptionEntry entry = (SubscriptionEntry)subscriptions[i];
                 if (object.IsNullOrUndefined(entry) || !GraphEngine.IsChainedEntry(entry)
-                    || desc.GateIndices[entry.NodeIdx] == -1
                     || !object.IsNullOrUndefined(state.ChainListeners[i])
                     || !GraphEngine.IsChainBranchLive(desc, state, entry)) continue;
                 GraphEngine.WireChainedSubscription(state, entry, i);
@@ -2522,32 +2521,43 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 if (object.IsNullOrUndefined(state.ChainListeners)
                     || object.IsNullOrUndefined(state.ChainListeners[entryIndex])) return;
 
-                // A sender that no longer owns its hop means an earlier plain hop (no listener,
-                // issue #279) was replaced silently: every owner after it may be stale.
-                NativeArray<ChainListenerHandle> handles = state.ChainListeners[entryIndex];
-                if (GraphEngine.GetChainOwner(state, entry, segmentIndex) != (object)sender)
+                // The owner scan reads getters that can throw on a half-changed model. The
+                // update must still be queued, so a failed scan drops the chain and leaves it
+                // to the flush: it re-reads the value, then wires the chain again.
+                try
+                {
+                    // A sender that no longer owns its hop means an earlier plain hop (no listener,
+                    // issue #279) was replaced silently: every owner after it may be stale.
+                    NativeArray<ChainListenerHandle> handles = state.ChainListeners[entryIndex];
+                    if (GraphEngine.GetChainOwner(state, entry, segmentIndex) != (object)sender)
+                    {
+                        GraphEngine.UnwireChainedSubscription(state, entryIndex);
+                        GraphEngine.WireChainedSubscription(state, entry, entryIndex);
+                    }
+                    else
+                    {
+                        // Only the hops after this one can move, and only from the first whose owner
+                        // changed. The next owner can stay while a deeper one moved: a plain hop
+                        // between them has no listener of its own. Re-wiring every hop on every
+                        // change would unhook and re-hook every row's listeners for a shared model.
+                        for (int k = segmentIndex + 1; k < entry.PathSegments.Length; k++)
+                        {
+                            if (handles.Length <= k
+                                || GraphEngine.GetChainOwner(state, entry, k) != handles[k].Owner)
+                            {
+                                GraphEngine.UnwireChainFrom(handles, k);
+                                GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
+                                break;
+                            }
+
+                            if (object.IsNullOrUndefined(handles[k].Owner)) break;
+                        }
+                    }
+                }
+                catch (Exception)
                 {
                     GraphEngine.UnwireChainedSubscription(state, entryIndex);
-                    GraphEngine.WireChainedSubscription(state, entry, entryIndex);
-                }
-                else
-                {
-                    // Only the hops after this one can move, and only from the first whose owner
-                    // changed. The next owner can stay while a deeper one moved: a plain hop
-                    // between them has no listener of its own. Re-wiring every hop on every
-                    // change would unhook and re-hook every row's listeners for a shared model.
-                    for (int k = segmentIndex + 1; k < entry.PathSegments.Length; k++)
-                    {
-                        if (handles.Length <= k
-                            || GraphEngine.GetChainOwner(state, entry, k) != handles[k].Owner)
-                        {
-                            GraphEngine.UnwireChainFrom(handles, k);
-                            GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
-                            break;
-                        }
-
-                        if (object.IsNullOrUndefined(handles[k].Owner)) break;
-                    }
+                    state.ChainWirePending = true;
                 }
 
                 GraphEngine.NotifyDirty(state, entry.NodeIdx);

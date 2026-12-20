@@ -4,6 +4,7 @@ namespace Sunlight.Framework.UI.Test
     using System.Web.Html;
     using Sunlight.Framework.Observables;
     using Sunlight.Framework.UI.Attributes;
+    using Sunlight.Framework.UI.Helpers.BindingGraph;
     using SunlightUnit;
 
     /// <summary>Control whose skin gates on <c>Control.State.Label</c>: a chained <c>@if</c> (#283).</summary>
@@ -70,6 +71,12 @@ namespace Sunlight.Framework.UI.Test
             }
         }
 
+        /// <summary>Replaces State without raising it: a plain hop under an observable owner.</summary>
+        public void SetStateQuietly(ChainState value)
+        {
+            this.state = value;
+        }
+
         public void AddPropertyChangedListener(string propertyName, Action<INotifyPropertyChanged, string> callback)
         {
             if (propertyName != "State") return;
@@ -111,6 +118,88 @@ namespace Sunlight.Framework.UI.Test
     public class ChainArrayHost : ObservableObject
     {
         [AutoFire] public ChainState[] Items { get; set; }
+    }
+
+    /// <summary>Observable model whose Child has an int Count: <c>Model.Child?.Count &lt;= 0</c>.</summary>
+    public class ChainCountHost : ObservableObject
+    {
+        [AutoFire] public ChainCountChild Child { get; set; }
+    }
+
+    public class ChainCountChild : ObservableObject
+    {
+        [AutoFire] public int Count { get; set; }
+    }
+
+    /// <summary>Plain-enough model for a skin that also reads the control's chain.</summary>
+    public class ChainMixedModel : ObservableObject
+    {
+        [AutoFire] public bool Enabled { get; set; }
+    }
+
+    /// <summary>Control whose skin reads <c>Control.Child?.Flag</c> and <c>Model.Enabled</c> in one condition.</summary>
+    public class ChainMixedView : UISkinableElement
+    {
+        public ChainMixedView(Element element) : base(element)
+        {
+        }
+
+        [AutoFire] public ChainFlagChild Child { get; set; }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfMixed.skin.cshtml")]
+        public static Skin DefaultSkin
+        {
+            get { return null; }
+        }
+    }
+
+    /// <summary>Observable model whose Relay is a counting hop with a quiet State.</summary>
+    public class ChainQuietHost : ObservableObject
+    {
+        [AutoFire] public ChainRelay Relay { get; set; }
+
+        public void Touch()
+        {
+            this.FirePropertyChanged("Relay");
+        }
+    }
+
+    public class ChainItemsChild : ObservableObject
+    {
+        [AutoFire] public ObservableCollection<ChainState> Items { get; set; }
+    }
+
+    /// <summary>Observable model whose Child (and so its Items) may be null.</summary>
+    public class ChainItemsHost : ObservableObject
+    {
+        [AutoFire] public ChainItemsChild Child { get; set; }
+    }
+
+    /// <summary>Middle hop whose Inner getter throws while ThrowInner is set: a half-changed model.</summary>
+    public class ChainTransientMid : ObservableObject
+    {
+        public bool ThrowInner;
+
+        private ChainState inner;
+
+        public ChainState Inner
+        {
+            get
+            {
+                if (this.ThrowInner) throw new Exception("Inner read mid-update");
+                return this.inner;
+            }
+        }
+
+        public void SetInner(ChainState value)
+        {
+            this.inner = value;
+        }
+    }
+
+    public class ChainTransientHost : ObservableObject
+    {
+        [AutoFire] public ChainTransientMid Mid { get; set; }
     }
 
     /// <summary>Skin registration for the #283 fixture.</summary>
@@ -166,6 +255,36 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainRelayRows.skin.cshtml")]
         public static Skin RazorChainRelayRows
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfCount.skin.cshtml")]
+        public static Skin RazorChainIfCount
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfRootNullable.skin.cshtml")]
+        public static Skin RazorChainIfRootNullable
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainQuietRelay.skin.cshtml")]
+        public static Skin RazorChainQuietRelay
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainItemsNullable.skin.cshtml")]
+        public static Skin RazorChainItemsNullable
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainTransient.skin.cshtml")]
+        public static Skin RazorChainTransient
         {
             get { return null; }
         }
@@ -472,6 +591,186 @@ namespace Sunlight.Framework.UI.Test
             chains = root.QuerySelectorAll(".chain");
             assert.Equal("c", chains[0].TextContent, "#283: a Label change on the new State renders");
             assert.Equal("c", chains[1].TextContent, "in every row");
+        }
+
+        [Test]
+        public static void TestRelationalOnNullConditionalIsFalseOnNull(Assert assert)
+        {
+            var host = new ChainCountHost();
+            var root = Mount(
+                new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                host,
+                RazorChainGapTemplates.RazorChainIfCount);
+            assert.IsTrue(!IsOn(root), "#283: @if (Model.Child?.Count <= 0) stays closed while Child is null");
+
+            var child = new ChainCountChild();
+            host.Child = child;
+            assert.IsTrue(IsOn(root), "Count 0 opens it");
+
+            child.Count = 2;
+            assert.IsTrue(!IsOn(root), "A positive Count closes it");
+
+            child.Count = 0;
+            host.Child = null;
+            assert.IsTrue(!IsOn(root), "#283: removing the Child closes it, not open as JavaScript's null <= 0");
+        }
+
+        [Test]
+        public static void TestRootNullConditionalIfFollowsTheFlag(Assert assert)
+        {
+            var model = new ChainFlagChild();
+            var root = Mount(
+                new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                model,
+                RazorChainGapTemplates.RazorChainIfRootNullable);
+            assert.IsTrue(!IsOn(root), "@if (Model?.Flag == true) is closed while Flag is false");
+
+            model.Flag = true;
+            assert.IsTrue(IsOn(root), "#283: a Flag change on the same model opens it");
+
+            model.Flag = false;
+            assert.IsTrue(!IsOn(root), "#283: and closes it");
+        }
+
+        [Test]
+        public static void TestMixedControlAndModelIfSurvivesANullModel(Assert assert)
+        {
+            var view = new ChainMixedView(Window.Instance.Document.CreateElement("div"));
+            view.InactiveIfNullContext = false;
+            var child = new ChainFlagChild();
+            child.Flag = true;
+            view.Child = child;
+            var root = Mount(view, null, ChainMixedView.DefaultSkin);
+            assert.IsTrue(!IsOn(root), "#283: a true control flag with no model renders without throwing, closed");
+
+            var model = new ChainMixedModel();
+            view.DataContext = model;
+            assert.IsTrue(!IsOn(root), "A model with Enabled false keeps it closed");
+
+            model.Enabled = true;
+            assert.IsTrue(IsOn(root), "Enabled opens it");
+
+            child.Flag = false;
+            assert.IsTrue(!IsOn(root), "Clearing the control flag closes it");
+        }
+
+        [Test]
+        public static void TestDeepMoveKeepsTheObservableIntermediateWired(Assert assert)
+        {
+            // Model.Relay.State.Label: Relay is observable but its State is replaced without a
+            // notification. Raising Relay on the model re-reads the chain: only the State hop
+            // moves, and Relay's own State listener stays exactly as it was.
+            var first = NewState("a");
+            var second = NewState("b");
+            var relay = new ChainRelay();
+            relay.SetStateQuietly(first);
+            var host = new ChainQuietHost();
+            host.Relay = relay;
+            var root = Mount(
+                new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                host,
+                RazorChainGapTemplates.RazorChainQuietRelay);
+            assert.Equal("a", root.QuerySelector(".lbl").TextContent, "@Model.Relay.State.Label renders at mount");
+            int adds = relay.StateAdds;
+            int removes = relay.StateRemoves;
+
+            relay.SetStateQuietly(second);
+            host.Touch();
+            assert.Equal("b", root.QuerySelector(".lbl").TextContent, "Raising Relay re-reads the chain");
+            assert.Equal(adds, relay.StateAdds, "#283: Relay's State listener is not re-added");
+            assert.Equal(removes, relay.StateRemoves, "#283: Relay's State listener is not removed");
+            assert.Equal(0, first.LiveListeners, "#283: the old leaf keeps no listener");
+            assert.Equal(1, second.LiveListeners, "#283: the new leaf gets one");
+
+            second.Label = "c";
+            assert.Equal("c", root.QuerySelector(".lbl").TextContent, "#283: a change on the new leaf renders");
+        }
+
+        [Test]
+        public static void TestForeachOverNullConditionalCollectionFollowsChildAndItems(Assert assert)
+        {
+            var host = new ChainItemsHost();
+            var root = Mount(
+                new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                host,
+                RazorChainGapTemplates.RazorChainItemsNullable);
+            assert.Equal(0, root.QuerySelectorAll(".item").Length, "No rows while Child is null");
+
+            var a = NewState("a");
+            var child = new ChainItemsChild();
+            child.Items = new ObservableCollection<ChainState>();
+            child.Items.Add(a);
+            host.Child = child;
+            assert.Equal(1, root.QuerySelectorAll(".item").Length, "#283: setting Child renders its rows");
+
+            var b = NewState("b");
+            var other = new ObservableCollection<ChainState>();
+            other.Add(b);
+            child.Items = other;
+            var items = root.QuerySelectorAll(".item");
+            assert.Equal(1, items.Length, "#283: replacing Items re-renders");
+            assert.Equal("b", items[0].TextContent, "with the new rows");
+            assert.Equal(0, a.LiveListeners, "#283: the old row keeps no listener");
+
+            host.Child = null;
+            assert.Equal(0, root.QuerySelectorAll(".item").Length, "#283: clearing Child removes the rows");
+            assert.Equal(0, b.LiveListeners, "#283: and releases their listeners");
+        }
+
+        [Test]
+        public static void TestBatchedChainChangeSurvivesATransientThrowingGetter(Assert assert)
+        {
+            var timer = new TestWindowTimer(true);
+            TaskScheduler.Instance = new TaskScheduler(timer, 10, 10);
+            GraphFlushCoordinator.Reset();
+            GraphFlushCoordinator.BatchingEnabled = true;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var host = new ChainTransientHost();
+                host.Mid = firstMid;
+                var root = Mount(
+                    new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                    host,
+                    RazorChainGapTemplates.RazorChainTransient);
+                assert.Equal("a", root.QuerySelector(".lbl").TextContent, "@Model.Mid.Inner.Label renders at mount");
+
+                var second = NewState("b");
+                var secondMid = new ChainTransientMid();
+                secondMid.SetInner(second);
+                secondMid.ThrowInner = true;
+                bool threw = false;
+                try
+                {
+                    host.Mid = secondMid;
+                }
+                catch (Exception)
+                {
+                    threw = true;
+                }
+
+                assert.IsTrue(!threw, "#283: a transient getter throw does not escape the notification");
+                secondMid.ThrowInner = false;
+                timer.FlushMicrotasks();
+
+                assert.Equal("b", root.QuerySelector(".lbl").TextContent, "#283: the queued update renders the final value");
+                assert.Equal(0, first.LiveListeners, "#283: the old leaf keeps no listener");
+                assert.Equal(1, second.LiveListeners, "#283: the new leaf gets its listener");
+
+                second.Label = "c";
+                timer.FlushMicrotasks();
+                assert.Equal("c", root.QuerySelector(".lbl").TextContent, "#283: a change on the new leaf renders");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+                TaskScheduler.Instance = new TaskScheduler(new TestWindowTimer(), 10, 10);
+            }
         }
     }
 }

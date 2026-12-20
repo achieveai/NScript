@@ -1798,7 +1798,7 @@ namespace NScript.RazorSkin.CodeGen
         {
             if (_clrContext == null) return null;
 
-            var segments = (ct.IrNode.CollectionExpression ?? "").Split('.');
+            var segments = (ct.IrNode.CollectionExpression ?? "").Replace("?.", ".").Split('.');
             var rootType = FindTypeDefinition(ResolveRootTypeName(segments[0]));
             return CecilTypeHelper.CollectionItemTypeName(
                 _typeHelper.FindPropertyPath(rootType, segments.Skip(1)));

@@ -1037,7 +1037,7 @@ namespace NScript.RazorSkin.CodeGen
                 {
                     // Walk the whole collection path (Model.Child.Items, item.Tags) so the loop
                     // variable is typed for sub-control attributes in the item template.
-                    var segments = (loop.CollectionExpression ?? string.Empty).Split('.');
+                    var segments = (loop.CollectionExpression ?? string.Empty).Replace("?.", ".").Split('.');
                     bool rootIsModel = segments[0] == "Model";
                     bool rootIsItem = !string.IsNullOrEmpty(itemVariablePrefix)
                         && segments[0] + "." == itemVariablePrefix;

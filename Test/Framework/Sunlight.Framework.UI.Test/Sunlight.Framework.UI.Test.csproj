@@ -124,6 +124,12 @@
     <EmbeddedResource Include="RazorTemplates\RazorChainDeepMove.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainArrayRows.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainRelayRows.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainIfCount.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainIfRootNullable.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainIfMixed.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainQuietRelay.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainItemsNullable.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainTransient.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopRows.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopGate.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopFiredRows.skin.cshtml" />

@@ -490,7 +490,8 @@ namespace NScript.RazorSkin.CodeGen
         /// Subscribes <paramref name="valueIdx"/> to reads the Roslyn analysis does not report as
         /// dependencies. A one-hop read subscribes as before: every <c>Control.P</c> (slot 1), and
         /// inside an item graph every parent <c>Model.P</c> (slot 0), and every <c>row.P</c> (slot 2)
-        /// when the analysis could not type the row (#283). A read of two or more hops
+        /// when the analysis could not type the row (#283), and every root read through `?.`
+        /// (<c>Model?.P</c>). A read of two or more hops
         /// (<c>Model.A.B</c>, <c>Control.A.B</c>, <c>row.A.B</c>) gets a chained subscription that
         /// listens on every hop, because a later hop can be observable when the root is not
         /// (issues #279, #280), inside an item graph too: a row has the control as its template
@@ -514,6 +515,9 @@ namespace NScript.RazorSkin.CodeGen
 
                 var chain = path.Skip(1).ToArray();
                 bool oneHopRead = slot == 1 || (slot == 0 && itemGraph) || (slot == 2 && ctx.ItemTypeUnknown);
+                // The analysis finds only `Model.P`: a root read through `?.` (`Model?.P`) is a
+                // one-hop read it never reports, so it needs its own listener.
+                oneHopRead = oneHopRead || expression.Contains(path[0] + "?.");
                 if (chain.Length == 1 && !oneHopRead) continue;
 
                 var propertyName = chain[0];
@@ -599,7 +603,8 @@ namespace NScript.RazorSkin.CodeGen
             // becomes a chained subscription that listens on every hop, so replacing the
             // child — or clearing it — re-renders as well.
             string collExpr = loop.CollectionExpression ?? "";
-            string path = ctx.StripSourcePrefix(collExpr);
+            // `?.` guards the read, not the hop: Model.Child?.Items listens on Child then Items.
+            string path = ctx.StripSourcePrefix(collExpr).Replace("?.", ".");
             if (!string.IsNullOrEmpty(path))
             {
                 var segments = path.Split('.');
@@ -907,13 +912,20 @@ namespace NScript.RazorSkin.CodeGen
             {
                 if (expression == null) return 0;
                 if (expression.StartsWith("!Control.")) return 1;
-                int slot = GetSourceSlot(expression);
-                if (slot != 0) return slot;
+                // A leading `Control.` does not make the whole expression control-only:
+                // `Control.A?.F == true && Model.X` also reads the model, so decide from the roots.
+                bool startsWithControl = expression.StartsWith("Control.");
+                if (!startsWithControl)
+                {
+                    int slot = GetSourceSlot(expression);
+                    if (slot != 0) return slot;
+                }
 
                 var roots = BindingExpressionConverter.CollectMemberPaths(expression)
                     .Select(path => path[0]).ToList();
                 bool readsItem = !string.IsNullOrEmpty(_itemVariablePrefix)
                     && roots.Any(root => root + "." == _itemVariablePrefix);
+                if (startsWithControl && roots.Count == 0) return 1;
                 return roots.Contains("Control") && !roots.Contains("Model") && !readsItem ? 1 : 0;
             }
 

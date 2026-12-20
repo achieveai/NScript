@@ -1082,6 +1082,9 @@ namespace RazorSkinParser.Test
         [DataRow("(Control.Flag)", BindingSourceKind.TemplateParent, 1)]
         [DataRow("!(Control.Flag)", BindingSourceKind.TemplateParent, 1)]
         [DataRow("(Control.Flag) && Model.On", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Child?.Flag == true && Model.Enabled", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Flag && Model.Enabled", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Child?.Flag == true", BindingSourceKind.TemplateParent, 1)]
         public void GroupedControlCondition_ReadsTheTemplateParent(
             string condition, BindingSourceKind kind, int expectedSlot)
         {
@@ -1102,6 +1105,46 @@ namespace RazorSkinParser.Test
             int getter = System.Array.FindIndex(topology.GetterExpressions, e => e == condition);
             getter.Should().BeGreaterThan(0);
             topology.GetterSourceSlots[getter].Should().Be(expectedSlot);
+        }
+
+        [TestMethod]
+        public void ForeachOverNullConditionalCollection_SubscribesEveryHopWithoutQuestionMark()
+        {
+            // #283: Model.Child?.Items listens on Child, then Items; `Child?` is not a property.
+            var topology = GraphTopologyBuilder.Build(new SkinTemplateNode
+            {
+                ModelTypeName = "Parent",
+                Children = { new LoopNode
+                {
+                    ItemVariableName = "r", CollectionExpression = "Model.Child?.Items",
+                    ItemTemplate = new List<IRNode>()
+                } }
+            });
+
+            var subscription = topology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.PropertyName.Should().Be("Child");
+            subscription.PathSegments.Should().Equal("Child", "Items");
+        }
+
+        [TestMethod]
+        public void RootNullConditionalGate_SubscribesTheFlagOnSlotZero()
+        {
+            // #283: the analysis reports only `Model.P`, so `Model?.Flag` needs its own listener.
+            var gate = new ConditionalNode
+            {
+                IsReactive = true,
+                Condition = new BindingClassification
+                {
+                    CSharpExpression = "Model?.Flag == true", Mode = BindingMode.OneWay,
+                    SourceKind = BindingSourceKind.DataContext
+                }
+            };
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(gate));
+
+            var subscription = topology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.SourceSlot.Should().Be(0);
+            subscription.PropertyName.Should().Be("Flag");
         }
     }
 }

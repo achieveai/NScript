@@ -167,14 +167,27 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
-        public void NullConditionalAccess_ShortCircuitsOnEachPrefix()
+        public void NullConditionalAccess_LeavesHopGuardsToTheResolver()
         {
-            // #283: each `?.` reads its prefix once more; a null prefix makes the whole access null.
-            ToJs("Model.A?.B").Should().Be("Model_A == null ? null : Model_A_B");
-            ToJs("Model.A?.B.C").Should().Be("Model_A == null ? null : Model_A_B_C");
-            ToJs("Model.A?.B?.C")
-                .Should().Be("Model_A == null ? null : Model_A_B == null ? null : Model_A_B_C");
-            ToJs("Model.A?.B == true").Should().Be("(Model_A == null ? null : Model_A_B) == true");
+            // #283: the emitter's resolver already reads each hop after the first null-safe and once,
+            // so a `?.` there adds no second read of its prefix. Only a `?.` on the root is checked.
+            ToJs("Model.A?.B").Should().Be("Model_A_B");
+            ToJs("Model.A?.B.C").Should().Be("Model_A_B_C");
+            ToJs("Model.A?.B?.C").Should().Be("Model_A_B_C");
+            ToJs("Model?.A").Should().Be("Model == null ? null : Model_A");
+            ToJs("Model.A?.B == true").Should().Be("Model_A_B == true");
+        }
+
+        [TestMethod]
+        public void RelationalOnNullConditional_IsFalseOnNull_AndReadsTheOperandOnce()
+        {
+            // #283: C# lifted `null <= 0` is false; JavaScript's is true. The operand is read once.
+            ToJs("Model.A?.Count <= 0").Should().Be("(nc0 = Model_A_Count) != null && nc0 <= 0");
+            ToJs("0 < Model.A?.Count").Should().Be("(nc0 = Model_A_Count) != null && 0 < nc0");
+            ToJs("(Model.A?.Count) >= 1").Should().Be("(nc0 = Model_A_Count) != null && nc0 >= 1");
+            ToJs("Model.A?.X > Model.B?.Y")
+                .Should().Be("(nc0 = Model_A_X) != null && (nc1 = Model_B_Y) != null && nc0 > nc1");
+            ToJs("Model.Count <= 0").Should().Be("Model_Count <= 0");
         }
 
         [TestMethod]
