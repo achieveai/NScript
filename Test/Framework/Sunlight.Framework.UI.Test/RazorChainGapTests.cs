@@ -131,6 +131,12 @@ namespace Sunlight.Framework.UI.Test
         [AutoFire] public int Count { get; set; }
     }
 
+    /// <summary>Observable model with a nullable int: <c>Model.Count &lt;= 0</c> must be false on null.</summary>
+    public class ChainNullableHost : ObservableObject
+    {
+        [AutoFire] public int? Count { get; set; }
+    }
+
     /// <summary>Plain-enough model for a skin that also reads the control's chain.</summary>
     public class ChainMixedModel : ObservableObject
     {
@@ -255,6 +261,12 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainRelayRows.skin.cshtml")]
         public static Skin RazorChainRelayRows
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfNullableInt.skin.cshtml")]
+        public static Skin RazorChainIfNullableInt
         {
             get { return null; }
         }
@@ -771,6 +783,26 @@ namespace Sunlight.Framework.UI.Test
                 GraphFlushCoordinator.Reset();
                 TaskScheduler.Instance = new TaskScheduler(new TestWindowTimer(), 10, 10);
             }
+        }
+
+        [Test]
+        public static void TestRelationalOnNullableIntPropertyIsFalseOnNull(Assert assert)
+        {
+            var host = new ChainNullableHost();
+            var root = Mount(
+                new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                host,
+                RazorChainGapTemplates.RazorChainIfNullableInt);
+            assert.IsTrue(!IsOn(root), "#283: @if (Model.Count <= 0) is closed while the int? is null");
+
+            host.Count = 0;
+            assert.IsTrue(IsOn(root), "0 opens it");
+
+            host.Count = 5;
+            assert.IsTrue(!IsOn(root), "5 closes it");
+
+            host.Count = null;
+            assert.IsTrue(!IsOn(root), "#283: back to null closes it");
         }
     }
 }

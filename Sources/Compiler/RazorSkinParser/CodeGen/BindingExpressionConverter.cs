@@ -260,10 +260,9 @@ namespace NScript.RazorSkin.CodeGen
 
             /// <summary>
             /// C# relational operators on a nullable are false when an operand is null; JavaScript
-            /// coerces null to 0, so <c>null &lt;= 0</c> is true. An operand that can be null
-            /// because of <c>?.</c> is read once into a temp and tested first:
-            /// <c>(t = a) != null &amp;&amp; t &lt;= b</c>. Other operands compare unguarded: their
-            /// type is not known here, and most are never null.
+            /// coerces null to 0, so <c>null &lt;= 0</c> is true. Every non-literal operand is read once
+            /// into a temp and tested first, left to right: <c>(t = a) != null &amp;&amp; t &lt;= b</c>.
+            /// No type is needed: the test is always true for a value that cannot be null.
             /// </summary>
             private Expression VisitRelational(BinaryExpressionSyntax binary, BinaryOperator op)
             {
@@ -284,7 +283,10 @@ namespace NScript.RazorSkin.CodeGen
             {
                 while (operand is ParenthesizedExpressionSyntax parenthesized)
                     operand = parenthesized.Expression;
-                if (!(operand is ConditionalAccessExpressionSyntax)) return value;
+                if (operand is PrefixUnaryExpressionSyntax negated
+                    && negated.Kind() == SyntaxKind.UnaryMinusExpression)
+                    operand = negated.Operand;
+                if (operand is LiteralExpressionSyntax) return value;
 
                 var temp = SimpleIdentifier.CreateScopeIdentifier(_scope, "nc" + _coalesceTemp++, true);
                 var test = new BinaryExpression(null, _scope, BinaryOperator.NotEquals,
