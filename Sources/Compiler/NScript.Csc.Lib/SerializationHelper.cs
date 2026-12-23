@@ -225,6 +225,7 @@
                 "$$BstInfo$$",
                 () =>
                 {
+                    AddRecordMembers(compilation, context, rv);
                     if (CompilerLog.IsEnabled)
                     {
                         CompilerLog.ForComponent("Csc.Serialization").Information(
@@ -251,6 +252,57 @@
             return (new ResourceDescription[] { astJResource, astResource }, rv);
             */
         }
+
+        /// <summary>
+        /// Adds the bodies of the members Roslyn writes for a record, such as <c>ToString</c> and
+        /// <c>Equals</c>. Roslyn builds these already lowered and never passes them to
+        /// OnBoundExpressionGenerated, so they are generated again here. This runs while the
+        /// resource is written, after Roslyn has reported any errors in them.
+        /// </summary>
+        private static void AddRecordMembers(
+            CSharpCompilation compilation,
+            SerializationContext context,
+            Dictionary<IMethodSymbol, MethodBody> methodMaps)
+        {
+            foreach (var type in GetSourceTypes(compilation.SourceModule.GlobalNamespace))
+            {
+                if (!type.IsRecord && !type.IsRecordStruct)
+                {
+                    continue;
+                }
+
+                var state = new TypeCompilationState(type, compilation, moduleBuilderOpt: null);
+                foreach (var method in type.GetMembers().OfType<MethodSymbol>())
+                {
+                    // The accessors of an event without a body are lowered too, but the converter
+                    // writes those itself, as it does for a class.
+                    if (method.SynthesizesLoweredBoundBody
+                        && !method.IsAbstract
+                        && method.MethodKind is not (MethodKind.EventAdd or MethodKind.EventRemove))
+                    {
+                        method.GenerateMethodBody(state, Microsoft.CodeAnalysis.CSharp.BindingDiagnosticBag.Discarded);
+                    }
+                }
+
+                if (state.SynthesizedMethods != null)
+                {
+                    foreach (var item in state.SynthesizedMethods)
+                    {
+                        methodMaps[(IMethodSymbol)((ISymbolInternal)item.Method).GetISymbol()] =
+                            new BoundAstToAstBase().GetMethodBody(item.Method, item.Body, null, context);
+                    }
+                }
+
+                state.Free();
+            }
+        }
+
+        private static IEnumerable<NamedTypeSymbol> GetSourceTypes(NamespaceOrTypeSymbol container)
+            => container.GetMembers()
+                .OfType<NamespaceOrTypeSymbol>()
+                .SelectMany(member => member is NamedTypeSymbol type
+                    ? GetSourceTypes(type).Prepend(type)
+                    : GetSourceTypes(member));
 
         private static Stream ToAstJStream(
             SerializationContext context,

@@ -1,0 +1,71 @@
+with:Ada,37,36
+with:new object:yes
+with:nominal:m,n
+with:nominal keeps:yes
+deconstruct:Ada,36
+eq:same values:yes
+eq:Equals:yes
+eq:object Equals:yes
+eq:other type:no
+eq:changed:no
+eq:!=:no
+eq:null:no
+eq:null null:yes
+eq:null name:yes
+eq:null and name:no
+eq:empty:yes
+eq:nested:yes
+eq:nested changed:no
+eq:null score:yes
+eq:null and zero score:no
+eq:comparer:yes
+hash:equal values:yes
+hash:differs by age:yes
+hash:differs by name:yes
+hash:is an int:yes
+hash:last field counts:yes
+Person { Name = Ada, Age = 36 }
+Person { Name = , Age = 0 }
+Empty { }
+Holder { Owner = Person { Name = Ada, Age = 36 }, Score = 5 }
+Holder { Owner = , Score =  }
+custom c
+derived:Employee { Name = Ada, Age = 37, Title = Engineer }
+derived:keeps type:yes
+derived:equal:yes
+derived:title differs:no
+derived:through base:yes
+derived:base is not derived:no
+derived:derived is not base:no
+struct:equal:yes
+struct:differs:no
+struct:boxed:yes
+struct:hash:yes
+Point { X = 1, Y = 2 }
+struct:deconstruct:1,2
+generic:equal:yes
+generic:differs:no
+generic:nested:yes
+Pair { First = 1, Second = 5 }
+abstract:equal:yes
+abstract:differs:no
+Circle { Name = d, Radius = 1.5 }
+partial:equal:yes
+partial:field differs:no
+Split { A = 1, B = 2, C = 9 }
+mixed:equal:yes
+mixed:enum differs:no
+mixed:hash:yes
+mixed:nan:yes
+Tagged { Color = Green, Size = 0.5, Letter = x }
+custom:Equals:yes
+custom:hash:2000
+Clash { local0 = 1, builder = b }
+event:handler differs:no
+event:raised:1
+event:equal:yes
+struct member:hash:yes
+struct member:differs:no
+tuple member:hash:yes
+tuple member:differs:no
+hash:child of a wide hash:yes

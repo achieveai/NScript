@@ -114,12 +114,8 @@ namespace RealScript
             Console.WriteLine(age);
         }
 
-        // Value equality — compile-only smoke test. Roslyn synthesises `Equals`
-        // and `==` against `EqualityComparer<T>.Default`, which currently
-        // returns `null` in NScript's `mscorlib` facade. The fixture is kept
-        // so the synthesised members continue to *bind* and *serialise* as
-        // expected; runtime behaviour is gated on closing the
-        // `EqualityComparer<T>.Default` gap (tracked as a follow-up to #47).
+        // Two records with equal members are still different objects. Value equality
+        // itself runs in `RecordExecutionTests`.
         public static void RecordValueEqualityBindOnly()
         {
             var a = new PositionalPerson("Ada", 36);

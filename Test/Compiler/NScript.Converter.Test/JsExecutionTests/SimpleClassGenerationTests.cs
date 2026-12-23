@@ -205,6 +205,8 @@ namespace NScript.Converter.Test.JsExecutionTests
         [DataRow(TestType.Debug, "Lang11ListPatternExecutionTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "Lang11ListPatternExecutionTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "Lang9FeatureExecutionTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "RecordExecutionTests", "Main", false, false, false)]
+        [DataRow(TestType.Debug, "RecordExecutionTests", "Main", false, false, true)]
         [DataRow(TestType.Debug, "Lang13ExecutionTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "StringConcatTests", "Main", false, false, false)]
         [DataRow(TestType.Debug, "StringConcatTests", "Main", false, false, true)]

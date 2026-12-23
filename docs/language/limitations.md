@@ -6,7 +6,7 @@
 
 NScript supports the **C# 8–14 surface area** for non-ref, non-reflective code targeting `netstandard2.1`. Framework and test-framework projects compile under `<LangVersion>14</LangVersion>`. The translatable subset includes classes, interfaces, generics, LINQ, lambdas, async/await (compiled through state machines into Promises), pattern matching (constant / declaration / discard / relational / logical / negated), records and `record struct`, `with` expressions, `init` and `required` members, C# 12 collection expressions (`T[]` / `List<T>` / list-shaped BCL interface targets; `T[]` / `List<T>` / `IEnumerable<T>` spread sources), C# 12 primary constructors on plain classes, indices and ranges (`x[^1]`, `x[1..3]`), and null-coalescing. The hard exclusions are anything that requires the .NET runtime: `dynamic`, reflection, P/Invoke, `unsafe` / pointers, and iterator methods (`yield return` / `yield break`). The full per-feature breakdown lives in [`csharp9-13-status.md`](./csharp9-13-status.md); residual C# 8 bugs and open items are tracked in [csharp8-todos.md](../../csharp8-todos.md).
 
-> **C# 9–13 caveats:** A handful of corners are **compile-time strict, runtime permissive** — Roslyn enforces them at every call site but no runtime check is emitted: `init` accessors, nullable reference types, and `required` members. `record class` value-equality (`r1 == r2` / `r1.Equals(r2)`) currently surfaces a runtime NRE because NScript's `mscorlib` returns `null` from `EqualityComparer<T>.Default`; reference-equality and `Deconstruct` are unaffected and the gap is tracked as a follow-up to issue #47. `record struct with` raises an actionable `NotImplementedException` from Stage 1 because struct codegen does not preserve value-copy semantics. `[CollectionBuilder]`-attributed user types and `Span<T>` / `ReadOnlySpan<T>` collection-expression targets are explicit non-goals — they depend on `Span<T>`, which has no JS runtime semantics.
+> **C# 9–13 caveats:** A handful of corners are **compile-time strict, runtime permissive** — Roslyn enforces them at every call site but no runtime check is emitted: `init` accessors, nullable reference types, and `required` members. `record struct with` raises an actionable `NotImplementedException` from Stage 1 because struct codegen does not preserve value-copy semantics. `[CollectionBuilder]`-attributed user types and `Span<T>` / `ReadOnlySpan<T>` collection-expression targets are explicit non-goals — they depend on `Span<T>`, which has no JS runtime semantics.
 
 ## Reference — feature support matrix
 
@@ -135,6 +135,8 @@ For iterators, return a materialised `List<T>` or expose an `ObservableCollectio
 ### Structs do not have value semantics
 
 A `struct Point { int X; int Y; }` compiles to a JS class. Assignment copies the *reference*, not the fields. Code that relies on struct copy semantics (e.g. mutating a `List<Point>` element via `list[i].X = 5`) will not behave like .NET. Prefer immutable patterns (`with`-style copies) or use classes explicitly.
+
+Two separate copies of a plain struct or a tuple are not equal through `object.Equals` or `EqualityComparer<T>.Default`, even when their fields match. A record with such a member therefore compares unequal where .NET says equal. A `record struct` member, or a struct that overrides `Equals`, compares by value.
 
 ### `long` precision silently lost above 2^53
 
