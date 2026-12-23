@@ -23,6 +23,7 @@
     <None Remove="JsExecutionTests\Results\ImportedNamespaceTests.txt" />
     <None Remove="JsExecutionTests\Results\RawTypeCheckTests.txt" />
     <None Remove="JsExecutionTests\Results\BoxSearchTests.txt" />
+    <None Remove="JsExecutionTests\Results\EqualityComparerExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\VarianceTests.txt" />
     <None Remove="JsExecutionTests\Results\DoubledInterfaceTests.txt" />
     <None Remove="JsExecutionTests\Results\DoubledAsyncEnumerableTests.txt" />
@@ -219,6 +220,7 @@
     <EmbeddedResource Include="JsExecutionTests\Results\ImportedNamespaceTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\RawTypeCheckTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\BoxSearchTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\EqualityComparerExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\VarianceTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\DoubledInterfaceTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\DoubledAsyncEnumerableTests.txt" />
