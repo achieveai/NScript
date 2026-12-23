@@ -68,4 +68,9 @@ struct member:hash:yes
 struct member:differs:no
 tuple member:hash:yes
 tuple member:differs:no
+date member:equal:yes
+date member:differs:no
+decimal member:equal:yes
+decimal member:differs:no
+Flag { On = true }
 hash:child of a wide hash:yes

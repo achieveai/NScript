@@ -133,13 +133,21 @@ namespace System.Collections.Generic
 				return object.IsNullOrUndefined(x) && object.IsNullOrUndefined(y);
 			}
 
-			return object.ReferenceEquals(x, y) || x.Equals(y) || (IsNaN(x) && IsNaN(y) && x.GetType() == y.GetType());
+			return object.ReferenceEquals(x, y) || x.Equals(y) || (IsNaN(x) && IsNaN(y) && x.GetType() == y.GetType())
+				|| AreEqualNatives(x, y);
 		}
 
 		internal static int Hash(object obj)
 		{
 			return object.IsNullOrUndefined(obj) ? 0 : HashValue(obj);
 		}
+
+		// Two values whose type is a native JavaScript one and has no Equals of its own: boxed decimals,
+		// which are Number objects and not ValueType boxes, and combined delegates.
+		[Script(@"return x instanceof @:Number && y instanceof @:Number ? x.valueOf() === y.valueOf()
+				: typeof x === ""function"" && typeof y === ""function""
+					&& @{[mscorlib]System.Delegate::op_Equality([mscorlib]System.Delegate, [mscorlib]System.Delegate)}(x, y);")]
+		private static extern bool AreEqualNatives(object x, object y);
 
 		// NaN equals NaN in .NET's Equals, but not in JavaScript's ===, which a box compares with.
 		[Script(@"var value = box.@{[mscorlib]System.ValueType::boxedValue};
@@ -150,7 +158,8 @@ namespace System.Collections.Generic
 		// drops the fraction. An override may return a number outside int, as int arithmetic does not
 		// wrap in JavaScript, so its result is made an int.
 		[Script(@"
-			var value = obj instanceof @{[mscorlib]System.ValueType} ? obj.@{[mscorlib]System.ValueType::boxedValue} : obj;
+			var value = obj instanceof @{[mscorlib]System.ValueType} ? obj.@{[mscorlib]System.ValueType::boxedValue}
+				: obj instanceof @:Number ? obj.valueOf() : obj;
 			var hash = 0, i;
 			if (typeof value === ""number"") {
 				if (value === (value | 0))

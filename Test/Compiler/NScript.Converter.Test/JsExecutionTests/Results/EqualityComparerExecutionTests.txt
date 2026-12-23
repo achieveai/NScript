@@ -29,3 +29,10 @@ boxed hash yyy
 interface yny
 untyped ynny
 int32 yyyyyyyyyyyyyy
+date ynynyn yy
+invalid date yyn
+decimal yynyn yyy
+nullable decimal ynny
+boxed decimal ynn
+combined delegate ynnny
+missing nullable yyn

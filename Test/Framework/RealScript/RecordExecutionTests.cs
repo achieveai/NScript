@@ -8,6 +8,7 @@ namespace RealScript
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
 
     /// <summary>
     /// Runs the members Roslyn writes for a record: clone, copy constructor, equality, hash
@@ -72,6 +73,12 @@ namespace RealScript
 
         public record WithTuple((int, string) Pair);
 
+        public record Dated(DateTime At);
+
+        public record Priced(decimal Price);
+
+        public record Flag(bool On);
+
         public record SameLength(string Name)
         {
             public virtual bool Equals(SameLength other) => other is not null && other.Name.Length == this.Name.Length;
@@ -110,6 +117,10 @@ namespace RealScript
             TestRecordStruct();
             TestOtherShapes();
         }
+
+        // A decimal as JSON gives it: converting an int to decimal throws in NScript.
+        [Script("return value;")]
+        private static extern decimal RawDecimal(double value);
 
         private static void Log(string label, bool value) => Console.WriteLine(label + (value ? "yes" : "no"));
 
@@ -250,6 +261,15 @@ namespace RealScript
 
             Log("tuple member:hash:", new WithTuple((1, "a")).GetHashCode() == new WithTuple((1, "a")).GetHashCode());
             Log("tuple member:differs:", new WithTuple((1, "a")) == new WithTuple((1, "b")));
+
+            Log("date member:equal:", new Dated(new DateTime(2020, 1, 1)) == new Dated(new DateTime(2020, 1, 1)));
+            Log("date member:differs:", new Dated(new DateTime(2020, 1, 1)) == new Dated(new DateTime(2020, 1, 2)));
+
+            Log("decimal member:equal:", new Priced(RawDecimal(5)) == new Priced(RawDecimal(5)));
+            Log("decimal member:differs:", new Priced(RawDecimal(5)) == new Priced(RawDecimal(6)));
+
+            // .NET prints True.
+            Console.WriteLine(new Flag(true).ToString());
 
             Log("hash:child of a wide hash:", new WideHashChild(1, 2).GetHashCode() != new WideHashChild(1, 3).GetHashCode());
         }

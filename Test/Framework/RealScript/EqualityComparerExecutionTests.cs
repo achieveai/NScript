@@ -8,6 +8,7 @@ namespace RealScript
 {
     using System;
     using System.Collections.Generic;
+    using System.Runtime.CompilerServices;
 
     /// <summary>
     /// EqualityComparer&lt;T&gt;.Default, which the members of a record call for each field.
@@ -65,6 +66,11 @@ namespace RealScript
             ValuesHeldAsObjectKeepTheirType();
             DefaultWorksThroughItsInterfaces();
             HashCodesAreInt32();
+            DatesAreEqualByInstant();
+            AnInvalidDateEqualsItself();
+            DecimalsAreEqualByValue();
+            CombinedDelegatesAreEqualByCallbacks();
+            AMissingNullableIsNull();
         }
 
         private static void DefaultIsCachedPerType()
@@ -165,6 +171,53 @@ namespace RealScript
                 + IsInt32(double.PositiveInfinity) + IsInt32(9000000000L) + IsInt32(4000000000u) + IsInt32(int.MinValue) + IsInt32(true) + IsInt32(Shade.Two)
                 + IsInt32(new Money(5)) + IsInt32(new Plain()) + IsInt32<object>(1e300) + IsInt32<int?>(7));
         }
+
+        private static void DatesAreEqualByInstant()
+        {
+            DateTime day = new DateTime(2020, 1, 1), sameDay = new DateTime(2020, 1, 1), nextDay = new DateTime(2020, 1, 2);
+            Console.WriteLine("date " + Pair(day, sameDay) + Pair(day, nextDay) + Pair<object>(day, sameDay) + Pair<object>(day, "x")
+                + Pair<DateTime?>(day, sameDay) + Pair<DateTime?>(day, null) + " " + Differ(day, nextDay) + IsInt32(day));
+        }
+
+        // JavaScript only: .NET has no invalid date.
+        private static void AnInvalidDateEqualsItself()
+        {
+            DateTime invalid = InvalidDate();
+            Console.WriteLine("invalid date " + (invalid.Equals(invalid) ? "y" : "n") + Pair(invalid, invalid) + Pair(invalid, InvalidDate()));
+        }
+
+        [Script("return new Date(NaN);")]
+        private static extern DateTime InvalidDate();
+
+        private static void DecimalsAreEqualByValue()
+        {
+            int n = 5;
+            decimal five = RawDecimal(5), sameFive = RawDecimal(5), six = RawDecimal(6), half = RawDecimal(2.5);
+            Console.WriteLine("decimal " + Pair(five, five) + Pair(five, sameFive) + Pair(five, six) + Pair(half, half) + Pair(five, half)
+                + " " + Differ(five, six) + Differ(half, five) + IsInt32(half));
+            Console.WriteLine("nullable decimal " + Pair<decimal?>(five, sameFive) + Pair<decimal?>(five, six) + Pair<decimal?>(five, null) + Pair<decimal?>(null, null));
+            Console.WriteLine("boxed decimal " + Pair<object>(five, sameFive) + Pair<object>(five, six) + Pair<object>(five, n));
+        }
+
+        private static void CombinedDelegatesAreEqualByCallbacks()
+        {
+            Action first = DefaultIsCachedPerType, second = NumbersAreEqualByValue;
+            Console.WriteLine("combined delegate " + Pair(first + second, first + second) + Pair(first + second, second + first) + Pair(first + second, first) + Pair(first, second)
+                + Pair<object>(first + second, first + second));
+        }
+
+        private static void AMissingNullableIsNull()
+        {
+            Console.WriteLine("missing nullable " + Pair(Missing(), null) + Pair(Missing(), Missing()) + Pair(Missing(), 0));
+        }
+
+        // A decimal as JSON gives it: converting an int to decimal throws in NScript.
+        [Script("return value;")]
+        private static extern decimal RawDecimal(double value);
+
+        // An int? that JSON left out.
+        [Script("return undefined;")]
+        private static extern int? Missing();
 
         private static double NegativeZero()
         {

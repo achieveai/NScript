@@ -154,7 +154,8 @@ namespace System
         [Script(@" return this !== null && typeof this != 'undefined'; ")]
         private extern bool GetHasValue();
 
-        [Script(@"return o === null ? null : @{[mscorlib]System.Type::BoxTypeInstance([mscorlib]System.Type, [mscorlib]System.Object)}(@{T},o);")]
+        // A value that JSON left out is undefined.
+        [Script(@"return o === null || typeof o === ""undefined"" ? null : @{[mscorlib]System.Type::BoxTypeInstance([mscorlib]System.Type, [mscorlib]System.Object)}(@{T},o);")]
         private extern static object Box(T? o);
 
         private static T? Unbox(object o)

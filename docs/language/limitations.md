@@ -138,6 +138,8 @@ A `struct Point { int X; int Y; }` compiles to a JS class. Assignment copies the
 
 Two separate copies of a plain struct or a tuple are not equal through `object.Equals` or `EqualityComparer<T>.Default`, even when their fields match. A record with such a member therefore compares unequal where .NET says equal. A `record struct` member, or a struct that overrides `Equals`, compares by value.
 
+`EqualityComparer<T>.Default`, and so a record, calls `Equals(object)`. A type that implements only `IEquatable<T>.Equals(T)` compares by reference; .NET would call `Equals(T)`. Override `Equals(object)` as well.
+
 ### `long` precision silently lost above 2^53
 
 There is no `long` in JavaScript. NScript emits `number`. Computations beyond `Number.MAX_SAFE_INTEGER` (≈ 9 × 10¹⁵) lose precision with no error. For larger ranges, route through `BigInt` via `[Script]`.
@@ -149,6 +151,8 @@ JS is single-threaded; `lock(obj) { ... }` emits as a bare block. This is silent
 ### `decimal` is `number`
 
 `decimal d = 0.1m + 0.2m;` produces `0.30000000000000004` in JS. If you need exact-decimal arithmetic for currency, do the math in cents (integers) or pull a JS bignum library via `[Script]`.
+
+Converting an `int` variable to `decimal` (`decimal d = n;`) throws `InvalidCastException` at run time: "Unable to cast a raw value to System.Decimal". A `decimal` that arrives as a number, such as from JSON, works.
 
 ### Reflection is limited to the runtime type model
 
