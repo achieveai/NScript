@@ -27,6 +27,13 @@
         /// </summary>
         private int tempId = 0;
 
+        /// <summary>Names for the nameless locals in a body that Roslyn generated.</summary>
+        private readonly Dictionary<LocalSymbol, string> synthesizedLocals
+            = new Dictionary<LocalSymbol, string>();
+
+        /// <summary>True while reading the <c>GetHashCode</c> that Roslyn generated for a record.</summary>
+        private bool isRecordHashCode;
+
         private LinkedList<(int id, BoundNode nodeBlock, List<string> localFunctions)> scopeBlockStack
             = new LinkedList<(int, BoundNode, List<string>)>();
 
@@ -44,6 +51,7 @@
                 .SymbolSerializer
                 .GetMethodSpecId(methodSymbol);
 
+            isRecordHashCode = methodSymbol is SynthesizedRecordGetHashCode;
             var parameterBlock =
                 boundNode == null
                 ? null
@@ -379,6 +387,11 @@
             }
 
             var nscriptOp = GetNScriptOperator(op);
+            if (isRecordHashCode && typeMask == BinaryOperatorKind.Int)
+            {
+                return RecordHashCodeStep(node, nscriptOp, arg);
+            }
+
             if (typeMask == BinaryOperatorKind.Delegate
                 && (nscriptOp == CLR.AST.BinaryOperator.Equals || nscriptOp == CLR.AST.BinaryOperator.NotEquals)
                 && DelegateEqualityMethod(nscriptOp, node, arg) is { } delegateEquality)
@@ -416,6 +429,40 @@
             {
                 throw new NotImplementedException();
             }
+        }
+
+        /// <summary>
+        /// Roslyn combines a record's hash codes as <c>hash * -1521134295 + next</c> and relies on
+        /// int overflow. JS numbers do not wrap, so the product loses its low bits and later members
+        /// stop counting. This writes <c>(hash * 31 + next) | 0</c> instead, which stays exact.
+        /// </summary>
+        private AstBase RecordHashCodeStep(
+            BoundBinaryOperator node,
+            CLR.AST.BinaryOperator nscriptOp,
+            SerializationContext arg)
+        {
+            var isProduct = nscriptOp == CLR.AST.BinaryOperator.Mul;
+            var left = (ExpressionSer)Visit(node.Left, arg);
+            var step = new BinaryExpression
+            {
+                // A base record's own GetHashCode may return a number outside int.
+                Left = isProduct ? ToInt(left) : left,
+                Right = isProduct
+                    ? new IntLiteralExpression { Value = 31 }
+                    : (ExpressionSer)Visit(node.Right, arg),
+                Operator = (int)nscriptOp,
+                Location = node.Syntax.Location.GetSerLoc()
+            };
+
+            return isProduct ? step : ToInt(step);
+
+            BinaryExpression ToInt(ExpressionSer value) => new BinaryExpression
+            {
+                Left = value,
+                Right = new IntLiteralExpression { Value = 0 },
+                Operator = (int)CLR.AST.BinaryOperator.BitwiseOr,
+                Location = node.Syntax.Location.GetSerLoc()
+            };
         }
 
         /// <summary>
@@ -461,6 +508,20 @@
 
         public override AstBase VisitBlock(BoundBlock node, SerializationContext arg)
         {
+            // The `if` in a body that Roslyn generated, as in a record's ToString, is already
+            // lowered to: jump to end when false; consequence; end.
+            if (node.Statements.Length == 3
+                && node.Statements[0] is BoundConditionalGoto { JumpIfTrue: false } jump
+                && node.Statements[2] is BoundLabelStatement end
+                && jump.Label == end.Label)
+            {
+                return new IfStatement
+                {
+                    Condition = (ExpressionSer)Visit(jump.Condition, arg),
+                    TrueStatement = VisitToStatement(node.Statements[1], arg)
+                };
+            }
+
             _ = scopeBlockStack.AddFirst((++id, node, new List<string>()));
             try
             {
@@ -3533,6 +3594,23 @@
 
         private LocalVariableSer GetLocalVariable(LocalSymbol localSymbol, SerializationContext arg)
         {
+            // A local that Roslyn generated has no name and no scope; it belongs to the method.
+            if (localSymbol.ScopeDesignatorOpt == null && string.IsNullOrEmpty(localSymbol.Name))
+            {
+                if (!synthesizedLocals.TryGetValue(localSymbol, out var name))
+                {
+                    name = "local" + synthesizedLocals.Count;
+                    synthesizedLocals.Add(localSymbol, name);
+                }
+
+                return new LocalVariableSer
+                {
+                    Name = name,
+                    Type = arg.SymbolSerializer.GetTypeSpecId(localSymbol.Type),
+                    BlockId = scopeBlockStack.Last.Value.id
+                };
+            }
+
             // First pass: direct designator match (the common case).
             var id = -1;
             foreach (var node in scopeBlockStack)

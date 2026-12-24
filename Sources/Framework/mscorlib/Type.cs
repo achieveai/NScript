@@ -549,13 +549,18 @@
         private extern static object LegacyValue(object instance);
 
         // A box is an object. A value that is not, such as a raw number from JSON, goes to RawValue.
+        // The box of a decimal is a JavaScript Number object, which has no boxedValue and is no other struct.
         [Script(@"
             if (type.@{[mscorlib]System.Type::IsNullable} && instance === null) {
               return null;
             } else if (typeof instance !== ""object"") {
               return @{[mscorlib]System.Type::RawValue([mscorlib]System.Type, [mscorlib]System.Object)}(type, instance);
             } else if (type.@{[mscorlib]System.Type::IsStruct}) {
-              return instance.@{[mscorlib]System.ValueType::boxedValue};
+              if (!(instance instanceof @:Number))
+                return instance.@{[mscorlib]System.ValueType::boxedValue};
+              if ((type.@{[mscorlib]System.Type::IsNullable} ? type.@{[mscorlib]System.Type::genericParameters}[0] : type) !== @:Number)
+                return @{[mscorlib]System.Type::InvalidRawValue([mscorlib]System.Type)}(type);
+              return @:Number.prototype.valueOf.call(instance);
             } else {
               return instance;
             }")]

@@ -90,6 +90,13 @@
         public static bool operator <=(DateTime a, DateTime b)
         { return a - b <= 0; } 
 
+        // The same instant. An invalid date equals only itself.
+        [Script(@"return this === obj || (obj instanceof @:Date && obj.valueOf() === this.valueOf());")]
+        public extern override bool Equals(object obj);
+
+        [Script(@"var value = this.valueOf(); return (value | 0) ^ (value / 4294967296);")]
+        public extern override int GetHashCode();
+
         [IntrinsicOperator]
         public extern static long operator -(DateTime a, DateTime b);
 

@@ -739,8 +739,9 @@ namespace JsCsc.Lib
                 if (type == null)
                 { type = new GenericInstanceType(rv.Resolve()); }
 
+                // As in metadata, the arguments of the containing type come first.
                 for (int iTypeParam = 0; iTypeParam < genericDeclaringType.GenericArguments.Count; iTypeParam++)
-                { type.GenericArguments.Add(genericDeclaringType.GenericArguments[iTypeParam]); }
+                { type.GenericArguments.Insert(iTypeParam, genericDeclaringType.GenericArguments[iTypeParam]); }
 
                 rv = type;
             }

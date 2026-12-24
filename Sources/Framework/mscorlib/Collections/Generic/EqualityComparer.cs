@@ -15,14 +15,15 @@ namespace System.Collections.Generic
 	[EditorBrowsable(EditorBrowsableState.Never)]
 	public abstract class EqualityComparer<T> : IEqualityComparer, IEqualityComparer<T>
 	{
-		private static volatile EqualityComparer<T> defaultComparer;
+		private static EqualityComparer<T> defaultComparer;
+
 		/// <summary>Returns a default equality comparer for the type specified by the generic argument.</summary>
 		/// <returns>The default instance of the <see cref="T:System.Collections.Generic.EqualityComparer`1" /> class for type <paramref name="T" />.</returns>
 		public static EqualityComparer<T> Default
 		{
 			get
 			{
-                return null;
+				return defaultComparer ?? (defaultComparer = new DefaultEqualityComparer<T>());
 			}
 		}
 
@@ -67,13 +68,13 @@ namespace System.Collections.Generic
 		/// <exception cref="T:System.ArgumentNullException">The type of <paramref name="obj" /> is a reference type and <paramref name="obj" /> is null.-or-<paramref name="obj" /> is of a type that cannot be cast to type <paramref name="T" />.</exception>
 		int IEqualityComparer.GetHashCode(object obj)
 		{
-			if (obj == null)
+			if (object.IsNullOrUndefined(obj))
 			{
 				return 0;
 			}
-			if (obj is T)
+			if (DefaultEquality.IsValueOf(typeof(T), obj))
 			{
-				return this.GetHashCode((T)((object)obj));
+				return this.GetHashCode((T)obj);
 			}
 
             throw new Exception("object is null");
@@ -90,19 +91,109 @@ namespace System.Collections.Generic
 			{
 				return true;
 			}
-			if (x == null || y == null)
+			if (object.IsNullOrUndefined(x) || object.IsNullOrUndefined(y))
 			{
-				return false;
+				return object.IsNullOrUndefined(x) && object.IsNullOrUndefined(y);
 			}
-			if (x is T && y is T)
+			if (DefaultEquality.IsValueOf(typeof(T), x) && DefaultEquality.IsValueOf(typeof(T), y))
 			{
-				return this.Equals((T)((object)x), (T)((object)y));
+				return this.Equals((T)x, (T)y);
 			}
 			return false;
 		}
+
 		/// <summary>Initializes a new instance of the <see cref="T:System.Collections.Generic.EqualityComparer`1" /> class.</summary>
 		protected EqualityComparer()
 		{
+		}
+	}
+
+	/// <summary>
+	/// Compares with the Equals and GetHashCode of the value. A value type is boxed as T first, as its
+	/// raw JavaScript value has no type.
+	/// </summary>
+	internal sealed class DefaultEqualityComparer<T> : EqualityComparer<T>
+	{
+		public override bool Equals(T x, T y)
+		{
+			return DefaultEquality.AreEqual(x, y);
+		}
+
+		public override int GetHashCode(T obj)
+		{
+			return DefaultEquality.Hash(obj);
+		}
+	}
+
+	internal static class DefaultEquality
+	{
+		// Whether obj, which is not null, is a T. A T? that has a value is boxed as its T.
+		[Script(@"return (type.@{[mscorlib]System.Type::IsNullable} ? type.@{[mscorlib]System.Type::genericParameters}[0] : type)
+				.@{[mscorlib]System.Type::IsInstanceOfType([mscorlib]System.Object)}(obj);")]
+		internal static extern bool IsValueOf(Type type, object obj);
+
+		internal static bool AreEqual(object x, object y)
+		{
+			if (object.IsNullOrUndefined(x) || object.IsNullOrUndefined(y))
+			{
+				return object.IsNullOrUndefined(x) && object.IsNullOrUndefined(y);
+			}
+
+			if (object.ReferenceEquals(x, y))
+			{
+				return true;
+			}
+
+			x = Text(x);
+			y = Text(y);
+			return object.ReferenceEquals(x, y) || x.Equals(y) || (IsNaN(x) && IsNaN(y) && x.GetType() == y.GetType())
+				|| AreEqualNatives(x, y);
+		}
+
+		internal static int Hash(object obj)
+		{
+			return object.IsNullOrUndefined(obj) ? 0 : HashValue(obj);
+		}
+
+		// Two values whose type is a native JavaScript one and has no Equals of its own: boxed decimals,
+		// which are Number objects and not ValueType boxes, and combined delegates.
+		[Script(@"return x instanceof @:Number && y instanceof @:Number ? @:Number.prototype.valueOf.call(x) === @:Number.prototype.valueOf.call(y)
+				: typeof x === ""function"" && typeof y === ""function""
+					&& @{[mscorlib]System.Delegate::op_Equality([mscorlib]System.Delegate, [mscorlib]System.Delegate)}(x, y);")]
+		private static extern bool AreEqualNatives(object x, object y);
+
+		// JavaScript library code can give a string as a String object, which may have a valueOf of its own.
+		[Script(@"return obj instanceof @:String ? @:String.prototype.valueOf.call(obj) : obj;")]
+		private static extern object Text(object obj);
+
+		// NaN equals NaN in .NET's Equals, but not in JavaScript's ===, which a box compares with.
+		[Script(@"var value = typeof box === ""number"" ? box : box.@{[mscorlib]System.ValueType::boxedValue};
+			return typeof value === ""number"" && value !== value;")]
+		private static extern bool IsNaN(object box);
+
+		// Strings and numbers are hashed here: String has no GetHashCode of its own, and that of a box
+		// drops the fraction. An override may return a number outside int, as int arithmetic does not
+		// wrap in JavaScript, so its result is made an int.
+		[Script(@"
+			var value = obj instanceof @{[mscorlib]System.ValueType} ? obj.@{[mscorlib]System.ValueType::boxedValue}
+				: obj instanceof @:Number ? @:Number.prototype.valueOf.call(obj)
+				: @{[mscorlib]System.Collections.Generic.DefaultEquality::Text([mscorlib]System.Object)}(obj);
+			var hash = 0, i;
+			if (typeof value === ""number"") {
+				if (value === (value | 0))
+					return value | 0;
+				value = """" + value;
+			}
+			if (typeof value !== ""string"")
+				return @{[mscorlib]System.Collections.Generic.DefaultEquality::OwnHash([mscorlib]System.Object)}(obj) | 0;
+			for (i = 0; i < value.length; i++)
+				hash = hash * 31 + value.charCodeAt(i) | 0;
+			return hash;")]
+		private static extern int HashValue(object obj);
+
+		private static int OwnHash(object obj)
+		{
+			return obj.GetHashCode();
 		}
 	}
 }

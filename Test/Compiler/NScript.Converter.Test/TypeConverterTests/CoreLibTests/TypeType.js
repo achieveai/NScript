@@ -263,8 +263,13 @@ function Type__UnBoxTypeInstance(type, instance) {
     return null;
   else if (typeof instance !== "object")
     return Type__RawValue(type, instance);
-  else if (type.isStruct)
-    return instance.boxedValue;
+  else if (type.isStruct) {
+    if (!(instance instanceof Number))
+      return instance.boxedValue;
+    if ((type.isNullable ? type.genericParameters[0] : type) !== Number)
+      return Type__InvalidRawValue(type);
+    return Number.prototype.valueOf.call(instance);
+  }
   else
     return instance;
 }

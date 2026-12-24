@@ -1,0 +1,51 @@
+cached yyyn
+null string ynn
+null object ynn
+null override ynn
+null hash 0000
+string ynnyn
+string hash yyyy
+int ynyn
+double ynyny
+long yn
+number hash yyyyy
+bool yyn y
+char yn y
+enum yyn y
+nullable int ynnyn
+nullable bool ny
+nullable enum ny
+nullable struct ynyn
+override yn
+override as object ynn
+override in base yn
+override hash y
+reference ynyny
+type ynnnyy
+struct yn y
+boxed ynnnny
+boxed struct yn
+boxed hash yyy
+interface yny
+untyped ynny
+int32 yyyyyyyyyyyyyy
+date ynynyn yy
+time ynnyn y
+invalid date yyn
+decimal yynyn yyy
+nullable decimal ynny
+boxed decimal ynn
+combined delegate ynnny
+missing nullable yyn
+untyped nullable ynynyynynynyn
+own nullable comparer ynnn2
+untyped decimal ynynn yy
+unboxed decimal ynyy
+decimal as another type throws throws throws n
+own decimal comparer ynny ynnyny
+missing yyyyyy
+string wrapper yynnn y
+string wrapper own valueOf yyyn
+raw nan ynyyn
+by reference nnn
+same yyy
