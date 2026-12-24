@@ -136,6 +136,14 @@ namespace NScript.Csc.Lib.Test
         [DataRow("Dto[] s = { p }; System.Collections.Generic.IEnumerable<IEquatable<Dto>> a = [..s];")]
         [DataRow("IEquatable<Dto>[] a = [p];")]
         [DataRow("(Dto, int)? t = null; (IEquatable<Dto>, int)? u = t;")]
+        [DataRow("(Dto, int) t = (p, 1); (IEquatable<Dto>, int)? u = t;")]
+        [DataRow("(Dto, int)? t = null; var u = ((IEquatable<Dto>, int))t;")]
+        [DataRow("Dto[] a = { p }; System.Collections.Generic.IList<IEquatable<Dto>> l = a;")]
+        [DataRow("Dto[] a = { p }; System.Collections.Generic.ICollection<IEquatable<Dto>> l = a;")]
+        [DataRow("Dto[] a = { p }; var l = (System.Collections.Generic.IList<IEquatable<Dto>>)a;")]
+        [DataRow("Dto[] a = { p }; var l = a as System.Collections.Generic.IList<IEquatable<Dto>>;")]
+        [DataRow("Dto[] a = { p }; G.Sub<System.Collections.Generic.IList<IEquatable<Dto>>, Dto[]>(a);")]
+        [DataRow("Dto[][] a = null; System.Collections.Generic.IList<IEquatable<Dto>[]> l = a;")]
         [DataRow("Action<IEquatable<Dto>> f = null; Action<Dto> g = f;")]
         [DataRow("Second s = null; ISource<IEquatable<Dto>> i = s;")]
         [DataRow("G.Read(p);")]
@@ -181,6 +189,10 @@ namespace NScript.Csc.Lib.Test
         [DataRow("bool b = G.Any(p, p) && G.Any<Dto>(p, p); object f = new Free<Dto>();")]
         [DataRow("var o1 = new Other(1); bool b = G.Same(o1, o1); object f = new Box<Other>(); foreach (object o in new[] { p }) { }")]
         [DataRow("object[] all = new Dto[1]; Func<Dto> make = null; Func<object> f = make;")]
+        [DataRow("string s = nameof(Box<Dto>) + nameof(Box<Dto>.Count);")]
+        [DataRow("Dto[] a = { p }; System.Collections.Generic.IList<Dto> l = a; System.Collections.Generic.IList<object> o = a;")]
+        [DataRow("(Dto, int) t = (p, 1); (Dto, int)? u = t; (object, int)? v = t;")]
+        [DataRow("System.Collections.Generic.IList<Dto> l = null; bool b = l is System.Collections.Generic.IList<IEquatable<Dto>>; var x = l as System.Collections.Generic.IList<IEquatable<Dto>>;")]
         [DataRow("Exact e = null; ISource<IEquatable<Dto>> i = e;")]
         [DataRow("Second s = null; ISource<object> i = s; ISource<Dto> j = s;")]
         [DataRow("(object x, int y) = new Parts(); (Dto z, _) = new Parts(); foreach (var (a, b) in new Parts[1]) { }")]
@@ -240,6 +252,39 @@ namespace NScript.Csc.Lib.Test
         public void RecursiveInterfaces_AreChecked(string source)
         {
             Assert.AreEqual(string.Empty, string.Join("\n", GetErrors(Dto + source)));
+        }
+
+        /// <summary>
+        /// Each of the types converts to the target in many ways. Following every path would take minutes.
+        /// </summary>
+        [TestMethod]
+        [Timeout(60000)]
+        public void WideRecursiveInterfaces_AreCheckedInTime()
+        {
+            Assert.AreEqual(string.Empty, string.Join("\n", GetErrors(Dto + GetWideInterfaces(12, "object"))));
+        }
+
+        /// <summary>
+        /// The shortest way to the record is within the depth limit; the search also meets the same
+        /// types on longer ways.
+        /// </summary>
+        [TestMethod]
+        [Timeout(60000)]
+        public void WideRecursiveInterfaces_StillFindARecord()
+        {
+            var error = GetErrors(Dto + GetWideInterfaces(12, "IEquatable<Dto>", ", I<Dto>")).Single();
+
+            StringAssert.EndsWith(error, "does not support 'IEquatable<Dto>' yet.");
+        }
+
+        private static string GetWideInterfaces(int count, string innermost, string last = "")
+        {
+            var names = Enumerable.Range(0, count).Select(index => "C" + index).ToList();
+            var bases = string.Join(", ", names.Select(name => $"I<{name}>")) + last;
+            var target = string.Concat(Enumerable.Repeat("I<", 8)) + innermost + new string('>', 8);
+            return "interface I<out T> { }\n"
+                + string.Concat(names.Select(name => $"class {name} : {bases} {{ }}\n"))
+                + $"class Use {{ static void F(C0 c) {{ {target} x = c; }} }}";
         }
 
         [DataTestMethod]

@@ -177,7 +177,9 @@ namespace NScript.Csc.Lib
         private static IEnumerable<(SyntaxNode, Diagnostic)> GetUseErrors(SyntaxTree tree, Compilation compilation)
         {
             var model = compilation.GetSemanticModel(tree);
-            return tree.GetRoot().DescendantNodes()
+
+            // Nothing inside nameof runs.
+            return tree.GetRoot().DescendantNodes(node => !(node is InvocationExpressionSyntax call && model.GetOperation(call) is INameOfOperation))
                 .SelectMany(node => new[] { GetUnsupportedUse(node, model), GetInterfaceUse(node, model) }
                     .Select(use => (node, use)))
                 .Where(item => item.use.Record != null)
@@ -393,65 +395,90 @@ namespace NScript.Csc.Lib
                     ? generic.OriginalDefinition.Construct(generic.TypeArguments.Select(item => Substitute(item, known)).ToArray())
                     : type;
 
-        // A record seen as an interface: itself, or as an element or type argument. `depth` ends the
-        // search for a type that implements an interface of itself, whose conversions can lead back to
-        // themselves or to ever larger types.
-        private static (ITypeSymbol Record, string Member) FindInterfaceView(
-            ITypeSymbol from,
-            ITypeSymbol to,
-            Compilation compilation,
-            int depth = 0)
+        // A record seen as an interface: itself, or as an element or type argument. A type that
+        // implements an interface of itself can lead back to the same conversions, which are followed
+        // once, or to ever larger types, which the depth limit ends. The search goes level by level,
+        // so it meets each conversion at its smallest depth.
+        private static (ITypeSymbol Record, string Member) FindInterfaceView(ITypeSymbol from, ITypeSymbol to, Compilation compilation)
         {
             const int MaxDepth = 8;
-            if (from == null || to == null || depth > MaxDepth || SymbolEqualityComparer.Default.Equals(from, to))
+            var seen = new HashSet<(ITypeSymbol, ITypeSymbol)>();
+            var level = new List<(ITypeSymbol From, ITypeSymbol To)> { (from, to) };
+            for (var depth = 0; depth <= MaxDepth && level.Count > 0; depth++)
             {
-                return default;
+                level = level
+                    .Where(pair => pair.From != null && pair.To != null && !SymbolEqualityComparer.Default.Equals(pair.From, pair.To) && seen.Add(pair))
+                    .ToList();
+
+                var view = level.FirstOrDefault(pair => pair.To.TypeKind == TypeKind.Interface && IsJsonRecord(pair.From));
+                if (view.From != null)
+                {
+                    return (view.From, view.To.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat));
+                }
+
+                level = level.SelectMany(pair => GetInnerConversions(pair.From, pair.To, compilation)).ToList();
             }
 
+            return default;
+        }
+
+        // The conversions that a conversion consists of.
+        private static IEnumerable<(ITypeSymbol From, ITypeSymbol To)> GetInnerConversions(ITypeSymbol from, ITypeSymbol to, Compilation compilation)
+        {
+            var none = Enumerable.Empty<(ITypeSymbol, ITypeSymbol)>();
             if (from is ITypeParameterSymbol parameter)
             {
-                return First(parameter.ConstraintTypes.Select(type => (type, to)));
+                return parameter.ConstraintTypes.Select(type => ((ITypeSymbol)type, to));
             }
 
-            if (to.TypeKind == TypeKind.Interface && IsJsonRecord(from))
+            if (IsNullable(from) || IsNullable(to))
             {
-                return (from, to.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat));
+                return new[] { (WithoutNullable(from), WithoutNullable(to)) };
             }
 
             if (from is IArrayTypeSymbol fromArray && to is IArrayTypeSymbol toArray)
             {
-                return First(new[] { (fromArray.ElementType, toArray.ElementType) });
+                return new[] { (fromArray.ElementType, toArray.ElementType) };
             }
 
             if (!(to is INamedTypeSymbol { IsGenericType: true } target))
             {
-                return default;
+                return none;
             }
 
-            if (target.IsTupleType || target.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+            if (target.IsTupleType)
             {
-                return from is INamedTypeSymbol source && SymbolEqualityComparer.Default.Equals(source.OriginalDefinition, target.OriginalDefinition)
-                    ? First(source.TypeArguments.Zip(target.TypeArguments))
-                    : default;
+                return from is INamedTypeSymbol { IsTupleType: true } source ? source.TypeArguments.Zip(target.TypeArguments) : none;
             }
 
-            // Variance. An exact match needs none, and an implementation that does not convert is not used.
             var implementations = from.AllInterfaces.Append(from as INamedTypeSymbol)
                 .Where(type => SymbolEqualityComparer.Default.Equals(type?.OriginalDefinition, target.OriginalDefinition))
                 .ToList();
-            return implementations.Contains(target, SymbolEqualityComparer.Default)
-                ? default
-                : First(implementations
-                    .Where(type => compilation.ClassifyCommonConversion(type, target).IsImplicit)
-                    .SelectMany(type => target.OriginalDefinition.TypeParameters.Select((item, index) =>
-                        item.Variance == VarianceKind.In
-                            ? (target.TypeArguments[index], type.TypeArguments[index])
-                            : (type.TypeArguments[index], target.TypeArguments[index]))));
+            if (implementations.Contains(target, SymbolEqualityComparer.Default))
+            {
+                return none;
+            }
 
-            (ITypeSymbol Record, string Member) First(IEnumerable<(ITypeSymbol From, ITypeSymbol To)> pairs)
-                => pairs.Select(pair => FindInterfaceView(pair.From, pair.To, compilation, depth + 1))
-                    .FirstOrDefault(use => use.Record != null);
+            // An array converts to IList<T> when its elements convert to T, although T is invariant.
+            if (from is IArrayTypeSymbol array)
+            {
+                return target.TypeArguments.Length == 1 && compilation.ClassifyCommonConversion(from, target).IsImplicit
+                    ? new[] { (array.ElementType, target.TypeArguments[0]) }
+                    : none;
+            }
+
+            // Variance. An implementation that does not convert is not used.
+            return implementations
+                .Where(type => compilation.ClassifyCommonConversion(type, target).IsImplicit)
+                .SelectMany(type => target.OriginalDefinition.TypeParameters.Select((item, index) =>
+                    item.Variance == VarianceKind.In
+                        ? (target.TypeArguments[index], type.TypeArguments[index])
+                        : (type.TypeArguments[index], target.TypeArguments[index])));
         }
+
+        private static bool IsNullable(ITypeSymbol type) => type.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T;
+
+        private static ITypeSymbol WithoutNullable(ITypeSymbol type) => IsNullable(type) ? ((INamedTypeSymbol)type).TypeArguments[0] : type;
         private static (ITypeSymbol Record, string Member) Json(ITypeSymbol type, string member)
             => IsJsonRecord(type) ? (type, member) : default;
 
