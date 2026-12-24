@@ -1,5 +1,6 @@
 namespace NScript.Csc.Lib.Test
 {
+    using System;
     using System.IO;
     using System.Linq;
     using Microsoft.CodeAnalysis;
@@ -23,7 +24,13 @@ namespace NScript.Csc.Lib.Test
             + " public static bool Any<T>(T a, T b) where T : class => a.Equals(b); }"
             + " public class Box<T> where T : IEquatable<T> { public static int Count; } public class Free<T> { }"
             + " public class Bag : System.Collections.IEnumerable { public void Add<T>(T item) where T : IEquatable<T> { } public System.Collections.IEnumerator GetEnumerator() => null; }"
-            + " public record Other(int X);\n";
+            + " public record Other(int X);"
+            + " public class Parts { public void Deconstruct(out Dto a, out int b) { a = null; b = 0; } }"
+            + " public class Outer { public void Deconstruct(out Parts a, out int b) { a = null; b = 0; } }"
+            + " public static class Extensions { public static void Deconstruct(this Other o, out Dto a, out int b) { a = null; b = 0; } }"
+            + " public interface ISource<out T> { T Get(); }"
+            + " public abstract class Exact : ISource<Dto>, ISource<IEquatable<Dto>> { Dto ISource<Dto>.Get() => null; IEquatable<Dto> ISource<IEquatable<Dto>>.Get() => null; }"
+            + " public abstract class Second : ISource<Other>, ISource<Dto> { Other ISource<Other>.Get() => null; Dto ISource<Dto>.Get() => null; }\n";
 
         [DataTestMethod]
         [DataRow("[JsonType] public record Dto(string Name, int Age);")]
@@ -118,6 +125,19 @@ namespace NScript.Csc.Lib.Test
         [DataRow("(IEquatable<Dto> x, int y) = (p, 1);")]
         [DataRow("var all = new Bag { p };")]
         [DataRow("void Inner<T>(T a) where T : Dto => G.Sub<IEquatable<Dto>, T>(a);")]
+        [DataRow("(IEquatable<Dto> x, int y) = new Parts();")]
+        [DataRow("(IEquatable<Dto> x, string y) = (p, null);")]
+        [DataRow("((IEquatable<Dto> x, int y), int z) = (new Parts(), 1);")]
+        [DataRow("foreach ((IEquatable<Dto> x, int y) in new Parts[1]) { }")]
+        [DataRow("((IEquatable<Dto> x, int y), int z) = new Outer();")]
+        [DataRow("(IEquatable<Dto> x, int y) = new Other(1);")]
+        [DataRow("Dto[] s = { p }; IEquatable<Dto>[] a = [..s];")]
+        [DataRow("System.Collections.Generic.List<Dto> s = null; System.Collections.Generic.List<IEquatable<Dto>> a = [..s];")]
+        [DataRow("Dto[] s = { p }; System.Collections.Generic.IEnumerable<IEquatable<Dto>> a = [..s];")]
+        [DataRow("IEquatable<Dto>[] a = [p];")]
+        [DataRow("(Dto, int)? t = null; (IEquatable<Dto>, int)? u = t;")]
+        [DataRow("Action<IEquatable<Dto>> f = null; Action<Dto> g = f;")]
+        [DataRow("Second s = null; ISource<IEquatable<Dto>> i = s;")]
         [DataRow("G.Read(p);")]
         [DataRow("IEquatable<Dto>[] all = { p };")]
         [DataRow("IEquatable<Dto>[] all = new Dto[1];")]
@@ -161,12 +181,65 @@ namespace NScript.Csc.Lib.Test
         [DataRow("bool b = G.Any(p, p) && G.Any<Dto>(p, p); object f = new Free<Dto>();")]
         [DataRow("var o1 = new Other(1); bool b = G.Same(o1, o1); object f = new Box<Other>(); foreach (object o in new[] { p }) { }")]
         [DataRow("object[] all = new Dto[1]; Func<Dto> make = null; Func<object> f = make;")]
+        [DataRow("Exact e = null; ISource<IEquatable<Dto>> i = e;")]
+        [DataRow("Second s = null; ISource<object> i = s; ISource<Dto> j = s;")]
+        [DataRow("(object x, int y) = new Parts(); (Dto z, _) = new Parts(); foreach (var (a, b) in new Parts[1]) { }")]
+        [DataRow("Dto[] s = { p }; Dto[] a = [..s, p]; object[] o = [..s]; System.Collections.Generic.List<Dto> l = [..s];")]
+        [DataRow("var l = new System.Collections.Generic.List<Dto> { p }; l.Add(p); System.Collections.Generic.IEnumerable<Dto> all = l; System.Collections.Generic.IEnumerable<object> o = l; foreach (var x in l) { }")]
+        [DataRow("Action<object> f = null; Action<Dto> g = f; Func<object, Dto> h = null; Func<Dto, object> k = h;")]
         [DataRow("object o = p; bool b = ((object)p).Equals(o); System.Collections.Generic.IEnumerable<Dto> all = new[] { p };")]
         public void SupportedUses_HaveNoError(string statement)
         {
             Assert.AreEqual(
                 string.Empty,
                 string.Join("\n", GetErrors(Dto + Generics + "public class Probe { [System.Diagnostics.Conditional(\"DROPPED\")] static void Off(string s) { } public void Body(Dto p) {\n" + statement + " } }")));
+        }
+
+        /// <summary>
+        /// The mscorlib of the tests has no Task of T, and NScript has no LINQ, so this compiles
+        /// against .NET. The check only needs the C# compilation.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("async Task<Dto> Load() { var x = await Task.FromResult(p); return x with { Age = 2 }; } Task<Dto> t = Load();", 0)]
+        [DataRow("List<Dto> l = new List<Dto> { p }.Where(x => x.Age > 1).Select(x => x with { Age = 2 }).ToList();", 0)]
+        [DataRow("var l = from x in new[] { p } where x == p orderby x.Name select new { x, x.Age }; var g = new[] { p }.GroupBy(x => x.Name).ToDictionary(x => x.Key, x => x.First());", 0)]
+        [DataRow("var l = new[] { p }.Select(x => (IEquatable<Dto>)x).ToList();", 1)]
+        public void TaskAndLinq_OfDotNet(string statement, int errors)
+        {
+            const string Attribute = "namespace System.Runtime.CompilerServices { public class JsonTypeAttribute : System.Attribute { } }";
+            var compilation = CSharpCompilation.Create(
+                "JsonRecordDotNetProbe",
+                new[]
+                {
+                    CSharpSyntaxTree.ParseText(
+                        "using System; using System.Collections.Generic; using System.Linq; using System.Threading.Tasks; using System.Runtime.CompilerServices;\n"
+                        + Dto + "public class Probe { public void Body(Dto p) { " + statement + " } }"),
+                    CSharpSyntaxTree.ParseText(Attribute),
+                },
+                ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")).Split(Path.PathSeparator)
+                    .Where(path => Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal))
+                    .Select(path => MetadataReference.CreateFromFile(path)),
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            var compilerErrors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error);
+
+            Assert.AreEqual(string.Empty, string.Join("\n", compilerErrors));
+            Assert.AreEqual(errors, SerializationHelper.GetUnsupportedSyntax(compilation).Count());
+        }
+
+        /// <summary>
+        /// Interfaces whose conversions lead back to themselves, or to ever larger types. A stack
+        /// overflow here ends the test process.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("interface I<T> { } class A : I<I<A>> { static void F(A a) { var x = (I<A>)a; } }")]
+        [DataRow("interface I<T> { } class A : I<I<A>> { static bool F(A a) => a is I<A>; }")]
+        [DataRow("interface I<T> { } class A { static object F<T>(T a) where T : I<I<T>> => (I<T>)a; }")]
+        [DataRow("interface I<out T> { } class N<T> : I<I<N<N<T>>>> { static object F(N<T> a) => (I<N<T>>)a; }")]
+        [DataRow("interface I<in T> { } class A : I<I<A>> { static object F(A a) => (I<A>)a; }")]
+        [DataRow("interface I<in T> { } class N<T> : I<I<N<N<T>>>> { static object F(N<T> a) => (I<N<T>>)a; }")]
+        public void RecursiveInterfaces_AreChecked(string source)
+        {
+            Assert.AreEqual(string.Empty, string.Join("\n", GetErrors(Dto + source)));
         }
 
         [DataTestMethod]

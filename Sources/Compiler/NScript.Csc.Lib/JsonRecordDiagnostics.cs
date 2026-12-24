@@ -234,7 +234,7 @@ namespace NScript.Csc.Lib
         private static (ITypeSymbol Record, string Member) GetInterfaceUse(SyntaxNode node, SemanticModel model)
             => GetConversions(node, model)
                 .Concat(GetConstraints(node, model))
-                .Select(conversion => FindInterfaceView(conversion.From, conversion.To))
+                .Select(conversion => FindInterfaceView(conversion.From, conversion.To, model.Compilation))
                 .FirstOrDefault(use => use.Record != null);
 
         // The value conversions that the node makes, written or implied.
@@ -255,16 +255,28 @@ namespace NScript.Csc.Lib
                     yield return (match.Type, match.ConvertedType);
                     break;
 
-                case AssignmentExpressionSyntax { Left: TupleExpressionSyntax or DeclarationExpressionSyntax } assignment:
-                    yield return (model.GetTypeInfo(assignment.Right).Type, model.GetTypeInfo(assignment.Left).Type);
+                case AssignmentExpressionSyntax { Left: TupleExpressionSyntax targets } assignment:
+                    foreach (var part in GetParts(targets, model.GetTypeInfo(assignment.Right).Type, model.GetDeconstructionInfo(assignment), model))
+                    {
+                        yield return part;
+                    }
+
+                    break;
+
+                case SpreadElementSyntax spread when model.GetOperation(spread) is ISpreadOperation operation:
+                    yield return (operation.ElementType, GetElementType(model.GetTypeInfo(spread.Parent).ConvertedType));
                     break;
 
                 case ForEachStatementSyntax loop:
                     yield return (model.GetForEachStatementInfo(loop).ElementType, model.GetDeclaredSymbol(loop)?.Type);
                     break;
 
-                case ForEachVariableStatementSyntax loop:
-                    yield return (model.GetForEachStatementInfo(loop).ElementType, model.GetTypeInfo(loop.Variable).Type);
+                case ForEachVariableStatementSyntax { Variable: TupleExpressionSyntax targets } loop:
+                    foreach (var part in GetParts(targets, model.GetForEachStatementInfo(loop).ElementType, model.GetDeconstructionInfo(loop), model))
+                    {
+                        yield return part;
+                    }
+
                     break;
             }
 
@@ -289,6 +301,44 @@ namespace NScript.Csc.Lib
                 yield return (source.ReturnType, target.ReturnType);
             }
         }
+
+        // What each target of a deconstruction gets: an element of a tuple, or an out argument of Deconstruct.
+        private static IEnumerable<(ITypeSymbol From, ITypeSymbol To)> GetParts(
+            TupleExpressionSyntax targets,
+            ITypeSymbol source,
+            DeconstructionInfo info,
+            SemanticModel model)
+        {
+            var count = targets.Arguments.Count;
+            var types = info.Method != null
+                ? info.Method.Parameters.TakeLast(count).Select(parameter => parameter.Type).ToList()
+                : source is INamedTypeSymbol { IsTupleType: true } tuple
+                    ? tuple.TupleElements.Select(element => element.Type).ToList()
+                    : new List<ITypeSymbol>();
+
+            for (var index = 0; index < Math.Min(count, types.Count); index++)
+            {
+                var target = targets.Arguments[index].Expression;
+                if (!(target is TupleExpressionSyntax inner))
+                {
+                    yield return (types[index], model.GetTypeInfo(target).Type);
+                }
+                else if (index < info.Nested.Length)
+                {
+                    foreach (var part in GetParts(inner, types[index], info.Nested[index], model))
+                    {
+                        yield return part;
+                    }
+                }
+            }
+        }
+
+        private static ITypeSymbol GetElementType(ITypeSymbol collection)
+            => collection is IArrayTypeSymbol array
+                ? array.ElementType
+                : collection?.AllInterfaces.Append(collection as INamedTypeSymbol)
+                    .FirstOrDefault(type => type?.OriginalDefinition.SpecialType == SpecialType.System_Collections_Generic_IEnumerable_T)
+                    ?.TypeArguments[0];
 
         // Each type argument, written or inferred, with every type that its parameter must convert to.
         private static IEnumerable<(ITypeSymbol From, ITypeSymbol To)> GetConstraints(SyntaxNode node, SemanticModel model)
@@ -343,17 +393,24 @@ namespace NScript.Csc.Lib
                     ? generic.OriginalDefinition.Construct(generic.TypeArguments.Select(item => Substitute(item, known)).ToArray())
                     : type;
 
-        // A record seen as an interface: itself, or as an element or type argument.
-        private static (ITypeSymbol Record, string Member) FindInterfaceView(ITypeSymbol from, ITypeSymbol to)
+        // A record seen as an interface: itself, or as an element or type argument. `depth` ends the
+        // search for a type that implements an interface of itself, whose conversions can lead back to
+        // themselves or to ever larger types.
+        private static (ITypeSymbol Record, string Member) FindInterfaceView(
+            ITypeSymbol from,
+            ITypeSymbol to,
+            Compilation compilation,
+            int depth = 0)
         {
-            if (from == null || to == null || SymbolEqualityComparer.Default.Equals(from, to))
+            const int MaxDepth = 8;
+            if (from == null || to == null || depth > MaxDepth || SymbolEqualityComparer.Default.Equals(from, to))
             {
                 return default;
             }
 
             if (from is ITypeParameterSymbol parameter)
             {
-                return parameter.ConstraintTypes.Select(type => FindInterfaceView(type, to)).FirstOrDefault(use => use.Record != null);
+                return First(parameter.ConstraintTypes.Select(type => (type, to)));
             }
 
             if (to.TypeKind == TypeKind.Interface && IsJsonRecord(from))
@@ -363,19 +420,36 @@ namespace NScript.Csc.Lib
 
             if (from is IArrayTypeSymbol fromArray && to is IArrayTypeSymbol toArray)
             {
-                return FindInterfaceView(fromArray.ElementType, toArray.ElementType);
+                return First(new[] { (fromArray.ElementType, toArray.ElementType) });
             }
 
-            // Variance or a tuple. A contravariant argument converts from the target to the source.
-            var target = to as INamedTypeSymbol;
-            var source = target?.IsGenericType != true
-                ? null
-                : from.AllInterfaces.Append(from as INamedTypeSymbol)
-                    .FirstOrDefault(type => SymbolEqualityComparer.Default.Equals(type?.OriginalDefinition, target.OriginalDefinition));
-            return source == null
+            if (!(to is INamedTypeSymbol { IsGenericType: true } target))
+            {
+                return default;
+            }
+
+            if (target.IsTupleType || target.OriginalDefinition.SpecialType == SpecialType.System_Nullable_T)
+            {
+                return from is INamedTypeSymbol source && SymbolEqualityComparer.Default.Equals(source.OriginalDefinition, target.OriginalDefinition)
+                    ? First(source.TypeArguments.Zip(target.TypeArguments))
+                    : default;
+            }
+
+            // Variance. An exact match needs none, and an implementation that does not convert is not used.
+            var implementations = from.AllInterfaces.Append(from as INamedTypeSymbol)
+                .Where(type => SymbolEqualityComparer.Default.Equals(type?.OriginalDefinition, target.OriginalDefinition))
+                .ToList();
+            return implementations.Contains(target, SymbolEqualityComparer.Default)
                 ? default
-                : source.TypeArguments.Zip(target.TypeArguments)
-                    .SelectMany(pair => new[] { FindInterfaceView(pair.First, pair.Second), FindInterfaceView(pair.Second, pair.First) })
+                : First(implementations
+                    .Where(type => compilation.ClassifyCommonConversion(type, target).IsImplicit)
+                    .SelectMany(type => target.OriginalDefinition.TypeParameters.Select((item, index) =>
+                        item.Variance == VarianceKind.In
+                            ? (target.TypeArguments[index], type.TypeArguments[index])
+                            : (type.TypeArguments[index], target.TypeArguments[index]))));
+
+            (ITypeSymbol Record, string Member) First(IEnumerable<(ITypeSymbol From, ITypeSymbol To)> pairs)
+                => pairs.Select(pair => FindInterfaceView(pair.From, pair.To, compilation, depth + 1))
                     .FirstOrDefault(use => use.Record != null);
         }
         private static (ITypeSymbol Record, string Member) Json(ITypeSymbol type, string member)
