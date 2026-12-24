@@ -41,6 +41,7 @@ untyped nullable ynynyynynynyn
 own nullable comparer ynnn2
 untyped decimal ynynn yy
 unboxed decimal ynyy
+decimal as another type throws throws throws n
 own decimal comparer ynny ynnyny
 missing yyyyyy
 string wrapper yynnn y

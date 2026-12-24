@@ -274,6 +274,7 @@ namespace RealScript
 
             object boxed = half;
             Console.WriteLine("unboxed decimal " + Y((decimal)boxed == half) + Y((decimal)boxed == quarter) + Y(((decimal?)boxed).HasValue) + Y(boxed is decimal value && value == half));
+            Console.WriteLine("decimal as another type " + Cast(() => (int)boxed) + " " + Cast(() => (int?)boxed) + " " + Cast(() => (double)boxed) + " " + Y(boxed is int));
 
             var own = new OwnDecimal();
             var ownNullable = new OwnNullableDecimal();
@@ -358,6 +359,18 @@ namespace RealScript
         {
             System.Collections.IEqualityComparer untyped = EqualityComparer<T>.Default;
             return Y(untyped.GetHashCode(x) != untyped.GetHashCode(y));
+        }
+
+        private static string Cast(Func<object> cast)
+        {
+            try
+            {
+                return "got " + cast();
+            }
+            catch (InvalidCastException)
+            {
+                return "throws";
+            }
         }
 
         // y or n for equal, then for different hashes. ! when IEqualityComparer, which takes boxes, does not agree.
