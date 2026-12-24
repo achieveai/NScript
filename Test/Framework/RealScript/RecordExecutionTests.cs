@@ -106,6 +106,16 @@ namespace RealScript
 
         public record WideHashChild(int A, int B) : WideHash(A);
 
+        public class Outer<T>
+        {
+            public record Inner<U>(U First, T Second)
+            {
+                public static bool FirstDefaultsToNull() => default(U) == null;
+
+                public static bool SecondDefaultsToNull() => default(T) == null;
+            }
+        }
+
         public static void Main()
         {
             TestCopy();
@@ -198,6 +208,10 @@ namespace RealScript
             Log("derived:equal:", employee == new Employee("Ada", 36, "Engineer"));
             Log("derived:title differs:", employee == new Employee("Ada", 36, "Chief"));
             Log("derived:through base:", person == new Employee("Ada", 36, "Engineer"));
+            var younger = employee with { Age = 1 };
+            Person youngerPerson = younger;
+            Log("derived:inherited differs:", employee == younger);
+            Log("derived:inherited differs through base:", person == youngerPerson);
             Log("derived:base is not derived:", new Person("Ada", 36) == person);
             Log("derived:derived is not base:", person == new Person("Ada", 36));
         }
@@ -220,6 +234,11 @@ namespace RealScript
             Log("generic:differs:", new Pair<string>("a", "b") == new Pair<string>("a", "c"));
             Log("generic:nested:", new Pair<Point>(new Point(1, 2), new Point(3, 4)) == new Pair<Point>(new Point(1, 2), new Point(3, 4)));
             Console.WriteLine((new Pair<int>(1, 2) with { Second = 5 }).ToString());
+            Log("generic:in a generic type:", new Outer<int>.Inner<string>("a", 1) == new Outer<int>.Inner<string>("a", 1));
+            Log("generic:in a generic type, string defaults to null:", Outer<int>.Inner<string>.FirstDefaultsToNull());
+            Log("generic:in a generic type, int defaults to null:", Outer<int>.Inner<string>.SecondDefaultsToNull());
+            Log("generic:in a generic type differs:", new Outer<int>.Inner<string>("a", 1) == new Outer<int>.Inner<string>("a", 2));
+            Console.WriteLine((new Outer<int>.Inner<string>("a", 1) with { First = "b" }).ToString());
 
             Shape shape = new Circle("c", 1.5);
             Log("abstract:equal:", shape == new Circle("c", 1.5));
@@ -257,9 +276,12 @@ namespace RealScript
             var vec = new WithStruct(new Vec { X = 1, Name = "a" });
             var sameVec = new WithStruct(new Vec { X = 1, Name = "a" });
             Log("struct member:hash:", vec.GetHashCode() == sameVec.GetHashCode());
+            // .NET prints yes for this and for the tuple below: it compares both by value.
+            Log("struct member:equal:", vec == sameVec);
             Log("struct member:differs:", vec == new WithStruct(new Vec { X = 1, Name = "b" }));
 
             Log("tuple member:hash:", new WithTuple((1, "a")).GetHashCode() == new WithTuple((1, "a")).GetHashCode());
+            Log("tuple member:equal:", new WithTuple((1, "a")) == new WithTuple((1, "a")));
             Log("tuple member:differs:", new WithTuple((1, "a")) == new WithTuple((1, "b")));
 
             Log("date member:equal:", new Dated(new DateTime(2020, 1, 1)) == new Dated(new DateTime(2020, 1, 1)));

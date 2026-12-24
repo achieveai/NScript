@@ -711,6 +711,34 @@
             return rv;
         }
 
+        /// <summary>
+        /// Compiles source to <paramref name="name"/>.dll in <paramref name="folder"/>, with its method
+        /// bodies, against the named DLLs of that folder.
+        /// </summary>
+        public static void CompileSource(string folder, string name, string source, bool isDebug, params string[] references)
+        {
+            var compilation = CSharpCompilation.Create(
+                name,
+                new[]
+                {
+                    CSharpSyntaxTree.ParseText(
+                        source,
+                        CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.CSharp14),
+                        name + ".cs",
+                        System.Text.Encoding.UTF8),
+                },
+                references.Select(reference => MetadataReference.CreateFromFile(Path.Combine(folder, reference + ".dll"))),
+                new CSharpCompilationOptions(
+                    OutputKind.DynamicallyLinkedLibrary,
+                    optimizationLevel: isDebug ? OptimizationLevel.Debug : OptimizationLevel.Release,
+                    concurrentBuild: false));
+            if (SerializationHelper.ExpressionVisitMap(compilation, folder, name + ".dll") == null)
+            {
+                throw new InvalidOperationException(
+                    name + " did not compile:" + Environment.NewLine + string.Join(Environment.NewLine, compilation.GetDiagnostics()));
+            }
+        }
+
         internal static Dictionary<IMethodSymbol, MethodBody> CompileFixture(
             CSharpCompilation compilation,
             string outName,

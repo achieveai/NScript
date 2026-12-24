@@ -30,9 +30,18 @@ interface yny
 untyped ynny
 int32 yyyyyyyyyyyyyy
 date ynynyn yy
+time ynnyn y
 invalid date yyn
 decimal yynyn yyy
 nullable decimal ynny
 boxed decimal ynn
 combined delegate ynnny
 missing nullable yyn
+untyped nullable ynynyynynynyn
+own nullable comparer ynnn2
+untyped decimal ynynn yy
+missing yyyyyy
+string wrapper yynnn y
+raw nan ynyyn
+by reference nnn
+same yyy

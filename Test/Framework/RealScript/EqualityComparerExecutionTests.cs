@@ -51,6 +51,27 @@ namespace RealScript
             public override int GetHashCode() => this.Width;
         }
 
+        // Three types .NET compares by value and NScript by reference (docs/language/limitations.md).
+        public struct PlainSize
+        {
+            public int Width;
+        }
+
+        // Compares the last digit.
+        public class LastDigit : EqualityComparer<int?>
+        {
+            public override bool Equals(int? x, int? y) => this.GetHashCode(x) == this.GetHashCode(y);
+
+            public override int GetHashCode(int? obj) => obj.HasValue ? obj.Value % 10 : -1;
+        }
+
+        public class OnlyEquatable : IEquatable<OnlyEquatable>
+        {
+            public int Value;
+
+            public bool Equals(OnlyEquatable other) => other != null && other.Value == this.Value;
+        }
+
         public static void Main()
         {
             DefaultIsCachedPerType();
@@ -71,6 +92,12 @@ namespace RealScript
             DecimalsAreEqualByValue();
             CombinedDelegatesAreEqualByCallbacks();
             AMissingNullableIsNull();
+            NullablesComeBoxedThroughTheUntypedInterface();
+            DecimalsComeBoxedThroughTheUntypedInterface();
+            AMissingValueIsNullThroughBothInterfaces();
+            AStringWrapperIsItsText();
+            ARawNaNEqualsItself();
+            PlainStructsTuplesAndIEquatableAreEqualByReference();
         }
 
         private static void DefaultIsCachedPerType()
@@ -177,6 +204,9 @@ namespace RealScript
             DateTime day = new DateTime(2020, 1, 1), sameDay = new DateTime(2020, 1, 1), nextDay = new DateTime(2020, 1, 2);
             Console.WriteLine("date " + Pair(day, sameDay) + Pair(day, nextDay) + Pair<object>(day, sameDay) + Pair<object>(day, "x")
                 + Pair<DateTime?>(day, sameDay) + Pair<DateTime?>(day, null) + " " + Differ(day, nextDay) + IsInt32(day));
+
+            DateTime ten = new DateTime(2020, 1, 1, 10, 0, 0), sameTen = new DateTime(2020, 1, 1, 10, 0, 0), eleven = new DateTime(2020, 1, 1, 11, 0, 0);
+            Console.WriteLine("time " + Pair(ten, sameTen) + Pair(ten, eleven) + Pair(ten, day) + Y(ten.Equals(sameTen)) + Y(ten.Equals(eleven)) + " " + Differ(ten, eleven));
         }
 
         // JavaScript only: .NET has no invalid date.
@@ -209,6 +239,97 @@ namespace RealScript
         private static void AMissingNullableIsNull()
         {
             Console.WriteLine("missing nullable " + Pair(Missing(), null) + Pair(Missing(), Missing()) + Pair(Missing(), 0));
+        }
+
+        private static void NullablesComeBoxedThroughTheUntypedInterface()
+        {
+            Console.WriteLine("untyped nullable " + Untyped<int?>(2, 2) + Untyped<int?>(2, 3) + Untyped<int?>(0, 0) + Untyped<int?>(0, null) + Untyped<int?>(null, null)
+                + Untyped<double?>(1.5, 1.5) + Untyped<double?>(1.5, 1.25) + Untyped<bool?>(false, false) + Untyped<bool?>(false, null)
+                + Untyped<Shade?>(Shade.Two, Shade.Two) + Untyped<Shade?>(Shade.One, Shade.Two) + Untyped<Size?>(new Size(1), new Size(1)) + Untyped<Size?>(new Size(1), new Size(2)));
+
+            System.Collections.IEqualityComparer lastDigit = new LastDigit();
+            object twelve = 12, two = 2, three = 3;
+            Console.WriteLine("own nullable comparer " + Y(lastDigit.Equals(twelve, two)) + Y(lastDigit.Equals(twelve, three)) + Y(lastDigit.Equals(two, null)) + Y(lastDigit.Equals(two, "2")) + lastDigit.GetHashCode(twelve));
+        }
+
+        private static void DecimalsComeBoxedThroughTheUntypedInterface()
+        {
+            decimal half = RawDecimal(2.5), sameHalf = RawDecimal(2.5), quarter = RawDecimal(2.25);
+            Console.WriteLine("untyped decimal " + Untyped(half, sameHalf) + Untyped(half, quarter) + Untyped<decimal?>(half, sameHalf) + Untyped<decimal?>(half, quarter) + Untyped<decimal?>(half, null)
+                + " " + UntypedDiffer(half, quarter) + UntypedDiffer<decimal?>(half, quarter));
+        }
+
+        // JavaScript only, as the next two: .NET has no undefined.
+        private static void AMissingValueIsNullThroughBothInterfaces()
+        {
+            Console.WriteLine("missing " + Missing<string>("a") + Missing<object>("a") + Missing<object>(0) + Missing<Money>(new Money(1)) + Missing<int?>(0) + Missing<int>(0));
+        }
+
+        private static string Missing<T>(object present)
+        {
+            object missing = MissingObject();
+            System.Collections.IEqualityComparer untyped = EqualityComparer<T>.Default;
+            bool agree = untyped.Equals(missing, null) && untyped.Equals(null, missing) && untyped.Equals(missing, missing)
+                && untyped.GetHashCode(missing) == 0 && untyped.GetHashCode(null) == 0
+                && !untyped.Equals(missing, present) && !untyped.Equals(present, missing);
+            return Y(agree);
+        }
+
+        private static void AStringWrapperIsItsText()
+        {
+            object wrapped = Wrapped("ab"), sameWrapped = Wrapped("ab"), other = Wrapped("ba");
+            Console.WriteLine("string wrapper " + Pair<object>(wrapped, "ab") + Pair<object>(wrapped, sameWrapped) + Pair<object>(wrapped, "ba") + Pair<object>(wrapped, other)
+                + Pair<object>(Wrapped("1"), 1) + " " + Differ<object>(wrapped, other));
+        }
+
+        private static void ARawNaNEqualsItself()
+        {
+            float single = (float)double.NaN;
+            Console.WriteLine("raw nan " + Pair<object>(RawNumber(double.NaN), RawNumber(double.NaN)) + Pair<object>(RawNumber(double.NaN), RawNumber(1.5)) + Pair<object>(RawNumber(1.5), RawNumber(1.5))
+                + Pair<object>(double.NaN, double.NaN) + Pair<object>(double.NaN, single));
+        }
+
+        private static void PlainStructsTuplesAndIEquatableAreEqualByReference()
+        {
+            // .NET prints yyy, as it compares each by value.
+            Console.WriteLine("by reference " + Pair(new PlainSize { Width = 1 }, new PlainSize { Width = 1 }) + Pair((1, "a"), (1, "a"))
+                + Pair(new OnlyEquatable { Value = 1 }, new OnlyEquatable { Value = 1 }));
+
+            PlainSize size = new PlainSize { Width = 1 };
+            OnlyEquatable equatable = new OnlyEquatable { Value = 1 };
+            var tuple = (1, "a");
+            Console.WriteLine("same " + Pair(size, size) + Pair(tuple, tuple) + Pair(equatable, equatable));
+        }
+
+        [Script("return undefined;")]
+        private static extern object MissingObject();
+
+        [Script("return new String(text);")]
+        private static extern object Wrapped(string text);
+
+        // A number that never became a box.
+        [Script("return value;")]
+        private static extern object RawNumber(double value);
+
+        // Pair through IEqualityComparer, which takes boxes. ! also when its hash is not the typed one.
+        private static string Untyped<T>(T x, T y)
+        {
+            System.Collections.IEqualityComparer untyped = EqualityComparer<T>.Default;
+            object boxedX = x, boxedY = y;
+            bool equal = untyped.Equals(boxedX, boxedY);
+            if (untyped.Equals(boxedY, boxedX) != equal || (equal && untyped.GetHashCode(boxedX) != untyped.GetHashCode(boxedY))
+                || untyped.GetHashCode(boxedX) != EqualityComparer<T>.Default.GetHashCode(x))
+            {
+                return "!";
+            }
+
+            return Y(equal);
+        }
+
+        private static string UntypedDiffer<T>(T x, T y)
+        {
+            System.Collections.IEqualityComparer untyped = EqualityComparer<T>.Default;
+            return Y(untyped.GetHashCode(x) != untyped.GetHashCode(y));
         }
 
         // A decimal as JSON gives it: converting an int to decimal throws in NScript.

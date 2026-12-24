@@ -140,6 +140,10 @@ Two separate copies of a plain struct or a tuple are not equal through `object.E
 
 `EqualityComparer<T>.Default`, and so a record, calls `Equals(object)`. A type that implements only `IEquatable<T>.Equals(T)` compares by reference; .NET would call `Equals(T)`. Override `Equals(object)` as well.
 
+### A nested generic type cannot reuse a type parameter name
+
+`class Outer<T> { class Inner<T> { } }` fails to compile to JavaScript with "An item with the same key has already been added. Key: T". C# only warns about it (CS0693). Give the inner type parameter its own name. This holds for classes and records.
+
 ### `long` precision silently lost above 2^53
 
 There is no `long` in JavaScript. NScript emits `number`. Computations beyond `Number.MAX_SAFE_INTEGER` (≈ 9 × 10¹⁵) lose precision with no error. For larger ranges, route through `BigInt` via `[Script]`.

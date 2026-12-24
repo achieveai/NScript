@@ -35,6 +35,8 @@ derived:keeps type:yes
 derived:equal:yes
 derived:title differs:no
 derived:through base:yes
+derived:inherited differs:no
+derived:inherited differs through base:no
 derived:base is not derived:no
 derived:derived is not base:no
 struct:equal:yes
@@ -47,6 +49,11 @@ generic:equal:yes
 generic:differs:no
 generic:nested:yes
 Pair { First = 1, Second = 5 }
+generic:in a generic type:yes
+generic:in a generic type, string defaults to null:yes
+generic:in a generic type, int defaults to null:no
+generic:in a generic type differs:no
+Inner { First = b, Second = 1 }
 abstract:equal:yes
 abstract:differs:no
 Circle { Name = d, Radius = 1.5 }
@@ -65,8 +72,10 @@ event:handler differs:no
 event:raised:1
 event:equal:yes
 struct member:hash:yes
+struct member:equal:no
 struct member:differs:no
 tuple member:hash:yes
+tuple member:equal:no
 tuple member:differs:no
 date member:equal:yes
 date member:differs:no
