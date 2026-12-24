@@ -422,6 +422,7 @@ namespace NScript.Converter.TypeSystemConverter
             // If we can't implement this method, let's skip.
             if (!this.TypeScopeManager.IsImplemented(methodDefinition)
                 || !this.context.IsImplemented(methodDefinition)
+                || (JsonRecord.Is(this.context, this.typeDefinition) && !JsonRecord.IsHelper(methodDefinition))
                 || (methodDefinition.IsConstructor
                     && this.context.IsPsudoType(this.typeDefinition)
                     && !methodDefinition.IsStatic))

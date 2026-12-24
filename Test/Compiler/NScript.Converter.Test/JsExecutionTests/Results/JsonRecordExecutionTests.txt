@@ -1,0 +1,54 @@
+new:{"Name":"Ada","Age":36}
+read:Ada,36
+null name:{"Name":null,"Age":0}
+initializer:{"Name":"Ada","Age":37}
+parsed:Bo,5
+named FG:{"Name":"Ada","Age":36}
+initializer abc:{"Name":"Ada","Age":2}
+with rxy:{"Name":"Bo","Age":2}
+with:{"Name":"Ada","Age":37}
+with source:{"Name":"Ada","Age":36}
+with new object:yes
+with nothing:{"Name":"Ada","Age":36}
+with twice:{"Name":"Bo","Age":1}
+with itself:{"Name":"Ada","Age":37}
+with drops extra:{"Name":"Ada","Age":2}
+equal:yes
+not unequal:yes
+Equals:yes
+same:yes
+age differs:no
+age differs !=:yes
+name differs:no
+null right:no
+null left:no
+null !=:yes
+Equals null:no
+null null:yes
+through object:no
+cast to object, Equals:no
+object variable, Equals:no
+object variable, Equals same:yes
+Equals an object:yes
+Equals an object variable:yes
+hash:yes
+hash value:0
+parsed ==:yes
+parsed !=:no
+parsed Equals:yes
+parsed hash:yes
+missing is not zero:no
+missing is null:yes
+text is not a number:no
+full:{"On":true,"Size":0.5,"Level":1,"Count":3,"Flag":false,"Ratio":1.5,"Next":0}
+empty:{"On":false,"Size":0,"Level":0,"Count":null,"Flag":null,"Ratio":null,"Next":null}
+full equal:yes
+null is not false:no
+enum differs:no
+null enum is not zero:no
+has value:yes
+NaN:yes
+[object Object]
+object ToString:[object Object]
+Concat:a[object Object]
+generic ToString:[object Object]

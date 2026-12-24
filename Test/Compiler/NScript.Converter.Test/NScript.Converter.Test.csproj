@@ -36,6 +36,7 @@
     <None Remove="JsExecutionTests\Results\Lang8FeatureExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang9FeatureExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\RecordExecutionTests.txt" />
+    <None Remove="JsExecutionTests\Results\JsonRecordExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang9PatternExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang10PatternExecutionTests.txt" />
     <None Remove="JsExecutionTests\Results\Lang11ListPatternExecutionTests.txt" />
@@ -234,6 +235,7 @@
     <EmbeddedResource Include="JsExecutionTests\Results\Lang8FeatureExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang9FeatureExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\RecordExecutionTests.txt" />
+    <EmbeddedResource Include="JsExecutionTests\Results\JsonRecordExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang9PatternExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang10PatternExecutionTests.txt" />
     <EmbeddedResource Include="JsExecutionTests\Results\Lang11ListPatternExecutionTests.txt" />

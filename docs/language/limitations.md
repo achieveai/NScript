@@ -190,6 +190,7 @@ NScript's `Task` is an `[ImportedType]` over JS `Promise`. `await task` and `awa
 | `Cannot find type 'IAsyncEnumerable'` | Async streams not yet supported |
 | `NSC0169` | Alignment or format in an interpolated string hole — call `ToString` / pad yourself, then interpolate the result |
 | `NSC0170` | Positional pattern, or a list pattern NScript cannot read (an `Index`-only indexer, or a slice capture on a type other than an array or a string) — test the members yourself, for example with a property pattern or in a `when` clause |
+| `NSC0171` | A `[JsonType]` record, or a use of one, that has no plain-object form, such as inheritance, a `DateTime` property or `ToString` — see [JSON records](../interop/json-and-imported-types.md#jsontype-records) |
 
 ## Cross-links
 

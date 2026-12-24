@@ -7,7 +7,7 @@
 NScript models native JavaScript objects via three attributes that all sit at the type level and all carry compile-only semantics ([ADR 0010](../adr/0010-model-native-javascript-types-through-attributed-clr-facades.md)):
 
 - `[ImportedType]` — the type *is* a real JS object (`Element`, `Date`, `Promise`). Member access compiles to direct field/method calls. NScript never allocates an instance — `new T()` calls the underlying JS constructor.
-- `[JsonType]` — the type is a plain JSON record (e.g. `ClientRect`, `IDBObjectStoreParameters`). Field reads go through a runtime `importedExtension` shim so that JS-side property names (which may differ from the C# names) resolve correctly.
+- `[JsonType]` — the type is a plain JSON record (e.g. `ClientRect`, `IDBObjectStoreParameters`). Scalar properties compile to direct access (`obj.x`); only an array or `List<T>` property goes through a helper that caches its wrapper in `importedExtension`. A C# `record` can be a `[JsonType]` too: see [JSON records](#jsontype-records).
 - `[PseudoInterfaceType]` — the type is a structural interface. No runtime metadata is emitted; assignability is by shape, not nominal. Useful for callback signatures.
 
 ## Reference — runtime emission shape
@@ -15,7 +15,8 @@ NScript models native JavaScript objects via three attributes that all sit at th
 | Attribute | C# `obj.X` compiles to | C# `new T()` compiles to | C# `obj is T` |
 |---|---|---|---|
 | `[ImportedType]` | `obj.x` (or `obj.X` with `[PreserveCase]`) | `new T(...)` (calls native constructor) | Direct `instanceof` against the native global |
-| `[JsonType]` | `importedExtension(obj, 'x')` (unwraps the JSON value) | `{}` (empty object literal) | Always `true` for any non-null object — JSON has no class identity |
+| `[JsonType]` | `obj.x` (or `obj.X` with `[PreserveCase]`); a helper call for an array or `List<T>` | `{}` (empty object literal) | Always `true` for any non-null object — JSON has no class identity |
+| `[JsonType]` record | `obj.X` | `{ X: ... }` (literal of the constructor arguments) | Always `true` for any non-null object — JSON has no class identity |
 | `[PseudoInterfaceType]` | `obj.x` (no metadata, structural) | Compile error — pseudo-interfaces aren't constructible | Always `true` for any non-null object |
 | (default — neither) | `obj.get_X()` | `new $T(...)` (NScript-managed) | NScript metadata check |
 
@@ -75,7 +76,7 @@ ClientRect r = element.GetBoundingClientRect();
 double area = r.Width.Value * r.Height.Value;
 ```
 
-`extern` properties on `[JsonType]` — there is no body to emit. The compiler produces field access (`r.width`) wrapped in `importedExtension` to handle missing-key cases.
+`extern` properties on `[JsonType]` — there is no body to emit. The compiler produces direct property access (`r.width`). A key that is missing from the JSON reads as `undefined`, which compares equal to `null`.
 
 ### `[PseudoInterfaceType]` — callback shape
 
@@ -108,7 +109,32 @@ db.CreateObjectStore("todos", opts);
 // Emits: db.createObjectStore("todos", { autoIncrement: true, keyPath: "id" });
 ```
 
-The object literal initializer pattern is the only legal construction form for `[JsonType]` — there's no constructor body.
+The object literal initializer pattern is the only legal construction form for a `[JsonType]` class — there's no constructor body. A record takes constructor arguments instead.
+
+### `[JsonType]` records
+
+A positional record can describe a JSON object ([ADR 0027](../adr/0027-lower-jsontype-records-to-plain-json-objects.md)):
+
+```csharp
+[JsonType]
+public record PersonDto(string Name, int Age);
+
+var ada = new PersonDto("Ada", 36);          // { Name: "Ada", Age: 36 }
+var older = ada with { Age = 37 };           // a new object; ada is unchanged
+var same = ada == (PersonDto)JSON.Parse(s);  // compares Name and Age
+```
+
+The value is a plain JS object, so it needs no conversion before `JSON.Stringify` or after `JSON.Parse`. A record without the attribute stays a class.
+
+- **Keys** are the C# property names exactly (`Name`, not `name` as in a `[JsonType]` class), and minification keeps them. `[property: ScriptName("name")]` on the parameter gives another key, which must be a JavaScript identifier (`class` is fine, `a-b` is not).
+- **`==`, `!=` and `Equals`** compare the declared properties when the static type is the record. A missing key equals `null`, but not `0` or `false`. Keys that the record does not declare are ignored.
+- **`with`** copies the declared properties only, so it drops any other key of a parsed object.
+- **Through `object` or an open generic `T`** the comparison is by reference, because the object does not carry its type. That includes `EqualityComparer<T>.Default`, and so collections such as `Dictionary` that use it.
+- **`ToString` through `object` or an open generic `T`** gives `[object Object]`, not the C# record text, and is not a build error.
+- **`GetHashCode`** is always `0`. This is valid but makes a hash table slow.
+- **`is` and casts** check nothing but null, as for a `[JsonType]` class, and parsing validates nothing.
+
+These are build errors (`NSC0171`) with file and line: inheritance or an interface, a record struct, a generic record, members other than the positional properties, your own version of a record member, a property type other than `string`, `bool`, `int`, `double`, an enum or their nullable forms, a key that is not a JavaScript identifier, the keys `importedExtension`, `toJSON`, `__proto__`, `toString` and `toLocaleString`, two properties with one key, and the use of `ToString` (also in `$"{p}"` and `"" + p`), `Deconstruct`, a method as a delegate (`p.Equals`), a conversion to an interface (also of a `foreach` element or an array) or the record as a type argument that has an interface constraint (`where T : IEquatable<T>`). An unconstrained `T` is accepted.
 
 ### Mixing `[ImportedType]` and `[JsonType]`
 
@@ -155,13 +181,13 @@ public interface IFetchOptions
 DoFetch("/api/save", new { Method = "POST", Body = "..." });
 ```
 
-Useful for option records where you don't want the overhead of `[JsonType]`'s `importedExtension` wrapping.
+Useful for option bags that you only pass on and never construct by type.
 
 ## Known gotchas
 
-### `[JsonType]` field access is wrapped — codegen plugins must mirror it
+### Array and `List<T>` properties of a `[JsonType]` are wrapped — codegen plugins must mirror it
 
-Field reads on `[JsonType]` types compile to `importedExtension(obj, 'fieldName')` not bare `obj.fieldName`. If you write a converter plugin that emits an `InlineObjectInitializer` and tag the type as `[JsonType]`, your direct `obj.fieldName` access from generated JS will not match. Use a regular NScript class with a real constructor instead. This is documented in [JST codegen rules](../compiler/plugins.md) but bites people often.
+A scalar property compiles to `obj.fieldName`. An array or `List<T>` property compiles to a helper that converts the native array and caches the wrapper in `obj.importedExtension`. A converter plugin that emits an `InlineObjectInitializer` must therefore put the native array, not the wrapper, under such a key, or use a regular NScript class with a real constructor instead. See [JST codegen rules](../compiler/plugins.md).
 
 ### `[ImportedType]` instances are not serializable across some boundaries
 
@@ -198,7 +224,7 @@ If your JSON server returns `{"Title": "..."}`, you must add `[PreserveCase]` to
 
 ### `null`-checks against `[JsonType]` results
 
-`importedExtension` returns `undefined` for missing keys, which boxes to `null` in C# nullable types but to `0` / empty string in non-nullable value types. Use `double?`, `int?`, `string` (which already nulls), and check explicitly.
+A missing key reads as `undefined`. It counts as `null` in a nullable type, but a non-nullable `int` or `bool` property holds `undefined` too, not `0` or `false`. Use `double?`, `int?`, `string` (which already nulls), and check explicitly.
 
 ## Diagnostics
 
@@ -206,7 +232,8 @@ If your JSON server returns `{"Title": "..."}`, you must add `[PreserveCase]` to
 |---|---|
 | `obj.title is undefined` reading a JSON property | Server casing mismatch — add `[PreserveCase]` |
 | `(MyDto)obj` returns the wrong-shaped object | `[JsonType]` casts are no-ops; runtime never validates the shape |
-| Plugin-generated literal doesn't satisfy `[JsonType]` consumer | `importedExtension` wrapper missing on the consumer side; switch to a real class with constructor |
+| Plugin-generated literal doesn't satisfy `[JsonType]` consumer | An array or `List<T>` property holds the wrapper instead of the native array; emit the native array |
+| `NSC0171` on a record | The record, or a use of it, has no plain-object form; see [JSON records](#jsontype-records) |
 | `new T()` on a `[PseudoInterfaceType]` fails to compile | Pseudo-interfaces are not constructible; create an anonymous-typed object literal |
 | Native API call gets `obj.foo` not `obj.Foo` | Missing `[PreserveCase]` on the wrapper member |
 | `Cannot find name 'someProp'` at runtime | The wrapper declares a property name that the underlying JS object doesn't use; adjust `[ScriptName]` |

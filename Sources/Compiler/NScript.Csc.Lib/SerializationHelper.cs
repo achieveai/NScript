@@ -49,18 +49,21 @@
         /// <summary>
         /// Errors for holes such as {n:X2} and {n,5}, for positional patterns such as (1, 2) and for
         /// list patterns that BoundAstToAstBase cannot read, except in calls that the serializer omits.
+        /// Then errors for [JsonType] records that have no JSON form.
         /// </summary>
         public static IEnumerable<Diagnostic> GetUnsupportedSyntax(Compilation compilation)
             => compilation.SyntaxTrees
                 .Where(tree => mayBeUnsupported.IsMatch(tree.GetText().ToString()))
                 .SelectMany(tree => tree.GetRoot().DescendantNodes(node => GetPatternError(node, compilation) == null))
-                .Select(node => (node, error: GetError(node, compilation)))
-                .Where(item => item.error != null)
+                .Select(node => (node, descriptor: GetError(node, compilation)))
+                .Where(item => item.descriptor != null)
+                .Select(item => (item.node, error: Diagnostic.Create(item.descriptor, item.node.GetLocation())))
+                .Concat(JsonRecordDiagnostics.Get(compilation))
                 .Where(item => !item.node.Ancestors().Any(node => IsOmittedCall(node, compilation)))
 
                 // Error recovery can build a pattern from broken code; the syntax error says more.
                 .Where(item => item.node.SyntaxTree.GetDiagnostics().All(diag => diag.Severity != DiagnosticSeverity.Error))
-                .Select(item => Diagnostic.Create(item.error, item.node.GetLocation()));
+                .Select(item => item.error);
 
         private static DiagnosticDescriptor GetError(SyntaxNode node, Compilation compilation)
             => node is InterpolationSyntax hole && (hole.AlignmentClause != null || hole.FormatClause != null)
@@ -266,7 +269,9 @@
         {
             foreach (var type in GetSourceTypes(compilation.SourceModule.GlobalNamespace))
             {
-                if (!type.IsRecord && !type.IsRecordStruct)
+                // The converter writes a JSON record's members itself (ADR 0027); it never runs these.
+                if ((!type.IsRecord && !type.IsRecordStruct)
+                    || JsonRecordDiagnostics.IsJsonRecord((ITypeSymbol)((ISymbolInternal)type).GetISymbol()))
                 {
                     continue;
                 }
