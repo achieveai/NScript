@@ -397,26 +397,35 @@ namespace NScript.Csc.Lib
 
         // A record seen as an interface: itself, or as an element or type argument. A type that
         // implements an interface of itself can lead back to the same conversions, which are followed
-        // once, or to ever larger types, which the depth limit ends. The search goes level by level,
-        // so it meets each conversion at its smallest depth.
+        // once, or to ever larger types, which the two limits end. The search goes level by level, so
+        // it meets each conversion at its smallest depth, and the limits cut off only the deepest ones.
         private static (ITypeSymbol Record, string Member) FindInterfaceView(ITypeSymbol from, ITypeSymbol to, Compilation compilation)
         {
             const int MaxDepth = 8;
+            const int MaxConversions = 1000;
             var seen = new HashSet<(ITypeSymbol, ITypeSymbol)>();
-            var level = new List<(ITypeSymbol From, ITypeSymbol To)> { (from, to) };
-            for (var depth = 0; depth <= MaxDepth && level.Count > 0; depth++)
+            var pending = new Queue<(ITypeSymbol From, ITypeSymbol To, int Depth)>();
+            pending.Enqueue((from, to, 0));
+            while (pending.Count > 0 && seen.Count < MaxConversions)
             {
-                level = level
-                    .Where(pair => pair.From != null && pair.To != null && !SymbolEqualityComparer.Default.Equals(pair.From, pair.To) && seen.Add(pair))
-                    .ToList();
-
-                var view = level.FirstOrDefault(pair => pair.To.TypeKind == TypeKind.Interface && IsJsonRecord(pair.From));
-                if (view.From != null)
+                var (source, target, depth) = pending.Dequeue();
+                if (source == null || target == null || SymbolEqualityComparer.Default.Equals(source, target) || !seen.Add((source, target)))
                 {
-                    return (view.From, view.To.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat));
+                    continue;
                 }
 
-                level = level.SelectMany(pair => GetInnerConversions(pair.From, pair.To, compilation)).ToList();
+                if (target.TypeKind == TypeKind.Interface && IsJsonRecord(source))
+                {
+                    return (source, target.ToDisplayString(SymbolDisplayFormat.CSharpShortErrorMessageFormat));
+                }
+
+                if (depth < MaxDepth)
+                {
+                    foreach (var (innerSource, innerTarget) in GetInnerConversions(source, target, compilation))
+                    {
+                        pending.Enqueue((innerSource, innerTarget, depth + 1));
+                    }
+                }
             }
 
             return default;

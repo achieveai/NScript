@@ -284,6 +284,10 @@ locations. Keep a converter check for precompiled assemblies. `NSC0171` is a pro
 | Conversion to an interface, or the record as a type argument whose parameter has an interface constraint: the object has no interface methods. An unconstrained `T` is accepted and compares by reference | `does not support '{1}' yet.` |
 | `ToString`, `Deconstruct` or string conversion, until supported | `does not support '{1}' yet.` |
 
+The conversion check follows at most 8 levels of nested generic types and 1,000 conversions, nearest first.
+Without these limits, valid types that implement interfaces of themselves could crash or stall the compiler.
+A use beyond them is not reported.
+
 `with` on any record struct already throws `NotImplementedException` [C: `Bond:1242-1247`]. Inheritance and
 record structs can be reconsidered later. Custom virtual overrides should stay rejected.
 

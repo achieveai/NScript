@@ -277,6 +277,22 @@ namespace NScript.Csc.Lib.Test
             StringAssert.EndsWith(error, "does not support 'IEquatable<Dto>' yet.");
         }
 
+        /// <summary>
+        /// The types grow at every level, so no conversion repeats. Following all of them would take minutes.
+        /// </summary>
+        [TestMethod]
+        [Timeout(60000)]
+        public void WideGrowingInterfaces_AreCheckedInTime()
+        {
+            var names = Enumerable.Range(0, 6).Select(index => "M" + index).ToList();
+            var source = "interface I<out T> { }\n"
+                + string.Concat(names.Select(name => $"class {name}<T> {{ }}\n"))
+                + $"class N<T> : {string.Join(", ", names.Select(name => $"I<N<{name}<T>>>"))} {{ }}\n"
+                + "class Use { static void F(N<int> a) { I<I<I<I<I<I<I<I<object>>>>>>>> x = a; } }";
+
+            Assert.AreEqual(string.Empty, string.Join("\n", GetErrors(Dto + source)));
+        }
+
         private static string GetWideInterfaces(int count, string innermost, string last = "")
         {
             var names = Enumerable.Range(0, count).Select(index => "C" + index).ToList();
