@@ -67,7 +67,7 @@ namespace RecordConsumer
             TestResources.CompileSource(folder, "RecordLibrary", Library, isDebug, "mscorlib");
             TestResources.CompileSource(folder, "RecordConsumer", Consumer, isDebug, "mscorlib", "RecordLibrary");
 
-            var context = new ClrContext();
+            using var context = new ClrContext();
             context.LoadAssembly(Path.Combine(folder, "mscorlib.dll"));
             context.LoadAssembly(Path.Combine(folder, "RecordLibrary.dll"));
             context.LoadAssembly(Path.Combine(folder, "RecordConsumer.dll"));

@@ -264,7 +264,7 @@ function Type__UnBoxTypeInstance(type, instance) {
   else if (typeof instance !== "object")
     return Type__RawValue(type, instance);
   else if (type.isStruct)
-    return instance.boxedValue;
+    return instance instanceof Number ? Number.prototype.valueOf.call(instance) : instance.boxedValue;
   else
     return instance;
 }

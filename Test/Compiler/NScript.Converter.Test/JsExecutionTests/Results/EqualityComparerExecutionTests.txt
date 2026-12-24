@@ -40,8 +40,11 @@ missing nullable yyn
 untyped nullable ynynyynynynyn
 own nullable comparer ynnn2
 untyped decimal ynynn yy
+unboxed decimal ynyy
+own decimal comparer ynny ynnyny
 missing yyyyyy
 string wrapper yynnn y
+string wrapper own valueOf yyyn
 raw nan ynyyn
 by reference nnn
 same yyy

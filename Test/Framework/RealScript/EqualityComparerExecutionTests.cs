@@ -65,6 +65,20 @@ namespace RealScript
             public override int GetHashCode(int? obj) => obj.HasValue ? obj.Value % 10 : -1;
         }
 
+        public class OwnDecimal : EqualityComparer<decimal>
+        {
+            public override bool Equals(decimal x, decimal y) => x == y;
+
+            public override int GetHashCode(decimal obj) => EqualityComparer<decimal>.Default.GetHashCode(obj);
+        }
+
+        public class OwnNullableDecimal : EqualityComparer<decimal?>
+        {
+            public override bool Equals(decimal? x, decimal? y) => x.HasValue ? y.HasValue && x.Value == y.Value : !y.HasValue;
+
+            public override int GetHashCode(decimal? obj) => obj.HasValue ? EqualityComparer<decimal>.Default.GetHashCode(obj.Value) : -1;
+        }
+
         public class OnlyEquatable : IEquatable<OnlyEquatable>
         {
             public int Value;
@@ -257,6 +271,14 @@ namespace RealScript
             decimal half = RawDecimal(2.5), sameHalf = RawDecimal(2.5), quarter = RawDecimal(2.25);
             Console.WriteLine("untyped decimal " + Untyped(half, sameHalf) + Untyped(half, quarter) + Untyped<decimal?>(half, sameHalf) + Untyped<decimal?>(half, quarter) + Untyped<decimal?>(half, null)
                 + " " + UntypedDiffer(half, quarter) + UntypedDiffer<decimal?>(half, quarter));
+
+            object boxed = half;
+            Console.WriteLine("unboxed decimal " + Y((decimal)boxed == half) + Y((decimal)boxed == quarter) + Y(((decimal?)boxed).HasValue) + Y(boxed is decimal value && value == half));
+
+            var own = new OwnDecimal();
+            var ownNullable = new OwnNullableDecimal();
+            Console.WriteLine("own decimal comparer " + BothInterfaces(own, half, sameHalf) + BothInterfaces(own, half, quarter)
+                + " " + BothInterfaces(ownNullable, half, sameHalf) + BothInterfaces(ownNullable, half, quarter) + BothInterfaces(ownNullable, half, null));
         }
 
         // JavaScript only, as the next two: .NET has no undefined.
@@ -280,6 +302,9 @@ namespace RealScript
             object wrapped = Wrapped("ab"), sameWrapped = Wrapped("ab"), other = Wrapped("ba");
             Console.WriteLine("string wrapper " + Pair<object>(wrapped, "ab") + Pair<object>(wrapped, sameWrapped) + Pair<object>(wrapped, "ba") + Pair<object>(wrapped, other)
                 + Pair<object>(Wrapped("1"), 1) + " " + Differ<object>(wrapped, other));
+
+            object throwing = WrappedWithThrowingValueOf("ab");
+            Console.WriteLine("string wrapper own valueOf " + Pair<object>(throwing, throwing) + Pair<object>(throwing, "ab") + Pair<object>(throwing, wrapped) + Pair<object>(throwing, other));
         }
 
         private static void ARawNaNEqualsItself()
@@ -307,6 +332,9 @@ namespace RealScript
         [Script("return new String(text);")]
         private static extern object Wrapped(string text);
 
+        [Script("var wrapper = new String(text); wrapper.valueOf = function () { throw 'valueOf ran'; }; return wrapper;")]
+        private static extern object WrappedWithThrowingValueOf(string text);
+
         // A number that never became a box.
         [Script("return value;")]
         private static extern object RawNumber(double value);
@@ -330,6 +358,20 @@ namespace RealScript
         {
             System.Collections.IEqualityComparer untyped = EqualityComparer<T>.Default;
             return Y(untyped.GetHashCode(x) != untyped.GetHashCode(y));
+        }
+
+        // y or n for equal, then for different hashes. ! when IEqualityComparer, which takes boxes, does not agree.
+        private static string BothInterfaces<T>(EqualityComparer<T> comparer, T x, T y)
+        {
+            System.Collections.IEqualityComparer untyped = comparer;
+            object boxedX = x, boxedY = y;
+            bool equal = comparer.Equals(x, y);
+            if (untyped.Equals(boxedX, boxedY) != equal || untyped.Equals(boxedY, boxedX) != equal || untyped.GetHashCode(boxedX) != comparer.GetHashCode(x))
+            {
+                return "!";
+            }
+
+            return Y(equal) + Y(comparer.GetHashCode(x) != comparer.GetHashCode(y));
         }
 
         // A decimal as JSON gives it: converting an int to decimal throws in NScript.

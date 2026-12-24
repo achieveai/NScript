@@ -74,7 +74,7 @@ namespace System.Collections.Generic
 			}
 			if (DefaultEquality.IsValueOf(typeof(T), obj))
 			{
-				return this.HashObject(obj);
+				return this.GetHashCode((T)obj);
 			}
 
             throw new Exception("object is null");
@@ -97,19 +97,9 @@ namespace System.Collections.Generic
 			}
 			if (DefaultEquality.IsValueOf(typeof(T), x) && DefaultEquality.IsValueOf(typeof(T), y))
 			{
-				return this.EqualObjects(x, y);
+				return this.Equals((T)x, (T)y);
 			}
 			return false;
-		}
-
-		internal virtual bool EqualObjects(object x, object y)
-		{
-			return this.Equals((T)x, (T)y);
-		}
-
-		internal virtual int HashObject(object obj)
-		{
-			return this.GetHashCode((T)obj);
 		}
 
 		/// <summary>Initializes a new instance of the <see cref="T:System.Collections.Generic.EqualityComparer`1" /> class.</summary>
@@ -133,17 +123,6 @@ namespace System.Collections.Generic
 		{
 			return DefaultEquality.Hash(obj);
 		}
-
-		// The boxes are compared as they are: unboxing a decimal loses its value.
-		internal override bool EqualObjects(object x, object y)
-		{
-			return DefaultEquality.AreEqual(DefaultEquality.BoxRaw(typeof(T), x), DefaultEquality.BoxRaw(typeof(T), y));
-		}
-
-		internal override int HashObject(object obj)
-		{
-			return DefaultEquality.Hash(DefaultEquality.BoxRaw(typeof(T), obj));
-		}
 	}
 
 	internal static class DefaultEquality
@@ -153,16 +132,16 @@ namespace System.Collections.Generic
 				.@{[mscorlib]System.Type::IsInstanceOfType([mscorlib]System.Object)}(obj);")]
 		internal static extern bool IsValueOf(Type type, object obj);
 
-		// A raw value, as JSON gives, boxed as type so that it equals a box of the same value.
-		[Script(@"return typeof obj === ""object"" ? obj
-				: @{[mscorlib]System.Type::BoxTypeInstance([mscorlib]System.Type, [mscorlib]System.Object)}(type, obj);")]
-		internal static extern object BoxRaw(Type type, object obj);
-
 		internal static bool AreEqual(object x, object y)
 		{
 			if (object.IsNullOrUndefined(x) || object.IsNullOrUndefined(y))
 			{
 				return object.IsNullOrUndefined(x) && object.IsNullOrUndefined(y);
+			}
+
+			if (object.ReferenceEquals(x, y))
+			{
+				return true;
 			}
 
 			x = Text(x);
@@ -178,13 +157,13 @@ namespace System.Collections.Generic
 
 		// Two values whose type is a native JavaScript one and has no Equals of its own: boxed decimals,
 		// which are Number objects and not ValueType boxes, and combined delegates.
-		[Script(@"return x instanceof @:Number && y instanceof @:Number ? x.valueOf() === y.valueOf()
+		[Script(@"return x instanceof @:Number && y instanceof @:Number ? @:Number.prototype.valueOf.call(x) === @:Number.prototype.valueOf.call(y)
 				: typeof x === ""function"" && typeof y === ""function""
 					&& @{[mscorlib]System.Delegate::op_Equality([mscorlib]System.Delegate, [mscorlib]System.Delegate)}(x, y);")]
 		private static extern bool AreEqualNatives(object x, object y);
 
-		// JavaScript library code can give a string as a String object.
-		[Script(@"return obj instanceof @:String ? obj.valueOf() : obj;")]
+		// JavaScript library code can give a string as a String object, which may have a valueOf of its own.
+		[Script(@"return obj instanceof @:String ? @:String.prototype.valueOf.call(obj) : obj;")]
 		private static extern object Text(object obj);
 
 		// NaN equals NaN in .NET's Equals, but not in JavaScript's ===, which a box compares with.
@@ -197,7 +176,8 @@ namespace System.Collections.Generic
 		// wrap in JavaScript, so its result is made an int.
 		[Script(@"
 			var value = obj instanceof @{[mscorlib]System.ValueType} ? obj.@{[mscorlib]System.ValueType::boxedValue}
-				: obj instanceof @:Number || obj instanceof @:String ? obj.valueOf() : obj;
+				: obj instanceof @:Number ? @:Number.prototype.valueOf.call(obj)
+				: @{[mscorlib]System.Collections.Generic.DefaultEquality::Text([mscorlib]System.Object)}(obj);
 			var hash = 0, i;
 			if (typeof value === ""number"") {
 				if (value === (value | 0))
