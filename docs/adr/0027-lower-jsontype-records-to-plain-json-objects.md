@@ -270,7 +270,11 @@ virtual slots, and Roslyn's equality bodies. Those bodies call `EqualityComparer
 Report these in stage 1, beside `GetUnsupportedSyntax` (`Csc/Csc.cs:347-349`), so errors have source
 locations. `JsonRecordDiagnostics` in `NScript.Csc.Lib` does this with the code `NSC0171`. The converter checks
 the shape again at the first use of a record, because a referenced DLL may have been built without that step.
-Its errors name the record and the member but have no source location. Prefix every message with
+Its errors name the record and the member but have no source location. It reads the IL, because C# lets anyone put
+`[CompilerGenerated]` on a member: the constructor must store each parameter in its own property and do nothing
+else, and the accessors, the copy constructor and the typed `Equals` must be the generated ones. Both stages accept
+only the framework's own attributes and `IEquatable<T>`, not types of the same name in another assembly. Prefix
+every message with
 `[JsonType] record '{0}'`.
 
 | Case | Diagnostic text |

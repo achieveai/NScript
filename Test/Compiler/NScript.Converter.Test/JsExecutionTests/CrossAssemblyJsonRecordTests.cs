@@ -4,6 +4,8 @@ namespace NScript.Converter.Test.JsExecutionTests
     using System.IO;
     using System.Linq;
     using Microsoft.VisualStudio.TestTools.UnitTesting;
+    using Mono.Cecil;
+    using Mono.Cecil.Cil;
     using NScript.CLR;
     using NScript.Csc.Lib.Test;
 
@@ -89,6 +91,17 @@ public static class Program
         [DataRow("public int Score { get; set; } = 5;", "var q = new PersonDto(\"a\", 1);", "Score")]
         [DataRow("public int Score { get; set; } = 5;", "var q = new PersonDto(\"a\", 1) with { Age = 2 };", "Score")]
         [DataRow("public int Age { get; init; } = Age * 2;", "var q = new PersonDto(\"a\", 1);", "Age")]
+        [DataRow("public int Age { get; init; } = Age == 11 ? 99 : Age;", "var q = new PersonDto(\"a\", 11);", "Age")]
+        [DataRow("public int Age { get; init; } = Age != 11 ? Age : 99;", "var q = new PersonDto(\"a\", 11);", "Age")]
+        [DataRow("public string Name { get; init; } = Age != 11 ? Name : null;", "var q = new PersonDto(\"a\", 11);", "Name")]
+        [DataRow("[CompilerGenerated] public int Next() => Age + 1;", "int n = p.Next();", "Next")]
+        [DataRow("[CompilerGenerated] public PersonDto(int age) : this(\"a\", age) { }", "var q = new PersonDto(1);", "constructor")]
+        [DataRow("[CompilerGenerated] public string ToString(int x) => Name;", "var s = p.ToString(1);", "ToString", "cannot define 'ToString'; its record members are generated from its JSON properties.")]
+        [DataRow("[CompilerGenerated] public static bool operator ==(PersonDto a, int b) => true; [CompilerGenerated] public static bool operator !=(PersonDto a, int b) => true;", "var q = new PersonDto(\"a\", 1);", "op_Equality")]
+        [DataRow("[CompilerGenerated] public virtual bool Equals(PersonDto other) => true;", "var q = new PersonDto(\"a\", 1);", "Equals", "cannot define 'Equals'; its record members are generated from its JSON properties.")]
+        [DataRow("[CompilerGenerated] protected PersonDto(PersonDto other) { Name = \"b\"; }", "var q = new PersonDto(\"a\", 1);", "copy", "cannot define 'copy constructor'; its record members are generated from its JSON properties.")]
+        [DataRow("public int Age { [CompilerGenerated] get => field * 2; init; } = Age;", "int n = p.Age;", "Age")]
+        [DataRow("public int Age { get; [CompilerGenerated] init => field = value * 2; } = Age;", "int n = p.Age;", "Age")]
         [DataRow("public int Next() => Age + 1;", "int n = p.Next();", "Next")]
         [DataRow("public static int Zero() => 0;", "int n = PersonDto.Zero();", "Zero")]
         [DataRow("public int Extra;", "p.Extra = 2;", "Extra")]
@@ -117,6 +130,109 @@ public static class Program
 
             var firstLine = (error?.Message ?? "no error").Split('\n')[0];
             StringAssert.Contains(firstLine, "[JsonType] record 'PersonDto' " + (message ?? $"supports only positional properties in this version; remove '{name}'."));
+        }
+
+        /// <summary>C# never stores a property twice, but another compiler can.</summary>
+        [TestCategory("CI")]
+        [TestMethod]
+        public void PropertyStoredTwice_IsAnError()
+        {
+            CheckError(
+                "[JsonType] public record PersonDto(string Name, int Age);",
+                "supports only positional properties in this version; remove 'Age'.",
+                module =>
+                {
+                    var code = module.GetType("PersonDto").Methods.Single(method => method.IsConstructor && method.Parameters.Count == 2).Body.Instructions;
+                    var store = code.Last(instruction => instruction.OpCode.Code == Code.Stfld);
+                    var next = code.IndexOf(store) + 1;
+                    code.Insert(next++, Instruction.Create(OpCodes.Ldarg_0));
+                    code.Insert(next++, Instruction.Create(OpCodes.Ldarg_2));
+                    code.Insert(next, Instruction.Create(OpCodes.Stfld, (FieldReference)store.Operand));
+                });
+        }
+
+        /// <summary>A type of another assembly than mscorlib is not the framework's, whatever its name.</summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow("namespace System { public interface IEquatable<T> { bool Equals(T other); } }", "[JsonType] public record PersonDto(string Name, int Age) : System.IEquatable<PersonDto>;", "cannot use inheritance")]
+        [DataRow("namespace System { public struct Nullable<T> { } }", "[JsonType] public record PersonDto(string Name, System.Nullable<int> Age);", "cannot use type 'Nullable`1' for property 'Age'.")]
+        [DataRow("public class Other { public record PersonDto(int X); }", "public class Outer { [JsonType] public record PersonDto(string Name, int Age) : IEquatable<Other.PersonDto> { public bool Equals(Other.PersonDto other) => false; } }", "cannot use inheritance")]
+        public void NamesakeType_IsAnError(string type, string record, string message)
+            => CheckError(
+                type + "\n" + record,
+                message,
+                consumer: "class Program { static void Main() { object p = new " + (record.Contains("Outer") ? "Outer." : "") + "PersonDto(\"a\", default); } }");
+
+        /// <summary>An attribute of another assembly has no effect, also when it has the full name of NScript's.</summary>
+        [TestCategory("CI")]
+        [TestMethod]
+        public void NamesakeAttribute_IsIgnored()
+        {
+            JsExecutionHelper.ExecuteScript(
+                "{\"Name\":\"Ada\",\"Age\":36} {\"Name\":\"Ada\",\"Age\":37} Ada36 ynyy",
+                GetScript(
+                    "namespace System.Runtime.CompilerServices { public class ScriptNameAttribute : Attribute { public ScriptNameAttribute(string name) { } } }\n"
+                    + "[JsonType] public record PersonDto([property: ScriptName(\"display-name\")] string Name, int Age);",
+                    Consumer,
+                    true));
+        }
+
+        /// <summary>The check of one nested record must not stand for another of the same name.</summary>
+        [TestCategory("CI")]
+        [TestMethod]
+        public void SecondNestedRecordOfOneName_IsChecked()
+        {
+            CheckError(
+                "public class A { [JsonType] public record PersonDto(string Name); }\n"
+                + "public class B { [JsonType] public record PersonDto(string Name) { public int Extra; } }",
+                "remove 'Extra'.",
+                consumer: "class Program { static void Main() { object a = new A.PersonDto(\"a\"); object b = new B.PersonDto(\"a\"); } }");
+        }
+
+        /// <summary>The marker is legal on a primary constructor, and says nothing about its body.</summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void MarkedPrimaryConstructor_IsAPlainObject(bool isDebug)
+        {
+            JsExecutionHelper.ExecuteScript(
+                "{\"Name\":\"Ada\",\"Age\":36} {\"Name\":\"Ada\",\"Age\":37} Ada36 ynyy",
+                GetScript("[method: CompilerGenerated] [JsonType] public record PersonDto(string Name, int Age);", Consumer, isDebug));
+        }
+
+        /// <summary>IL has other instructions for the fourth and for the 256th argument.</summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void RecordWithManyProperties_IsAPlainObject(bool isDebug)
+        {
+            var indexes = Enumerable.Range(0, 300).ToList();
+            JsExecutionHelper.ExecuteScript(
+                "{" + string.Join(",", indexes.Select(index => $"\"P{index}\":{index}")) + "}",
+                GetScript(
+                    "[JsonType] public record Wide(" + string.Join(", ", indexes.Select(index => "int P" + index)) + ");",
+                    "public static class Program { [Script(\"console.info(@:JSON.stringify(value));\")] private static extern void Write(object value);"
+                        + " public static void Main() { Write(new Wide(" + string.Join(", ", indexes) + ")); } }",
+                    isDebug));
+        }
+
+        private static void CheckError(string library, string message, Action<ModuleDefinition> edit = null, string consumer = null)
+        {
+            Exception error = null;
+            try
+            {
+                GetScript(library, consumer ?? "class Program { static void Main() { object p = new PersonDto(\"a\", 1); } }", true, edit);
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+            }
+
+            var firstLine = (error?.Message ?? "no error").Split('\n')[0];
+            StringAssert.Contains(firstLine, "[JsonType] record 'PersonDto' ");
+            StringAssert.Contains(firstLine, message);
         }
 
         private const string InheritedKeysConsumer = @"
@@ -178,13 +294,21 @@ public static class Program
                 GetScript("[JsonType] public record PersonDto([property: ScriptName(\"A\\u00B7\")] string Name, int Age);", Consumer, isDebug));
         }
 
-        internal static string GetScript(string library, string consumer, bool isDebug)
+        internal static string GetScript(string library, string consumer, bool isDebug, Action<ModuleDefinition> edit = null)
         {
             TestAssemblyLoader.LoadAssemblies();
             string folder = Path.Combine(TestResources.FixtureDirectory, "json-records-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(folder);
             File.Copy(Path.Combine(TestResources.FixtureDirectory, "mscorlib.dll"), Path.Combine(folder, "mscorlib.dll"));
             TestResources.CompileSource(folder, "JsonRecordLibrary", Usings + library, isDebug, "mscorlib");
+            if (edit != null)
+            {
+                var path = Path.Combine(folder, "JsonRecordLibrary.dll");
+                using var module = ModuleDefinition.ReadModule(path, new ReaderParameters { InMemory = true });
+                edit(module);
+                module.Write(path);
+            }
+
             TestResources.CompileSource(folder, "JsonRecordConsumer", Usings + consumer, isDebug, "mscorlib", "JsonRecordLibrary");
 
             using var context = new ClrContext();

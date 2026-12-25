@@ -96,6 +96,68 @@ namespace NScript.Csc.Lib.Test
             AssertError(source, position, message);
         }
 
+        private const string Namesakes = @"
+namespace System { public interface IEquatable<T> { } }
+namespace System.Runtime.CompilerServices
+{
+    public class JsonTypeAttribute : Attribute { }
+    public class ScriptNameAttribute : Attribute { public ScriptNameAttribute(string name) { } }
+    public class PreserveNameAttribute : Attribute { }
+    public class PreserveCaseAttribute : Attribute { }
+}";
+
+        /// <summary>
+        /// The converter knows the framework's types by their assembly, so another assembly's type of
+        /// the same full name must not count here either.
+        /// </summary>
+        [DataTestMethod]
+        [DataRow("[JsonType] public record P([property: foreign::System.Runtime.CompilerServices.ScriptName(\"display-name\")] int X);", null)]
+        [DataRow("[JsonType] public record P([property: foreign::System.Runtime.CompilerServices.PreserveName] int ImportedExtension);", null)]
+        [DataRow("[foreign::System.Runtime.CompilerServices.JsonType] public record P(decimal X) { public int M() => 1; }", null)]
+        [DataRow("[JsonType] public record P([property: PreserveName, foreign::System.Runtime.CompilerServices.PreserveCase] int ImportedExtension);", "has invalid or duplicate JSON key 'importedExtension'.")]
+        [DataRow("[JsonType] public record P(int X) : foreign::System.IEquatable<P>;", "cannot use inheritance")]
+        [DataRow("public class MyJsonAttribute : JsonTypeAttribute { }\n[MyJson] public record P(decimal X);", "cannot use type 'decimal'")]
+        public void NamesakesOfAnotherAssembly_AreNotTheFramework(string source, string message)
+        {
+            TestAssemblyLoader.LoadAssemblies();
+            var mscorlib = MetadataReference.CreateFromFile(Path.Combine(TestResources.FixtureDirectory, "mscorlib.dll"));
+            var options = new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary);
+            using var library = new MemoryStream();
+            var result = CSharpCompilation.Create("Foreign", new[] { CSharpSyntaxTree.ParseText("using System;" + Namesakes) }, new[] { mscorlib }, options).Emit(library);
+            Assert.IsTrue(result.Success, string.Join("\n", result.Diagnostics));
+
+            var compilation = CSharpCompilation.Create(
+                "Probe",
+                new[] { CSharpSyntaxTree.ParseText("extern alias foreign;\nusing System;\nusing System.Runtime.CompilerServices;\n" + source) },
+                new MetadataReference[] { mscorlib, MetadataReference.CreateFromImage(library.ToArray()).WithAliases(new[] { "foreign" }) },
+                options);
+            Assert.AreEqual(string.Empty, string.Join("\n", compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error)));
+
+            var errors = SerializationHelper.GetUnsupportedSyntax(compilation).Select(error => error.GetMessage()).ToList();
+            Assert.AreEqual(message == null ? 0 : 1, errors.Count, string.Join("\n", errors));
+            StringAssert.Contains(string.Concat(errors), message ?? string.Empty);
+        }
+
+        /// <summary>The converter also accepts a class derived from the attribute, here in the record's own DLL.</summary>
+        [TestMethod]
+        public void ReferencedRecordWithDerivedAttribute_IsChecked()
+        {
+            using var library = new MemoryStream();
+            Assert.IsTrue(Compile("public class MyJsonAttribute : JsonTypeAttribute { } public class Outer { [MyJson] public record Dto(int X); }").Emit(library).Success);
+            var compilation = CSharpCompilation.Create(
+                "JsonRecordConsumer",
+                new[] { CSharpSyntaxTree.ParseText("public class Probe { public string Body(Outer.Dto p) => p.ToString(); }") },
+                new MetadataReference[]
+                {
+                    MetadataReference.CreateFromFile(Path.Combine(TestResources.FixtureDirectory, "mscorlib.dll")),
+                    MetadataReference.CreateFromImage(library.ToArray()),
+                },
+                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+            var error = SerializationHelper.GetUnsupportedSyntax(compilation).SingleOrDefault();
+
+            StringAssert.Contains(error?.GetMessage() ?? "no error", "does not support 'ToString' yet.");
+        }
+
         [DataTestMethod]
         [DataRow("string s = p.ToString();", "ToString")]
         [DataRow("string s = p?.ToString();", "ToString")]
@@ -224,34 +286,32 @@ namespace NScript.Csc.Lib.Test
         }
 
         /// <summary>
-        /// The mscorlib of the tests has no Task of T, and NScript has no LINQ, so this compiles
-        /// against .NET. The check only needs the C# compilation.
+        /// NScript has no LINQ, so this declares what it uses. The check only needs the C# compilation.
         /// </summary>
         [DataTestMethod]
-        [DataRow("async Task<Dto> Load() { var x = await Task.FromResult(p); return x with { Age = 2 }; } Task<Dto> t = Load();", 0)]
+        [DataRow("async Promise<Dto> Load() { var x = await Load(); return x with { Age = 2 }; } Promise<Dto> t = Load();", 0)]
+        [DataRow("async Promise<IEquatable<Dto>> Load() { await Load(); return p; } var t = Load();", 1)]
         [DataRow("List<Dto> l = new List<Dto> { p }.Where(x => x.Age > 1).Select(x => x with { Age = 2 }).ToList();", 0)]
         [DataRow("var l = from x in new[] { p } where x == p orderby x.Name select new { x, x.Age }; var g = new[] { p }.GroupBy(x => x.Name).ToDictionary(x => x.Key, x => x.First());", 0)]
         [DataRow("var l = new[] { p }.Select(x => (IEquatable<Dto>)x).ToList();", 1)]
-        public void TaskAndLinq_OfDotNet(string statement, int errors)
+        public void AsyncAndLinq_AreChecked(string statement, int errors)
         {
-            const string Attribute = "namespace System.Runtime.CompilerServices { public class JsonTypeAttribute : System.Attribute { } }";
-            var compilation = CSharpCompilation.Create(
-                "JsonRecordDotNetProbe",
-                new[]
-                {
-                    CSharpSyntaxTree.ParseText(
-                        "using System; using System.Collections.Generic; using System.Linq; using System.Threading.Tasks; using System.Runtime.CompilerServices;\n"
-                        + Dto + "public class Probe { public void Body(Dto p) { " + statement + " } }"),
-                    CSharpSyntaxTree.ParseText(Attribute),
-                },
-                ((string)AppContext.GetData("TRUSTED_PLATFORM_ASSEMBLIES")).Split(Path.PathSeparator)
-                    .Where(path => Path.GetFileName(path).StartsWith("System.", StringComparison.Ordinal))
-                    .Select(path => MetadataReference.CreateFromFile(path)),
-                new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-            var compilerErrors = compilation.GetDiagnostics().Where(d => d.Severity == DiagnosticSeverity.Error);
+            const string Linq = @"
+public interface IGrouping<out K, out T> : IEnumerable<T> { K Key { get; } }
+public static class Enumerable
+{
+    public static IEnumerable<T> Where<T>(this IEnumerable<T> s, Func<T, bool> f) => null;
+    public static IEnumerable<R> Select<T, R>(this IEnumerable<T> s, Func<T, R> f) => null;
+    public static IEnumerable<T> OrderBy<T, K>(this IEnumerable<T> s, Func<T, K> f) => null;
+    public static IEnumerable<IGrouping<K, T>> GroupBy<T, K>(this IEnumerable<T> s, Func<T, K> f) => null;
+    public static Dictionary<K, V> ToDictionary<T, K, V>(this IEnumerable<T> s, Func<T, K> k, Func<T, V> v) => null;
+    public static T First<T>(this IEnumerable<T> s) => default;
+    public static List<T> ToList<T>(this IEnumerable<T> s) => null;
+}
+";
+            var found = GetErrors("using System.Collections.Generic;\n" + Dto + Linq + "public class Probe { public void Body(Dto p) { " + statement + " } }");
 
-            Assert.AreEqual(string.Empty, string.Join("\n", compilerErrors));
-            Assert.AreEqual(errors, SerializationHelper.GetUnsupportedSyntax(compilation).Count());
+            Assert.AreEqual(errors, found.Length, string.Join("\n", found));
         }
 
         /// <summary>

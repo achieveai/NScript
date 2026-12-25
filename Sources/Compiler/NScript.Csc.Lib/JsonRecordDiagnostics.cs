@@ -37,11 +37,26 @@ namespace NScript.Csc.Lib
             => type is INamedTypeSymbol { IsRecord: true }
                 && type.OriginalDefinition.GetAttributes().Any(attribute => IsNScriptAttribute(attribute, "JsonTypeAttribute"));
 
-        // Another library can have an attribute with the same name, which the converter ignores.
+        // As in the converter's SelectAttribute, a derived attribute counts, and one of the same name
+        // in another assembly than the framework's, which is the one that has System.Object, does not.
         private static bool IsNScriptAttribute(AttributeData attribute, string name)
-            => attribute.AttributeClass is { ContainingType: null } type
-                && type.Name == name
-                && type.ContainingNamespace.ToDisplayString() == "System.Runtime.CompilerServices";
+        {
+            var types = new List<INamedTypeSymbol>();
+            for (var type = attribute.AttributeClass; type != null; type = type.BaseType)
+            {
+                types.Add(type);
+            }
+
+            return types.Count > 0
+                && types[types.Count - 1].SpecialType == SpecialType.System_Object
+                && types.Any(type => IsFramework(type, "System.Runtime.CompilerServices", name, types[types.Count - 1]));
+        }
+
+        private static bool IsFramework(INamedTypeSymbol type, string containingNamespace, string metadataName, INamedTypeSymbol systemObject)
+            => type.MetadataName == metadataName
+                && type.ContainingType == null
+                && type.ContainingNamespace.ToDisplayString() == containingNamespace
+                && SymbolEqualityComparer.Default.Equals(type.ContainingAssembly, systemObject.ContainingAssembly);
 
         /// <summary>Errors in the declarations, then in the uses, each with the node it is about.</summary>
         internal static IEnumerable<(SyntaxNode node, Diagnostic error)> Get(Compilation compilation)
@@ -61,44 +76,45 @@ namespace NScript.Csc.Lib
 
             var declarations = records.SelectMany(item => GetShapeErrors(item.node, item.symbol));
 
-            var uses = records.Any(item => IsJsonRecord(item.symbol)) || compilation.References.Any(DeclaresJsonRecord)
+            var uses = records.Any(item => IsJsonRecord(item.symbol)) || compilation.References.Any(reference => DeclaresJsonRecord(reference, compilation))
                 ? compilation.SyntaxTrees.SelectMany(tree => GetUseErrors(tree, compilation))
                 : Enumerable.Empty<(SyntaxNode, Diagnostic)>();
 
             return declarations.Concat(uses);
         }
 
-        // Reads the metadata tables, because creating a symbol for each type of each reference is slow.
-        private static bool DeclaresJsonRecord(MetadataReference reference)
+        // Finds the records in the metadata tables, because creating a symbol for each type of each
+        // reference is slow.
+        private static bool DeclaresJsonRecord(MetadataReference reference, Compilation compilation)
         {
-            if (!(reference is PortableExecutableReference file))
+            if (!(reference is PortableExecutableReference file)
+                || !(compilation.GetAssemblyOrModuleSymbol(reference) is IAssemblySymbol symbol))
             {
                 return true;
             }
 
-            var modules = file.GetMetadata() switch
-            {
-                AssemblyMetadata assembly => assembly.GetModules().AsEnumerable(),
-                ModuleMetadata module => new[] { module },
-                _ => Enumerable.Empty<ModuleMetadata>(),
-            };
+            var modules = file.GetMetadata() is AssemblyMetadata assembly
+                ? assembly.GetModules().AsEnumerable()
+                : Enumerable.Empty<ModuleMetadata>();
 
             return modules.Any(module =>
             {
                 var reader = module.GetMetadataReader();
                 return reader.TypeDefinitions
                     .Select(reader.GetTypeDefinition)
-                    .Any(type => type.GetCustomAttributes().Any(attribute => IsJsonTypeAttribute(reader, attribute))
-                        && type.GetMethods().Any(method => reader.StringComparer.Equals(reader.GetMethodDefinition(method).Name, "<Clone>$")));
+                    .Where(type => type.GetCustomAttributes().Count > 0
+                        && type.GetMethods().Any(method => reader.StringComparer.Equals(reader.GetMethodDefinition(method).Name, "<Clone>$")))
+                    .Any(type => IsJsonRecord(symbol.GetTypeByMetadataName(GetMetadataName(reader, type))));
             });
         }
 
-        private static bool IsJsonTypeAttribute(MetadataReader reader, CustomAttributeHandle handle)
+        private static string GetMetadataName(MetadataReader reader, TypeDefinition type)
         {
-            var constructor = reader.GetCustomAttribute(handle).Constructor;
-            return constructor.Kind == HandleKind.MemberReference
-                && reader.GetMemberReference((MemberReferenceHandle)constructor).Parent is { Kind: HandleKind.TypeReference } parent
-                && reader.StringComparer.Equals(reader.GetTypeReference((TypeReferenceHandle)parent).Name, "JsonTypeAttribute");
+            var name = reader.GetString(type.Name);
+            var outer = type.GetDeclaringType();
+            return !outer.IsNil ? GetMetadataName(reader, reader.GetTypeDefinition(outer)) + "+" + name
+                : type.Namespace.IsNil ? name
+                : reader.GetString(type.Namespace) + "." + name;
         }
 
         private static IEnumerable<(SyntaxNode, Diagnostic)> GetShapeErrors(RecordDeclarationSyntax node, INamedTypeSymbol record)
@@ -193,8 +209,7 @@ namespace NScript.Csc.Lib
         }
 
         private static bool IsOwnEquatable(INamedTypeSymbol type, INamedTypeSymbol record)
-            => type is { Name: "IEquatable", Arity: 1, ContainingType: null }
-                && type.ContainingNamespace.ToDisplayString() == "System"
+            => IsFramework(type, "System", "IEquatable`1", record.BaseType)
                 && SymbolEqualityComparer.Default.Equals(type.TypeArguments[0], record);
 
         private static (ITypeSymbol Record, string Member) GetUnsupportedUse(SyntaxNode node, SemanticModel model)
