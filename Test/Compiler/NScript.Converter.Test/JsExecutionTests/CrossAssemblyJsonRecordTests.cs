@@ -99,6 +99,8 @@ public static class Program
         [DataRow("[CompilerGenerated] public string ToString(int x) => Name;", "var s = p.ToString(1);", "ToString", "cannot define 'ToString'; its record members are generated from its JSON properties.")]
         [DataRow("[CompilerGenerated] public static bool operator ==(PersonDto a, int b) => true; [CompilerGenerated] public static bool operator !=(PersonDto a, int b) => true;", "var q = new PersonDto(\"a\", 1);", "op_Equality")]
         [DataRow("[CompilerGenerated] public virtual bool Equals(PersonDto other) => true;", "var q = new PersonDto(\"a\", 1);", "Equals", "cannot define 'Equals'; its record members are generated from its JSON properties.")]
+        [DataRow("[CompilerGenerated] public override int GetHashCode() => Age + 1;", "int n = p.GetHashCode();", "GetHashCode", "cannot define 'GetHashCode'; its record members are generated from its JSON properties.")]
+        [DataRow("protected virtual Type EqualityContract { [CompilerGenerated] get => Age == 1 ? typeof(int) : typeof(PersonDto); }", "bool same = p.Equals(null);", "EqualityContract", "cannot define 'EqualityContract'; its record members are generated from its JSON properties.")]
         [DataRow("[CompilerGenerated] protected PersonDto(PersonDto other) { Name = \"b\"; }", "var q = new PersonDto(\"a\", 1);", "copy", "cannot define 'copy constructor'; its record members are generated from its JSON properties.")]
         [DataRow("public int Age { [CompilerGenerated] get => field * 2; init; } = Age;", "int n = p.Age;", "Age")]
         [DataRow("public int Age { get; [CompilerGenerated] init => field = value * 2; } = Age;", "int n = p.Age;", "Age")]

@@ -210,8 +210,10 @@ namespace NScript.Converter
                 })
                 .ToList();
 
-        // Only the converter's own copy and equality run, so another body in either would be lost.
-        // Nothing can use the other record members, so their signature is enough.
+        // Only the converter's own copy, equality and hash code run, so another body in one of these, or
+        // in the EqualityContract that the last two read, would be lost. C# allows no other Equals(object),
+        // operator or clone method with these parameters, and a call of the rest is an error, so for them
+        // the signature is enough.
         private static bool IsGenerated(ConverterContext context, MethodDefinition method, List<PropertyDefinition> properties)
             => method.CustomAttributes.Any(attribute =>
                     IsFramework(context, attribute.AttributeType, "System.Runtime.CompilerServices.CompilerGeneratedAttribute"))
@@ -220,12 +222,18 @@ namespace NScript.Converter
                     ".ctor" => IsCopyConstructor(method) && CopiesFields(method, properties),
                     EqualsName => method.Parameters.Count == 1
                         && (method.Parameters[0].ParameterType.MetadataType == MetadataType.Object
-                            || (IsTypedEquals(method) && ComparesFields(method, properties))),
+                            || (IsTypedEquals(method) && ReadsEachField(method, properties, 2))),
                     EqualityName or InequalityName => method.Parameters.All(parameter => IsType(parameter.ParameterType, method.DeclaringType)),
-                    CloneName or "ToString" or "GetHashCode" => method.Parameters.Count == 0,
+                    "GetHashCode" => method.Parameters.Count == 0 && ReadsEachField(method, properties, 1),
+                    CloneName or "ToString" => method.Parameters.Count == 0,
                     "PrintMembers" => method.Parameters.Count == 1,
                     "Deconstruct" => method.Parameters.Count == properties.Count,
-                    "get_" + EqualityContractName => true,
+                    "get_" + EqualityContractName => GetCode(method).SequenceEqual(new[]
+                    {
+                        "ldtoken " + method.DeclaringType.FullName,
+                        "call System.Type System.Type::GetTypeFromHandle(System.RuntimeTypeHandle)",
+                        "ret",
+                    }),
                     _ => method.IsGetter || method.IsSetter,
                 };
 
@@ -235,11 +243,12 @@ namespace NScript.Converter
                     .Concat(properties.Select(GetField).SelectMany(field => new[] { "arg 0", "arg 1", "ldfld " + field.FullName, "stfld " + field.FullName }))
                     .Append("ret"));
 
-        // C# code cannot name a backing field, so only the generated method reads each one twice.
-        private static bool ComparesFields(MethodDefinition equals, List<PropertyDefinition> properties)
-            => GetCode(equals)
+        // C# code cannot name a backing field, so only the generated methods read them: Equals each one
+        // twice, GetHashCode once.
+        private static bool ReadsEachField(MethodDefinition method, List<PropertyDefinition> properties, int times)
+            => GetCode(method)
                 .Where(instruction => instruction.StartsWith("ldfld ", StringComparison.Ordinal))
-                .SequenceEqual(properties.Select(GetField).SelectMany(field => new[] { "ldfld " + field.FullName, "ldfld " + field.FullName }));
+                .SequenceEqual(properties.SelectMany(property => Enumerable.Repeat("ldfld " + GetField(property).FullName, times)));
 
         private static bool IsCopyConstructor(MethodDefinition method)
             => method.IsConstructor
