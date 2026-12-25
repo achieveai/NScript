@@ -2593,8 +2593,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     NativeArray<ChainListenerHandle> handles = state.ChainListeners[entryIndex];
                     if (GraphEngine.GetChainOwner(state, entry, segmentIndex) != (object)sender)
                     {
-                        GraphEngine.UnwireChainedSubscription(state, entryIndex);
-                        GraphEngine.WireChainedSubscription(state, entry, entryIndex);
+                        // Find the first stale owner and keep its verified prefix, especially the
+                        // root listener. A forward full unwire can detach that root before a suffix
+                        // remover throws; owner-based resume cannot tell that it is unsubscribed.
+                        GraphEngine.ResumeChainWiring(state, entry, entryIndex, handles);
                     }
                     else
                     {

@@ -256,6 +256,7 @@ namespace Sunlight.Framework.UI.Test
 
         public bool ThrowInner;
         public bool ThrowInnerRemoval;
+        public bool ThrowInnerRemovalOnce;
         public int InnerReads;
         public int InnerRemovalAttempts;
 
@@ -286,14 +287,25 @@ namespace Sunlight.Framework.UI.Test
         {
             if (propertyName != "Inner") return;
             this.InnerRemovalAttempts++;
-            if (this.ThrowInnerRemoval) throw new Exception("Inner listener removal blocked");
+            if (this.ThrowInnerRemoval || this.ThrowInnerRemovalOnce)
+            {
+                this.ThrowInnerRemovalOnce = false;
+                throw new Exception("Inner listener removal blocked");
+            }
             this.innerHandlers = (Action<INotifyPropertyChanged, string>)Delegate.Remove(this.innerHandlers, callback);
         }
+    }
+
+    /// <summary>Plain hop whose State can be replaced without a property notification.</summary>
+    public class ChainPlainRelay
+    {
+        public ChainTransientMid State { get; set; }
     }
 
     public class ChainTransientHost : ObservableObject
     {
         [AutoFire] public ChainTransientMid Mid { get; set; }
+        [AutoFire] public ChainPlainRelay Relay { get; set; }
         [AutoFire] public bool Show { get; set; }
     }
 
@@ -398,6 +410,12 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfTransient.skin.cshtml")]
         public static Skin RazorChainIfTransient
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainStaleSender.skin.cshtml")]
+        public static Skin RazorChainStaleSender
         {
             get { return null; }
         }
@@ -1090,6 +1108,65 @@ namespace Sunlight.Framework.UI.Test
                 GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
                 GraphFlushCoordinator.Reset();
                 TaskScheduler.Instance = new TaskScheduler(new TestWindowTimer(), 10, 10);
+            }
+        }
+
+        [Test]
+        public static void TestStaleSenderRemovalFailureKeepsRootSubscription(Assert assert)
+        {
+            GraphFlushCoordinator.BatchingEnabled = false;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            GraphFlushCoordinator.Reset();
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var relay = new ChainPlainRelay();
+                relay.State = firstMid;
+                var host = new ChainTransientHost();
+                host.Relay = relay;
+                var root = Mount(
+                    new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                    host,
+                    RazorChainGapTemplates.RazorChainStaleSender);
+                assert.Equal("a", root.QuerySelector(".lbl").TextContent, "The Relay.State.Inner chain renders initially");
+
+                var second = NewState("b");
+                var secondMid = new ChainTransientMid();
+                secondMid.SetInner(second);
+                firstMid.ThrowInnerRemovalOnce = true;
+                relay.State = secondMid;
+                first.Label = "stale";
+
+                assert.Equal("b", root.QuerySelector(".lbl").TextContent,
+                    "The stale-leaf notification discovers the silent State replacement");
+                assert.Equal(2, firstMid.InnerRemovalAttempts,
+                    "The one-shot Inner removal failure is retried by recovery");
+                assert.Equal(0, first.LiveListeners, "The stale leaf is detached after recovery");
+                assert.Equal(1, second.LiveListeners, "The current leaf is subscribed exactly once");
+
+                var third = NewState("c");
+                var thirdMid = new ChainTransientMid();
+                thirdMid.SetInner(third);
+                var replacementRelay = new ChainPlainRelay();
+                replacementRelay.State = thirdMid;
+                host.Relay = replacementRelay;
+
+                assert.Equal("c", root.QuerySelector(".lbl").TextContent,
+                    "The root Relay setter remains live after stale-sender recovery");
+                assert.Equal(0, second.LiveListeners, "The Relay replacement detaches the previous leaf");
+                assert.Equal(1, third.LiveListeners, "The Relay replacement subscribes its leaf exactly once");
+
+                third.Label = "d";
+                assert.Equal("d", root.QuerySelector(".lbl").TextContent,
+                    "The replacement leaf propagates a later edit without a remount or manual flush");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
             }
         }
 
