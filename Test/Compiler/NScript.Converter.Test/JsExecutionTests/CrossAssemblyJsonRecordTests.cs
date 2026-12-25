@@ -60,6 +60,7 @@ public static class Program
         [DataRow("toString")]
         [DataRow("toLocaleString")]
         [DataRow("toJSON")]
+        [DataRow("\u2E2F")]
         public void InvalidKey_OfAnotherAssembly_IsAnError(string key)
         {
             var library = "[JsonType] public record PersonDto([property: ScriptName(\"" + key + "\")] string Name, int Age);";
@@ -74,6 +75,107 @@ public static class Program
             }
 
             StringAssert.Contains(error?.ToString() ?? "no error", $"[JsonType] record 'PersonDto' has invalid or duplicate JSON key '{key}'.");
+        }
+
+        /// <summary>
+        /// A member that the object cannot carry must stop the compile before any use of it is
+        /// converted, with a message that says what to do.
+        /// </summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow("private int s; public int Score { get => s; set { s = value; } }", "p.Score = 2;", "Score")]
+        [DataRow("private int s; public int Score { get => s; set { s = value; } }", "int n = p.Score;", "Score")]
+        [DataRow("public int Score { get; set; } = 5;", "p.Score = 2;", "Score")]
+        [DataRow("public int Score { get; set; } = 5;", "var q = new PersonDto(\"a\", 1);", "Score")]
+        [DataRow("public int Score { get; set; } = 5;", "var q = new PersonDto(\"a\", 1) with { Age = 2 };", "Score")]
+        [DataRow("public int Age { get; init; } = Age * 2;", "var q = new PersonDto(\"a\", 1);", "Age")]
+        [DataRow("public int Next() => Age + 1;", "int n = p.Next();", "Next")]
+        [DataRow("public static int Zero() => 0;", "int n = PersonDto.Zero();", "Zero")]
+        [DataRow("public int Extra;", "p.Extra = 2;", "Extra")]
+        [DataRow("public PersonDto(int age) : this(\"a\", age) { }", "var q = new PersonDto(1);", "constructor")]
+        [DataRow("public override string ToString() => Name;", "var q = new PersonDto(\"a\", 1);", "ToString", "cannot define 'ToString'; its record members are generated from its JSON properties.")]
+        public void ExtraMember_OfAnotherAssembly_IsAnError(string member, string use, string name, string message = null)
+        {
+            CheckExtraMember(member, "class Program { static void Main() { " + use.Replace("p.", "new PersonDto(\"a\", 1).") + " } }", name, message);
+
+            // A DTO that is only a parameter: nothing before the use converts the record.
+            CheckExtraMember(member, "class Program { static void Main() { Use(null); } static void Use(PersonDto p) { " + use.Replace("new PersonDto(\"a\", 1) with", "p with") + " } }", name, message);
+        }
+
+        private static void CheckExtraMember(string member, string consumer, string name, string message)
+        {
+            var library = "[JsonType] public record PersonDto(string Name, int Age) { " + member + " }";
+            Exception error = null;
+            try
+            {
+                GetScript(library, consumer, true);
+            }
+            catch (Exception exception)
+            {
+                error = exception;
+            }
+
+            var firstLine = (error?.Message ?? "no error").Split('\n')[0];
+            StringAssert.Contains(firstLine, "[JsonType] record 'PersonDto' " + (message ?? $"supports only positional properties in this version; remove '{name}'."));
+        }
+
+        private const string InheritedKeysConsumer = @"
+public static class Program
+{
+    [Script(""console.info(text);"")]
+    private static extern void WriteLine(string text);
+
+    [Script(""return @:JSON.parse(text);"")]
+    private static extern Dto Parse(string text);
+
+    [Script(""return typeof value[key];"")]
+    private static extern string TypeOf(object value, string key);
+
+    private static string Y(bool value) => value ? ""y"" : ""n"";
+
+    public static void Main()
+    {
+        var omitted = Parse(""{\""Age\"":1}"");
+        var nulls = Parse(""{\""constructor\"":null,\""hasOwnProperty\"":null,\""valueOf\"":null,\""Age\"":1}"");
+        var present = Parse(""{\""constructor\"":\""c\"",\""hasOwnProperty\"":\""h\"",\""valueOf\"":\""v\"",\""Age\"":1}"");
+        var copy = omitted with { Age = 2 };
+        var presentCopy = present with { Age = 1 };
+        WriteLine(
+            Y(omitted == nulls) + Y(nulls == omitted) + Y(omitted.Equals(new Dto(null, null, null, 1))) + Y(omitted == present)
+            + Y(present == new Dto(""c"", ""h"", ""v"", 1)) + Y(present == presentCopy) + Y(copy == nulls)
+            + "" "" + TypeOf(presentCopy, ""constructor"") + "" "" + TypeOf(presentCopy, ""hasOwnProperty"")
+            + "" "" + TypeOf(copy, ""constructor"") + "" "" + TypeOf(copy, ""hasOwnProperty"") + "" "" + TypeOf(copy, ""valueOf""));
+    }
+}";
+
+        private const string InheritedKeysLibrary =
+            "[JsonType] public record Dto([property: ScriptName(\"constructor\")] string A, [property: ScriptName(\"hasOwnProperty\")] string B, [property: ScriptName(\"valueOf\")] string C, int Age);";
+
+        /// <summary>
+        /// Every object inherits these names, so a key that the JSON left out must not read as the
+        /// inherited function. The keys can also hold data, so the object's own functions are not usable.
+        /// </summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void KeysThatEveryObjectInherits_AreReadAsData(bool isDebug)
+        {
+            JsExecutionHelper.ExecuteScript(
+                "yyynyyn string string undefined undefined undefined",
+                GetScript(InheritedKeysLibrary, InheritedKeysConsumer, isDebug));
+        }
+
+        /// <summary>U+00B7 can follow the first character of a JS identifier.</summary>
+        [TestCategory("CI")]
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void KeyWithMiddleDot_IsAPlainKey(bool isDebug)
+        {
+            JsExecutionHelper.ExecuteScript(
+                "{\"A\u00B7\":\"Ada\",\"Age\":36} {\"A\u00B7\":\"Ada\",\"Age\":37} Ada36 ynyy",
+                GetScript("[JsonType] public record PersonDto([property: ScriptName(\"A\\u00B7\")] string Name, int Age);", Consumer, isDebug));
         }
 
         internal static string GetScript(string library, string consumer, bool isDebug)

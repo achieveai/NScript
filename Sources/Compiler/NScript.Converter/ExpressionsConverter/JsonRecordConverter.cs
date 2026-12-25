@@ -133,7 +133,7 @@ namespace NScript.Converter.ExpressionsConverter
                 {
                     copy.AddInitializer(
                         converter.Resolve(property),
-                        Read(converter, property, converter.ResolveThis(scope, null)));
+                        ReadOwn(converter, property, () => converter.ResolveThis(scope, null)));
                 }
 
                 result = copy;
@@ -198,8 +198,8 @@ namespace NScript.Converter.ExpressionsConverter
 
             foreach (var property in JsonRecord.GetProperties(type))
             {
-                JST.Expression X() => Read(converter, property, Left());
-                JST.Expression Y() => Read(converter, property, Right());
+                JST.Expression X() => ReadOwn(converter, property, Left);
+                JST.Expression Y() => ReadOwn(converter, property, Right);
 
                 // A key that JSON left out is undefined, and equals null.
                 var equal = Binary(
@@ -245,6 +245,25 @@ namespace NScript.Converter.ExpressionsConverter
                 converter.Scope,
                 value,
                 new JST.IdentifierExpression(converter.Resolve(property), converter.Scope));
+
+        // Object.prototype.hasOwnProperty.call(value, "key") ? value.key : void 0
+        // A key that the JSON left out would otherwise read what every object inherits, such as
+        // constructor. The object's own hasOwnProperty can be data.
+        private static JST.Expression ReadOwn(IMethodScopeConverter converter, PropertyDefinition property, Func<JST.Expression> value)
+        {
+            var scope = converter.Scope;
+            return new JST.ConditionalOperatorExpression(
+                null,
+                scope,
+                new JST.MethodCallExpression(
+                    null,
+                    scope,
+                    new JST.ScriptLiteralExpression(null, scope, "Object.prototype.hasOwnProperty.call"),
+                    value(),
+                    new JST.StringLiteralExpression(scope, JsonRecord.GetKey(converter.RuntimeManager.Context, property))),
+                Read(converter, property, value()),
+                new JST.ScriptLiteralExpression(null, scope, "void 0"));
+        }
 
         private static JST.Expression Binary(
             JST.IdentifierScope scope,

@@ -119,6 +119,11 @@ namespace NScript.Converter
             = new(MemberReferenceComparer.Instance);
 
         /// <summary>
+        /// The [JsonType] records whose shape JsonRecord has checked.
+        /// </summary>
+        internal HashSet<TypeDefinition> ValidJsonRecords { get; } = new(MemberReferenceComparer.Instance);
+
+        /// <summary>
         /// The resource name mapping.
         /// </summary>
         private readonly Dictionary<ModuleDefinition, Dictionary<string, string>> resourceNameMapping
@@ -282,6 +287,7 @@ namespace NScript.Converter
                 this.methodAstMapping.Remove(method);
             }
 
+            this.ValidJsonRecords.RemoveWhere(refresh.IsAffected);
             var kinds = this.typeKindMapping.Where(entry => refresh.IsAffected(entry.Key)).ToList();
             foreach (var entry in kinds)
             {
@@ -1286,7 +1292,6 @@ namespace NScript.Converter
             // reason: no JS object carries them. They are never run; see JsonRecordConverter.
             if (JsonRecord.Is(this, typeDefinition))
             {
-                JsonRecord.Validate(this, typeDefinition);
                 this.typeKindMapping.Add(typeDefinition, TypeKind.JSONType);
                 return TypeKind.JSONType;
             }

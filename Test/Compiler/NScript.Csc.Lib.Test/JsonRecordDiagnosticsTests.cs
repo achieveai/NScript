@@ -25,6 +25,8 @@ namespace NScript.Csc.Lib.Test
             + " public class Box<T> where T : IEquatable<T> { public static int Count; } public class Free<T> { }"
             + " public class Bag : System.Collections.IEnumerable { public void Add<T>(T item) where T : IEquatable<T> { } public System.Collections.IEnumerator GetEnumerator() => null; }"
             + " public record Other(int X);"
+            + " public class Label { public static string operator +(Label a, Dto b) => \"\"; public static Label operator +(Label a, int b) => a; }"
+            + " public class Sum { public static implicit operator Sum(string s) => null; public static string operator +(Sum a, Dto b) => \"\"; }"
             + " public class Parts { public void Deconstruct(out Dto a, out int b) { a = null; b = 0; } }"
             + " public class Outer { public void Deconstruct(out Parts a, out int b) { a = null; b = 0; } }"
             + " public static class Extensions { public static void Deconstruct(this Other o, out Dto a, out int b) { a = null; b = 0; } }"
@@ -41,6 +43,10 @@ namespace NScript.Csc.Lib.Test
         [DataRow("public record A(int X); public record B(int X, decimal Y) : A(X) { public virtual int Z => 1; public override string ToString() => \"\"; }")]
         [DataRow("public record struct S(int X); public record G<T>(T X);")]
         [DataRow("[JsonType] public class C { public extern int X { get; set; } }")]
+        [DataRow("namespace OtherSerializer { public class ScriptNameAttribute : Attribute { public ScriptNameAttribute(string name) { } } public class PreserveNameAttribute : Attribute { } }\n[JsonType] public record Dto([property: OtherSerializer.ScriptName(\"display-name\")] string Name, [property: OtherSerializer.PreserveName] int ToString2);")]
+        [DataRow("[JsonType] public record Dto([property: ScriptName(\"A\\u00B7\")] string Name, [property: ScriptName(\"\\u2118\")] int Age);")]
+        [DataRow("[JsonType] public record Dto([property: PreserveCase] int ImportedExtension, int ToJSON);")]
+        [DataRow("[JsonType] public record Dto(int X) : IEquatable<Dto>;")]
         public void SupportedShapes_HaveNoError(string source)
         {
             Assert.AreEqual(string.Empty, string.Join("\n", GetErrors(source)));
@@ -73,6 +79,11 @@ namespace NScript.Csc.Lib.Test
         [DataRow("[JsonType] public record P(object X);", "1,35", "cannot use type 'object'")]
         [DataRow("[JsonType] public record P(int toJSON);", "1,32", "has invalid or duplicate JSON key 'toJSON'.")]
         [DataRow("[JsonType] public record P([property: ScriptName(\"__proto__\")] int X);", "1,68", "has invalid or duplicate JSON key '__proto__'.")]
+        [DataRow("namespace Domain { public interface IEquatable<T> { } }\n[JsonType] public record B(int X) : Domain.IEquatable<B>;", "2,26", "'B' cannot use inheritance")]
+        [DataRow("public record O(int X);\n[JsonType] public record B(int X) : IEquatable<O> { public bool Equals(O other) => false; }", "2,26", "'B' cannot use inheritance")]
+        [DataRow("[JsonType] public record P([property: PreserveName] int ImportedExtension);", "1,57", "has invalid or duplicate JSON key 'importedExtension'.")]
+        [DataRow("[JsonType] public record P([property: PreserveName] int X, int x);", "1,64", "has invalid or duplicate JSON key 'x'.")]
+        [DataRow("[JsonType] public record P([property: ScriptName(\"\\u2E2F\")] int X);", "1,65", "has invalid or duplicate JSON key '\u2E2F'.")]
         [DataRow("[JsonType] public record P(int X, [property: ScriptName(\"X\")] int Y);", "1,67", "has invalid or duplicate JSON key 'X'.")]
         [DataRow("[JsonType] public record P([property: ScriptName(\"a-b\")] int X);", "1,62", "has invalid or duplicate JSON key 'a-b'.")]
         [DataRow("[JsonType] public record P([property: ScriptName(\"1a\")] int X);", "1,61", "has invalid or duplicate JSON key '1a'.")]
@@ -147,6 +158,9 @@ namespace NScript.Csc.Lib.Test
         [DataRow("Action<IEquatable<Dto>> f = null; Action<Dto> g = f;")]
         [DataRow("Second s = null; ISource<IEquatable<Dto>> i = s;")]
         [DataRow("G.Read(p);")]
+        [DataRow("Dto other = null; IEquatable<Dto> x = p ?? other;")]
+        [DataRow("Dto other = null; IEquatable<Dto> x = p != null ? p : other;")]
+        [DataRow("IEquatable<Dto> x = null; x ??= p;")]
         [DataRow("IEquatable<Dto>[] all = { p };")]
         [DataRow("IEquatable<Dto>[] all = new Dto[1];")]
         [DataRow("System.Collections.Generic.IEnumerable<IEquatable<Dto>> all = new Dto[1];")]
@@ -194,6 +208,8 @@ namespace NScript.Csc.Lib.Test
         [DataRow("(Dto, int) t = (p, 1); (Dto, int)? u = t; (object, int)? v = t;")]
         [DataRow("System.Collections.Generic.IList<Dto> l = null; bool b = l is System.Collections.Generic.IList<IEquatable<Dto>>; var x = l as System.Collections.Generic.IList<IEquatable<Dto>>;")]
         [DataRow("Exact e = null; ISource<IEquatable<Dto>> i = e;")]
+        [DataRow("Label label = null; string s = label + p; s = label + p + \"a\";")]
+        [DataRow("Sum sum = null; sum += p;")]
         [DataRow("Second s = null; ISource<object> i = s; ISource<Dto> j = s;")]
         [DataRow("(object x, int y) = new Parts(); (Dto z, _) = new Parts(); foreach (var (a, b) in new Parts[1]) { }")]
         [DataRow("Dto[] s = { p }; Dto[] a = [..s, p]; object[] o = [..s]; System.Collections.Generic.List<Dto> l = [..s];")]

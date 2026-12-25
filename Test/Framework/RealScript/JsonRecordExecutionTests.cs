@@ -23,6 +23,9 @@ namespace RealScript
         [JsonType]
         public sealed record MixedDto(bool On, double Size, Level Level, int? Count, bool? Flag, double? Ratio, Level? Next);
 
+        [JsonType]
+        public record OptionDto(string Name, int Size = 7, int Count = 1);
+
         private static string log = "";
 
         public static void Main()
@@ -34,6 +37,56 @@ namespace RealScript
             TestParsedEquality();
             TestOtherScalars();
             TestTextThroughObject();
+            TestSkippedDefault();
+            TestPlainObject();
+            TestNumbersInEquality();
+            TestNullReceiver();
+        }
+
+        private static void TestSkippedDefault()
+        {
+            log = "";
+            var value = new OptionDto(
+                Count: Number("c", 2),
+                Name: Text("t", new PersonDto(Age: Number("p", 3), Name: Text("q", "Ada")).Name));
+            Console.WriteLine("skipped default " + log + ":" + Stringify(value));
+        }
+
+        private static void TestPlainObject()
+        {
+            var ada = new PersonDto("Ada", 36);
+            Console.WriteLine("new object:" + Shape(ada));
+            Console.WriteLine("with object:" + Shape(ada with { Age = 37 }));
+            Console.WriteLine("with parsed object:" + Shape(Parse("{\"X\":1,\"Age\":5,\"Name\":\"Bo\"}") with { Age = 6 }));
+        }
+
+        private static void TestNumbersInEquality()
+        {
+            var value = new MixedDto(true, 1.5, Level.High, 2, false, 0.5, null);
+            Log("same numbers", value == new MixedDto(true, 1.5, Level.High, 2, false, 0.5, null));
+            Log("other Count", value == value with { Count = 3 });
+            Log("other Ratio", value == value with { Ratio = 0.25 });
+
+            var missing = ParseMixed("{\"On\":true,\"Size\":1.5,\"Level\":1,\"Flag\":false,\"Next\":null}");
+            var nulls = new MixedDto(true, 1.5, Level.High, null, false, null, null);
+            Log("missing is null", missing == nulls && nulls == missing && missing.Equals(nulls));
+            Log("missing Count is 0", missing == nulls with { Count = 0 });
+            Log("missing Ratio is 0", missing == nulls with { Ratio = 0 });
+        }
+
+        private static void TestNullReceiver()
+        {
+            PersonDto none = null;
+            var ada = new PersonDto("Ada", 36);
+
+            try { Log("null Equals", none.Equals(ada)); }
+            catch (Exception) { Console.WriteLine("null Equals threw"); }
+
+            try { Log("null Equals null", none.Equals(null)); }
+            catch (Exception) { Console.WriteLine("null Equals null threw"); }
+
+            try { Console.WriteLine("null GetHashCode:" + none.GetHashCode()); }
+            catch (Exception) { Console.WriteLine("null GetHashCode threw"); }
         }
 
         // The object has no ToString of the record, so these get the text of any plain JS object.
@@ -157,6 +210,12 @@ namespace RealScript
 
         [Script("return @:JSON.stringify(value);")]
         private static extern string Stringify(object value);
+
+        [Script("return @:JSON.parse(json);")]
+        private static extern MixedDto ParseMixed(string json);
+
+        [Script("return (@:Object.getPrototypeOf(value) === @:Object.prototype) + ' ' + @:Reflect.ownKeys(value).join(',');")]
+        private static extern string Shape(object value);
 
         private static PersonDto Person(string step)
         {

@@ -1,6 +1,6 @@
 # ADR 0027: Lower `[JsonType]` records to plain JSON objects
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-23
 - Deciders: NScript owner (approved the design and the three decisions below)
 - Technical Area: Compiler / Stage 2 converter, JSON interop
@@ -268,8 +268,10 @@ virtual slots, and Roslyn's equality bodies. Those bodies call `EqualityComparer
 ### Rejected shapes
 
 Report these in stage 1, beside `GetUnsupportedSyntax` (`Csc/Csc.cs:347-349`), so errors have source
-locations. Keep a converter check for precompiled assemblies. `NSC0171` is a proposed code: `Sources` and
-`docs` use only NSC0169 and NSC0170 [C]. Prefix every message with `[JsonType] record '{0}'`.
+locations. `JsonRecordDiagnostics` in `NScript.Csc.Lib` does this with the code `NSC0171`. The converter checks
+the shape again at the first use of a record, because a referenced DLL may have been built without that step.
+Its errors name the record and the member but have no source location. Prefix every message with
+`[JsonType] record '{0}'`.
 
 | Case | Diagnostic text |
 | --- | --- |
@@ -359,6 +361,9 @@ Negative:
 
 - **Missing fields.** No constructor or default runs after `JSON.parse`. A missing `Age` is `undefined`
   although C# says `int`. It must not equal `0`. Validation should be a separate explicit API.
+- **Inherited names.** Every object inherits `constructor`, `hasOwnProperty` and `valueOf`. The `copy` and
+  `equals` helpers read own keys only, through `Object.prototype.hasOwnProperty.call`, because the object's own
+  `hasOwnProperty` can be data. A plain read of such a key that the JSON left out still gives the inherited function.
 - **Extra fields.** Kept on the parsed object, ignored by `==`, dropped by `with`.
 - **`undefined` and `null`.** Equal in `==`. `JSON.stringify` still omits `undefined` keys and writes `null` ones.
 - **Nested records.** Call the nested type's `equals` helper statically. `with` is shallow, as in C#. Cyclic
@@ -382,5 +387,5 @@ Negative:
 - [ADR 0002](./0002-maintain-a-minimal-roslyn-fork-for-nscript-hooks.md): why the Roslyn fork stays unchanged
 - [ADR 0023](./0023-devirtualize-non-virtual-methods-and-inline-trivial-accessors.md): existing static-call lowering
 - [`docs/interop/json-and-imported-types.md`](../interop/json-and-imported-types.md): user guide to correct with this work
-- `docs/adr/README.md`: the index still needs a row for this record
+- [`docs/adr/README.md`](./README.md): the index, which lists this record
 - Issue #201: non-private fields on `[JsonType]`

@@ -35,9 +35,13 @@ namespace NScript.Csc.Lib
         /// <summary>Whether the type is a record marked [JsonType].</summary>
         internal static bool IsJsonRecord(ITypeSymbol type)
             => type is INamedTypeSymbol { IsRecord: true }
-                && type.OriginalDefinition.GetAttributes().Any(attribute =>
-                    attribute.AttributeClass is { Name: "JsonTypeAttribute" } attributeClass
-                    && attributeClass.ContainingNamespace.ToDisplayString() == "System.Runtime.CompilerServices");
+                && type.OriginalDefinition.GetAttributes().Any(attribute => IsNScriptAttribute(attribute, "JsonTypeAttribute"));
+
+        // Another library can have an attribute with the same name, which the converter ignores.
+        private static bool IsNScriptAttribute(AttributeData attribute, string name)
+            => attribute.AttributeClass is { ContainingType: null } type
+                && type.Name == name
+                && type.ContainingNamespace.ToDisplayString() == "System.Runtime.CompilerServices";
 
         /// <summary>Errors in the declarations, then in the uses, each with the node it is about.</summary>
         internal static IEnumerable<(SyntaxNode node, Diagnostic error)> Get(Compilation compilation)
@@ -112,7 +116,7 @@ namespace NScript.Csc.Lib
             // IEquatable<record> is added by the compiler.
             if (record.IsAbstract
                 || record.BaseType.SpecialType != SpecialType.System_Object
-                || record.Interfaces.Any(type => type.Name != "IEquatable" || !type.TypeArguments.Contains(record, SymbolEqualityComparer.Default)))
+                || record.Interfaces.Any(type => !IsOwnEquatable(type, record)))
             {
                 yield return At(name, Inheritance);
                 yield break;
@@ -188,6 +192,11 @@ namespace NScript.Csc.Lib
                     Diagnostic.Create(unsupported, item.node.GetLocation(), item.use.Record.Name, $"does not support '{item.use.Member}' yet.")));
         }
 
+        private static bool IsOwnEquatable(INamedTypeSymbol type, INamedTypeSymbol record)
+            => type is { Name: "IEquatable", Arity: 1, ContainingType: null }
+                && type.ContainingNamespace.ToDisplayString() == "System"
+                && SymbolEqualityComparer.Default.Equals(type.TypeArguments[0], record);
+
         private static (ITypeSymbol Record, string Member) GetUnsupportedUse(SyntaxNode node, SemanticModel model)
         {
             switch (node)
@@ -222,8 +231,11 @@ namespace NScript.Csc.Lib
                     return default;
             }
 
+            // A user-defined operator takes the record itself, not its text.
             bool JoinsText(ExpressionSyntax expression)
-                => model.GetTypeInfo(expression).Type?.SpecialType == SpecialType.System_String;
+                => model.GetOperation(expression)
+                    is IBinaryOperation { OperatorMethod: null, Type: { SpecialType: SpecialType.System_String } }
+                    or ICompoundAssignmentOperation { OperatorMethod: null, Type: { SpecialType: SpecialType.System_String } };
 
             (ITypeSymbol, string) FirstJson(ExpressionSyntax left, ExpressionSyntax right)
             {
@@ -522,10 +534,18 @@ namespace NScript.Csc.Lib
                     or SpecialType.System_Double;
         }
 
+        // The same rules, in the same order, as ConverterContext.GetNameFromAttribute.
         private static string GetKey(IPropertySymbol property)
-            => property.GetAttributes()
-                .Where(attribute => attribute.AttributeClass?.Name == "ScriptNameAttribute" && attribute.ConstructorArguments.Length == 1)
-                .Select(attribute => attribute.ConstructorArguments[0].Value as string)
-                .FirstOrDefault() ?? property.Name;
+        {
+            var attributes = property.GetAttributes();
+            if (attributes.FirstOrDefault(attribute => IsNScriptAttribute(attribute, "ScriptNameAttribute")) is { ConstructorArguments: { Length: 1 } arguments })
+            {
+                return arguments[0].Value as string;
+            }
+
+            var preservesName = attributes.Any(attribute => IsNScriptAttribute(attribute, "PreserveNameAttribute"))
+                && !attributes.Any(attribute => IsNScriptAttribute(attribute, "PreserveCaseAttribute"));
+            return preservesName ? char.ToLowerInvariant(property.Name[0]) + property.Name.Substring(1) : property.Name;
+        }
     }
 }

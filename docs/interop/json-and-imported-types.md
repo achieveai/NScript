@@ -7,7 +7,7 @@
 NScript models native JavaScript objects via three attributes that all sit at the type level and all carry compile-only semantics ([ADR 0010](../adr/0010-model-native-javascript-types-through-attributed-clr-facades.md)):
 
 - `[ImportedType]` — the type *is* a real JS object (`Element`, `Date`, `Promise`). Member access compiles to direct field/method calls. NScript never allocates an instance — `new T()` calls the underlying JS constructor.
-- `[JsonType]` — the type is a plain JSON record (e.g. `ClientRect`, `IDBObjectStoreParameters`). Scalar properties compile to direct access (`obj.x`); only an array or `List<T>` property goes through a helper that caches its wrapper in `importedExtension`. A C# `record` can be a `[JsonType]` too: see [JSON records](#jsontype-records).
+- `[JsonType]` — the type is a plain JSON record (e.g. `ClientRect`, `IDBObjectStoreParameters`). An `extern` scalar property compiles to direct access (`obj.x`). An `extern` array or `List<T>` property goes through a helper that caches its wrapper in `importedExtension`. A property with a body still compiles to a call of its accessor, and private instance fields are stored in `importedExtension` too. A C# `record` can be a `[JsonType]` too: see [JSON records](#jsontype-records).
 - `[PseudoInterfaceType]` — the type is a structural interface. No runtime metadata is emitted; assignability is by shape, not nominal. Useful for callback signatures.
 
 ## Reference — runtime emission shape
@@ -15,7 +15,7 @@ NScript models native JavaScript objects via three attributes that all sit at th
 | Attribute | C# `obj.X` compiles to | C# `new T()` compiles to | C# `obj is T` |
 |---|---|---|---|
 | `[ImportedType]` | `obj.x` (or `obj.X` with `[PreserveCase]`) | `new T(...)` (calls native constructor) | Direct `instanceof` against the native global |
-| `[JsonType]` | `obj.x` (or `obj.X` with `[PreserveCase]`); a helper call for an array or `List<T>` | `{}` (empty object literal) | Always `true` for any non-null object — JSON has no class identity |
+| `[JsonType]` | `extern`: `obj.x` (or `obj.X` with `[PreserveCase]`), or a helper call for an array or `List<T>`. With a body: a call of the accessor | `{}` (empty object literal) | Always `true` for any non-null object — JSON has no class identity |
 | `[JsonType]` record | `obj.X` | `{ X: ... }` (literal of the constructor arguments) | Always `true` for any non-null object — JSON has no class identity |
 | `[PseudoInterfaceType]` | `obj.x` (no metadata, structural) | Compile error — pseudo-interfaces aren't constructible | Always `true` for any non-null object |
 | (default — neither) | `obj.get_X()` | `new $T(...)` (NScript-managed) | NScript metadata check |
@@ -127,7 +127,7 @@ var same = ada == (PersonDto)JSON.Parse(s);  // compares Name and Age
 The value is a plain JS object, so it needs no conversion before `JSON.Stringify` or after `JSON.Parse`. A record without the attribute stays a class.
 
 - **Keys** are the C# property names exactly (`Name`, not `name` as in a `[JsonType]` class), and minification keeps them. `[property: ScriptName("name")]` on the parameter gives another key, which must be a JavaScript identifier (`class` is fine, `a-b` is not).
-- **`==`, `!=` and `Equals`** compare the declared properties when the static type is the record. A missing key equals `null`, but not `0` or `false`. Keys that the record does not declare are ignored.
+- **`==`, `!=` and `Equals`** compare the declared properties when the static type is the record. A missing key equals `null`, but not `0` or `false`. This also holds for a key that every object inherits, such as `constructor`, but a plain read of such a missing key gives the inherited function. Keys that the record does not declare are ignored.
 - **`with`** copies the declared properties only, so it drops any other key of a parsed object.
 - **Through `object` or an open generic `T`** the comparison is by reference, because the object does not carry its type. That includes `EqualityComparer<T>.Default`, and so collections such as `Dictionary` that use it.
 - **`ToString` through `object` or an open generic `T`** gives `[object Object]`, not the C# record text, and is not a build error.

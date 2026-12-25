@@ -52,3 +52,16 @@ NaN:yes
 object ToString:[object Object]
 Concat:a[object Object]
 generic ToString:[object Object]
+skipped default cpqt:{"Name":"Ada","Size":7,"Count":2}
+new object:true Name,Age
+with object:true Name,Age
+with parsed object:true Name,Age
+same numbers:yes
+other Count:no
+other Ratio:no
+missing is null:yes
+missing Count is 0:no
+missing Ratio is 0:no
+null Equals threw
+null Equals null threw
+null GetHashCode threw
