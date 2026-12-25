@@ -136,6 +136,7 @@
     <EmbeddedResource Include="RazorTemplates\RazorChainTransient.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainIfTransient.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainStaleSender.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainRefreshRows.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopRows.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopGate.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainHopFiredRows.skin.cshtml" />

@@ -309,6 +309,12 @@ namespace Sunlight.Framework.UI.Test
         [AutoFire] public bool Show { get; set; }
     }
 
+    /// <summary>Collection model whose rows retain a Relay.State.Inner chain across activation.</summary>
+    public class ChainTransientRowList : ObservableObject
+    {
+        [AutoFire] public ObservableCollection<ChainTransientHost> Rows { get; set; }
+    }
+
     /// <summary>Skin registration for the #283 fixture.</summary>
     public class RazorChainGapTemplates
     {
@@ -416,6 +422,12 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainStaleSender.skin.cshtml")]
         public static Skin RazorChainStaleSender
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainRefreshRows.skin.cshtml")]
+        public static Skin RazorChainRefreshRows
         {
             get { return null; }
         }
@@ -1161,6 +1173,73 @@ namespace Sunlight.Framework.UI.Test
                 third.Label = "d";
                 assert.Equal("d", root.QuerySelector(".lbl").TextContent,
                     "The replacement leaf propagates a later edit without a remount or manual flush");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+            }
+        }
+
+        [Test]
+        public static void TestRefreshRemovalFailureReattachesDetachedPrefix(Assert assert)
+        {
+            GraphFlushCoordinator.BatchingEnabled = false;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            GraphFlushCoordinator.Reset();
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var relay = new ChainPlainRelay();
+                relay.State = firstMid;
+                var row = new ChainTransientHost();
+                row.Relay = relay;
+                var list = new ChainTransientRowList();
+                list.Rows = new ObservableCollection<ChainTransientHost>();
+                list.Rows.Add(row);
+                var control = new UISkinableElement(Window.Instance.Document.CreateElement("div"));
+                var root = Mount(control, list, RazorChainGapTemplates.RazorChainRefreshRows);
+                Element retainedLabel = root.QuerySelector(".lbl");
+                assert.Equal("a", retainedLabel.TextContent, "The retained row renders initially");
+
+                control.Deactivate();
+                var second = NewState("b");
+                var secondMid = new ChainTransientMid();
+                secondMid.SetInner(second);
+                relay.State = secondMid;
+                firstMid.ThrowInnerRemovalOnce = true;
+                bool refreshThrew = false;
+                try { control.Activate(); }
+                catch (Exception) { refreshThrew = true; }
+                assert.IsTrue(refreshThrew, "The one-shot Inner remover fails the retained-row refresh");
+                assert.Equal(1, firstMid.InnerRemovalAttempts, "The refresh reaches the failing Inner remover");
+
+                first.Label = "stale";
+                assert.Equal("b", root.QuerySelector(".lbl").TextContent,
+                    "The old-leaf notification recovers the current value after the failed refresh");
+                assert.IsTrue(retainedLabel == root.QuerySelector(".lbl"),
+                    "Recovery retains the existing row DOM rather than remounting it");
+                assert.Equal(2, firstMid.InnerRemovalAttempts, "Recovery retries the failed Inner removal");
+                assert.Equal(0, first.LiveListeners, "The stale leaf is detached after refresh recovery");
+                assert.Equal(1, second.LiveListeners, "The current leaf is subscribed exactly once");
+
+                var third = NewState("c");
+                var thirdMid = new ChainTransientMid();
+                thirdMid.SetInner(third);
+                var replacementRelay = new ChainPlainRelay();
+                replacementRelay.State = thirdMid;
+                row.Relay = replacementRelay;
+                assert.Equal("c", root.QuerySelector(".lbl").TextContent,
+                    "The recovered row still observes a normal Relay replacement");
+                assert.Equal(0, second.LiveListeners, "The Relay replacement detaches the previous leaf");
+                assert.Equal(1, third.LiveListeners, "The Relay replacement subscribes its leaf exactly once");
+
+                third.Label = "d";
+                assert.Equal("d", root.QuerySelector(".lbl").TextContent,
+                    "The replacement leaf remains live without a remount or manual flush");
             }
             finally
             {

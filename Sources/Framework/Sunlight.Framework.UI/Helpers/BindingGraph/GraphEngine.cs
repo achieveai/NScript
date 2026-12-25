@@ -2341,7 +2341,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             }
         }
 
-        /// <summary>Reconciles one retained chain, starting at its first stale or missing hop.</summary>
+        /// <summary>Reconciles one retained chain from its first detached, stale, or missing hop.</summary>
         private static bool ResumeChainWiring(
             GraphState state, SubscriptionEntry entry, int entryIndex,
             NativeArray<ChainListenerHandle> handles)
@@ -2354,7 +2354,8 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     return true;
                 }
 
-                if (GraphEngine.GetChainOwner(state, entry, k) != handles[k].Owner)
+                if (handles[k].ListenerDetached
+                    || GraphEngine.GetChainOwner(state, entry, k) != handles[k].Owner)
                 {
                     GraphEngine.UnwireChainFrom(handles, k);
                     GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
@@ -2503,8 +2504,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             while (handles.Length > from)
             {
                 // Removed before it is dropped: a remover that throws leaves the handle in place.
+                // A successful detach retained from an earlier full-unwire failure must not run twice.
                 ChainListenerHandle handle = handles[handles.Length - 1];
-                if (!object.IsNullOrUndefined(handle) && !object.IsNullOrUndefined(handle.Observable))
+                if (!object.IsNullOrUndefined(handle) && !handle.ListenerDetached
+                    && !object.IsNullOrUndefined(handle.Observable))
                     handle.Observable.RemovePropertyChangedListener(handle.PropertyName, handle.Callback);
                 handles.Pop();
             }
@@ -2554,9 +2557,13 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             for (int k = 0; k < handles.Length; k++)
             {
                 ChainListenerHandle handle = handles[k];
-                if (object.IsNullOrUndefined(handle) || object.IsNullOrUndefined(handle.Observable))
+                if (object.IsNullOrUndefined(handle) || handle.ListenerDetached
+                    || object.IsNullOrUndefined(handle.Observable))
                     continue;
                 handle.Observable.RemovePropertyChangedListener(handle.PropertyName, handle.Callback);
+                // Record only a successful removal. If a later remover throws, the retained handle
+                // list now distinguishes this detached hop from plain and still-subscribed hops.
+                handle.ListenerDetached = true;
             }
 
             state.ChainListeners[entryIndex] = null;

@@ -239,6 +239,14 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
         /// <summary>The owner, when it is observable and has the listener attached.</summary>
         public INotifyPropertyChanged Observable;
+
+        /// <summary>
+        /// Set after a full unwire successfully removes this listener. If a later hop throws, the
+        /// retained handle distinguishes this detached observable hop from plain hops, which stay
+        /// false, and from still-subscribed hops. Resume wires it again even when its owner is unchanged.
+        /// </summary>
+        public bool ListenerDetached;
+
         public string PropertyName;
         public Action<INotifyPropertyChanged, string> Callback;
     }
