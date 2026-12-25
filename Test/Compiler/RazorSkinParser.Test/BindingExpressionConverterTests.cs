@@ -78,9 +78,9 @@ namespace RazorSkinParser.Test
             ToJs("Model.A != null").Should().Be("Model_A != null");
             ToJs("Model.A && !Control.B || Model.C").Should().Be("Model_A && !Control_B || Model_C");
             ToJs("Model.A < 1 && Model.B >= 2.5")
-                .Should().Be("(nc0 = Model_A) != null && nc0 < 1 && ((nc1 = Model_B) != null && nc1 >= 2.5)");
+                .Should().Be("(nc0 = Model_A, nc0 != null && nc0 < 1) && (nc1 = Model_B, nc1 != null && nc1 >= 2.5)");
             ToJs("Model.A <= 1 || Model.B > 2 == true")
-                .Should().Be("(nc0 = Model_A) != null && nc0 <= 1 || ((nc1 = Model_B) != null && nc1 > 2) == true");
+                .Should().Be("(nc0 = Model_A, nc0 != null && nc0 <= 1) || (nc1 = Model_B, nc1 != null && nc1 > 2) == true");
             ToJs("Model.A ? \"on\" : \"off\"").Should().Be("Model_A ? \"on\" : \"off\"");
         }
 
@@ -181,17 +181,17 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
-        public void RelationalOnNullConditional_IsFalseOnNull_AndReadsTheOperandOnce()
+        public void RelationalOperands_AreCapturedLeftToRightBeforeNullChecks()
         {
-            // #283: C# lifted `null <= 0` is false; JavaScript's is true. The operand is read once.
-            ToJs("Model.A?.Count <= 0").Should().Be("(nc0 = Model_A_Count) != null && nc0 <= 0");
-            ToJs("0 < Model.A?.Count").Should().Be("(nc0 = Model_A_Count) != null && 0 < nc0");
-            ToJs("(Model.A?.Count) >= 1").Should().Be("(nc0 = Model_A_Count) != null && nc0 >= 1");
+            // #283: C# lifted `null <= 0` is false; JavaScript's is true. Each operand is read once.
+            ToJs("Model.A?.Count <= 0").Should().Be("nc0 = Model_A_Count, nc0 != null && nc0 <= 0");
+            ToJs("0 < Model.A?.Count").Should().Be("nc0 = Model_A_Count, nc0 != null && 0 < nc0");
+            ToJs("(Model.A?.Count) >= 1").Should().Be("nc0 = Model_A_Count, nc0 != null && nc0 >= 1");
             ToJs("Model.A?.X > Model.B?.Y")
-                .Should().Be("(nc0 = Model_A_X) != null && (nc1 = Model_B_Y) != null && nc0 > nc1");
-            // Any non-literal operand is guarded: a nullable property needs it too.
-            ToJs("Model.Count <= 0").Should().Be("(nc0 = Model_Count) != null && nc0 <= 0");
-            ToJs("Model.X < Model.Y").Should().Be("(nc0 = Model_X) != null && (nc1 = Model_Y) != null && nc0 < nc1");
+                .Should().Be("nc0 = Model_A_X, nc1 = Model_B_Y, nc0 != null && nc1 != null && nc0 > nc1");
+            // Ordinary nullable operands are captured too; a null left must not skip the right.
+            ToJs("Model.Count <= 0").Should().Be("nc0 = Model_Count, nc0 != null && nc0 <= 0");
+            ToJs("Model.X < Model.Y").Should().Be("nc0 = Model_X, nc1 = Model_Y, nc0 != null && nc1 != null && nc0 < nc1");
             // Literals cannot be null.
             ToJs("1 < 2").Should().Be("1 < 2");
             ToJs("-1 <= 2.5").Should().Be("-1 <= 2.5");

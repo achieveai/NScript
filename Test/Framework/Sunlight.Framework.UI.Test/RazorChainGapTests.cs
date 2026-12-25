@@ -131,6 +131,51 @@ namespace Sunlight.Framework.UI.Test
         [AutoFire] public int Count { get; set; }
     }
 
+    /// <summary>Nullable operands with observable read counts and order.</summary>
+    public class ChainComparisonHost : ObservableObject
+    {
+        private int? left;
+        private int? right;
+
+        [AutoFire] public bool Evaluate { get; set; }
+        public int LeftReads;
+        public int RightReads;
+        public string ReadOrder = "";
+
+        public int? Left
+        {
+            get
+            {
+                this.LeftReads++;
+                this.ReadOrder += "L";
+                return this.left;
+            }
+        }
+
+        public int? Right
+        {
+            get
+            {
+                this.RightReads++;
+                this.ReadOrder += "R";
+                return this.right;
+            }
+        }
+
+        public void SetOperands(int? left, int? right)
+        {
+            this.left = left;
+            this.right = right;
+        }
+
+        public void ResetReads()
+        {
+            this.LeftReads = 0;
+            this.RightReads = 0;
+            this.ReadOrder = "";
+        }
+    }
+
     /// <summary>Observable model with a nullable int: <c>Model.Count &lt;= 0</c> must be false on null.</summary>
     public class ChainNullableHost : ObservableObject
     {
@@ -151,9 +196,32 @@ namespace Sunlight.Framework.UI.Test
         }
 
         [AutoFire] public ChainFlagChild Child { get; set; }
+        [AutoFire] public bool Flag { get; set; }
+
+        public bool ReadFlag()
+        {
+            return this.Flag;
+        }
+
+        public void RebindSkinForTest(ChainMixedView newParent)
+        {
+            this.SkinInstance.Bind(newParent);
+        }
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfMixed.skin.cshtml")]
         public static Skin DefaultSkin
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfSafeMixed.skin.cshtml")]
+        public static Skin SafeMixedSkin
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfRebindMixed.skin.cshtml")]
+        public static Skin RebindMixedSkin
         {
             get { return null; }
         }
@@ -181,10 +249,15 @@ namespace Sunlight.Framework.UI.Test
         [AutoFire] public ChainItemsChild Child { get; set; }
     }
 
-    /// <summary>Middle hop whose Inner getter throws while ThrowInner is set: a half-changed model.</summary>
-    public class ChainTransientMid : ObservableObject
+    /// <summary>Middle hop whose Inner getter/remover can fail on a half-changed model.</summary>
+    public class ChainTransientMid : INotifyPropertyChanged
     {
+        private Action<INotifyPropertyChanged, string> innerHandlers;
+
         public bool ThrowInner;
+        public bool ThrowInnerRemoval;
+        public int InnerReads;
+        public int InnerRemovalAttempts;
 
         private ChainState inner;
 
@@ -192,6 +265,7 @@ namespace Sunlight.Framework.UI.Test
         {
             get
             {
+                this.InnerReads++;
                 if (this.ThrowInner) throw new Exception("Inner read mid-update");
                 return this.inner;
             }
@@ -201,11 +275,26 @@ namespace Sunlight.Framework.UI.Test
         {
             this.inner = value;
         }
+
+        public void AddPropertyChangedListener(string propertyName, Action<INotifyPropertyChanged, string> callback)
+        {
+            if (propertyName != "Inner") return;
+            this.innerHandlers += callback;
+        }
+
+        public void RemovePropertyChangedListener(string propertyName, Action<INotifyPropertyChanged, string> callback)
+        {
+            if (propertyName != "Inner") return;
+            this.InnerRemovalAttempts++;
+            if (this.ThrowInnerRemoval) throw new Exception("Inner listener removal blocked");
+            this.innerHandlers = (Action<INotifyPropertyChanged, string>)Delegate.Remove(this.innerHandlers, callback);
+        }
     }
 
     public class ChainTransientHost : ObservableObject
     {
         [AutoFire] public ChainTransientMid Mid { get; set; }
+        [AutoFire] public bool Show { get; set; }
     }
 
     /// <summary>Skin registration for the #283 fixture.</summary>
@@ -277,6 +366,12 @@ namespace Sunlight.Framework.UI.Test
             get { return null; }
         }
 
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfComparisonOrder.skin.cshtml")]
+        public static Skin RazorChainIfComparisonOrder
+        {
+            get { return null; }
+        }
+
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfRootNullable.skin.cshtml")]
         public static Skin RazorChainIfRootNullable
         {
@@ -297,6 +392,12 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainTransient.skin.cshtml")]
         public static Skin RazorChainTransient
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfTransient.skin.cshtml")]
+        public static Skin RazorChainIfTransient
         {
             get { return null; }
         }
@@ -628,6 +729,37 @@ namespace Sunlight.Framework.UI.Test
         }
 
         [Test]
+        public static void TestRelationalOperandsRunOnceLeftToRightWhenReached(Assert assert)
+        {
+            var host = new ChainComparisonHost();
+            var root = Mount(
+                new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                host,
+                RazorChainGapTemplates.RazorChainIfComparisonOrder);
+            host.ResetReads();
+
+            host.SetOperands(null, 2);
+            host.Evaluate = true;
+            assert.Equal("1|1|LR", host.LeftReads + "|" + host.RightReads + "|" + host.ReadOrder,
+                "A null left still evaluates the right exactly once, after the left");
+            assert.IsTrue(!IsOn(root), "The lifted comparison is false when the left is null");
+
+            host.SetOperands(1, 2);
+            host.Evaluate = false;
+            host.ResetReads();
+            host.Evaluate = true;
+            assert.Equal("1|1|LR", host.LeftReads + "|" + host.RightReads + "|" + host.ReadOrder,
+                "Two non-null operands are also read once in C# order");
+            assert.IsTrue(IsOn(root), "1 < 2 opens the gate");
+
+            host.ResetReads();
+            host.Evaluate = false;
+            assert.Equal("0|0|", host.LeftReads + "|" + host.RightReads + "|" + host.ReadOrder,
+                "The enclosing && still skips the comparison's comma sequence");
+            assert.IsTrue(!IsOn(root), "The enclosing false condition closes the gate");
+        }
+
+        [Test]
         public static void TestRootNullConditionalIfFollowsTheFlag(Assert assert)
         {
             var model = new ChainFlagChild();
@@ -664,6 +796,70 @@ namespace Sunlight.Framework.UI.Test
 
             child.Flag = false;
             assert.IsTrue(!IsOn(root), "Clearing the control flag closes it");
+        }
+
+        [Test]
+        public static void TestSafeMixedGateRunsAndFollowsControlWithNullModel(Assert assert)
+        {
+            var view = new ChainMixedView(Window.Instance.Document.CreateElement("div"));
+            view.InactiveIfNullContext = false;
+            var child = new ChainFlagChild();
+            child.Flag = true;
+            view.Child = child;
+            var root = Mount(view, null, ChainMixedView.SafeMixedSkin);
+            assert.IsTrue(IsOn(root), "Control.Child?.Flag == true || Model?.Enabled == true opens with null Model");
+
+            child.Flag = false;
+            assert.IsTrue(!IsOn(root), "The safe mixed getter remains subscribed to the control's chain");
+            child.Flag = true;
+            assert.IsTrue(IsOn(root), "The same null-model gate reopens on a later Flag change");
+
+            var model = new ChainMixedModel();
+            model.Enabled = true;
+            view.DataContext = model;
+            child.Flag = false;
+            assert.IsTrue(IsOn(root), "The null-conditional Model side opens the gate when Enabled is true");
+            model.Enabled = false;
+            assert.IsTrue(!IsOn(root), "The Model side remains reactive too");
+        }
+
+        [Test]
+        public static void TestMixedGetterRecomputesOnSameModelTemplateParentRebind(Assert assert)
+        {
+            var model = new ChainMixedModel();
+            model.Enabled = true;
+            var first = new ChainMixedView(Window.Instance.Document.CreateElement("div"));
+            first.Flag = true;
+            Mount(first, model, ChainMixedView.RebindMixedSkin);
+            assert.IsTrue(IsOn(first.Element), "Control.ReadFlag() && Model.Enabled initially opens");
+
+            var second = new ChainMixedView(Window.Instance.Document.CreateElement("div"));
+            second.DataContext = model;
+            second.Skin = ChainMixedView.RebindMixedSkin;
+            second.Flag = false;
+            first.RebindSkinForTest(second);
+            assert.IsTrue(!IsOn(second.Element),
+                "The same Model must not suppress recomputation against the replacement Control");
+        }
+
+        [Test]
+        public static void TestMixedGetterChangedModelRebindIsTheControlCase(Assert assert)
+        {
+            var oldModel = new ChainMixedModel();
+            oldModel.Enabled = true;
+            var newModel = new ChainMixedModel();
+            newModel.Enabled = false;
+            var first = new ChainMixedView(Window.Instance.Document.CreateElement("div"));
+            first.Flag = true;
+            Mount(first, oldModel, ChainMixedView.RebindMixedSkin);
+
+            var second = new ChainMixedView(Window.Instance.Document.CreateElement("div"));
+            second.DataContext = newModel;
+            second.Skin = ChainMixedView.RebindMixedSkin;
+            second.Flag = true;
+            first.RebindSkinForTest(second);
+            assert.IsTrue(!IsOn(second.Element),
+                "A changed Model already invalidates the mixed getter; this distinguishes the same-Model regression");
         }
 
         [Test]
@@ -775,6 +971,171 @@ namespace Sunlight.Framework.UI.Test
                 second.Label = "c";
                 timer.FlushMicrotasks();
                 assert.Equal("c", root.QuerySelector(".lbl").TextContent, "#283: a change on the new leaf renders");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+                TaskScheduler.Instance = new TaskScheduler(new TestWindowTimer(), 10, 10);
+            }
+        }
+
+        [Test]
+        public static void TestRepeatedFlushFailuresKeepMidListenerForValidReplacement(Assert assert)
+        {
+            var timer = new TestWindowTimer(true);
+            TaskScheduler.Instance = new TaskScheduler(timer, 10, 10);
+            GraphFlushCoordinator.Reset();
+            GraphFlushCoordinator.BatchingEnabled = true;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var host = new ChainTransientHost();
+                host.Mid = firstMid;
+                var root = Mount(
+                    new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                    host,
+                    RazorChainGapTemplates.RazorChainTransient);
+
+                var second = NewState("b");
+                var secondMid = new ChainTransientMid();
+                secondMid.SetInner(second);
+                secondMid.ThrowInner = true;
+                host.Mid = secondMid;
+
+                // This drain runs the scheduled flush and its one bounded retry; both reads throw.
+                timer.FlushMicrotasks();
+                assert.Equal(3, secondMid.InnerReads,
+                    "The owner scan, batched flush, and retry all reach the failing Inner getter");
+                assert.Equal("a", root.QuerySelector(".lbl").TextContent, "No partial value is rendered");
+
+                var third = NewState("c");
+                var thirdMid = new ChainTransientMid();
+                thirdMid.SetInner(third);
+                host.Mid = thirdMid;
+                timer.FlushMicrotasks();
+
+                assert.Equal("c", root.QuerySelector(".lbl").TextContent,
+                    "The retained Mid listener still observes a later valid replacement");
+                assert.Equal(0, first.LiveListeners, "The first leaf stays detached");
+                assert.Equal(0, second.LiveListeners, "The failed suffix never leaves a leaf listener");
+                assert.Equal(1, third.LiveListeners, "The valid replacement has exactly one leaf listener");
+
+                third.Label = "d";
+                timer.FlushMicrotasks();
+                assert.Equal("d", root.QuerySelector(".lbl").TextContent,
+                    "The recovered suffix propagates a later leaf change");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+                TaskScheduler.Instance = new TaskScheduler(new TestWindowTimer(), 10, 10);
+            }
+        }
+
+        [Test]
+        public static void TestFailedGatedChainResumesAfterCloseAndReopen(Assert assert)
+        {
+            var timer = new TestWindowTimer(true);
+            TaskScheduler.Instance = new TaskScheduler(timer, 10, 10);
+            GraphFlushCoordinator.Reset();
+            GraphFlushCoordinator.BatchingEnabled = true;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var host = new ChainTransientHost();
+                host.Mid = firstMid;
+                host.Show = true;
+                var root = Mount(
+                    new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                    host,
+                    RazorChainGapTemplates.RazorChainIfTransient);
+                assert.Equal("a", root.QuerySelector(".lbl").TextContent, "The gated chain renders initially");
+
+                var second = NewState("b");
+                var secondMid = new ChainTransientMid();
+                secondMid.SetInner(second);
+                secondMid.ThrowInner = true;
+                host.Mid = secondMid;
+                secondMid.ThrowInner = false;
+                host.Show = false;
+                timer.FlushMicrotasks();
+                assert.Equal(0, root.QuerySelectorAll(".lbl").Length,
+                    "Closing the gate tears down the branch while chain recovery is pending");
+                assert.Equal(0, second.LiveListeners, "The closed branch has no leaf listener");
+
+                host.Show = true;
+                timer.FlushMicrotasks();
+                assert.Equal("b", root.QuerySelector(".lbl").TextContent,
+                    "Reopening the gate wires the retained replacement chain");
+                assert.Equal(1, second.LiveListeners, "The reopened branch has one live leaf listener");
+
+                second.Label = "c";
+                timer.FlushMicrotasks();
+                assert.Equal("c", root.QuerySelector(".lbl").TextContent,
+                    "The reopened chain propagates its next leaf change");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+                TaskScheduler.Instance = new TaskScheduler(new TestWindowTimer(), 10, 10);
+            }
+        }
+
+        [Test]
+        public static void TestThrowingListenerRemovalRetriesWithoutLosingRecovery(Assert assert)
+        {
+            var timer = new TestWindowTimer(true);
+            TaskScheduler.Instance = new TaskScheduler(timer, 10, 10);
+            GraphFlushCoordinator.Reset();
+            GraphFlushCoordinator.BatchingEnabled = true;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                firstMid.ThrowInnerRemoval = true;
+                var host = new ChainTransientHost();
+                host.Mid = firstMid;
+                var root = Mount(
+                    new UISkinableElement(Window.Instance.Document.CreateElement("div")),
+                    host,
+                    RazorChainGapTemplates.RazorChainTransient);
+
+                var second = NewState("b");
+                var secondMid = new ChainTransientMid();
+                secondMid.SetInner(second);
+                host.Mid = secondMid;
+                assert.Equal(1, firstMid.InnerRemovalAttempts,
+                    "The supported custom remover throws before releasing its listener");
+
+                // Let the later settled flush retry cleanup; persistent failures need not be hidden.
+                firstMid.ThrowInnerRemoval = false;
+                timer.FlushMicrotasks();
+
+                assert.Equal("b", root.QuerySelector(".lbl").TextContent,
+                    "The notification still queues the replacement value");
+                assert.Equal(2, firstMid.InnerRemovalAttempts,
+                    "The retained failed handle is removed by the recovery pass");
+                assert.Equal(0, first.LiveListeners, "The old leaf is detached");
+                assert.Equal(1, second.LiveListeners, "The recovered chain reaches the new leaf");
+
+                second.Label = "c";
+                timer.FlushMicrotasks();
+                assert.Equal("c", root.QuerySelector(".lbl").TextContent,
+                    "The replacement remains live after removal recovery");
             }
             finally
             {

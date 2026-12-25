@@ -81,6 +81,7 @@ namespace NScript.RazorSkin.CodeGen
         private readonly IIdentifier _nodeTypesField;
         private readonly IIdentifier _gettersField;
         private readonly IIdentifier _getterSourceSlotsField;
+        private readonly IIdentifier _getterReadsTemplateParentField;
         private readonly IIdentifier _consumersField;
         private readonly IIdentifier _gateIndicesField;
         private readonly IIdentifier _defaultValuesField;
@@ -182,6 +183,9 @@ namespace NScript.RazorSkin.CodeGen
             _getterSourceSlotsField = ResolveFieldId(
                 FindTypeDefinition("Sunlight.Framework.UI.Helpers.BindingGraph.GraphDescriptor"),
                 "GetterSourceSlots");
+            _getterReadsTemplateParentField = ResolveFieldId(
+                FindTypeDefinition("Sunlight.Framework.UI.Helpers.BindingGraph.GraphDescriptor"),
+                "GetterReadsTemplateParent");
             _domTargetSourceSetterField = ResolveFieldId(
                 FindTypeDefinition("Sunlight.Framework.UI.Helpers.BindingGraph.DomTargetInfo"),
                 "SourceSetter");
@@ -403,6 +407,10 @@ namespace NScript.RazorSkin.CodeGen
                 new InlineNewArrayInitialization(null, _scope,
                     _topology.GetterSourceSlots.Select(slot =>
                         (Expression)new NumberLiteralExpression(_scope, slot)).ToList()));
+            AddField(obj, _getterReadsTemplateParentField, "getterReadsTemplateParent",
+                new InlineNewArrayInitialization(null, _scope,
+                    _topology.GetterReadsTemplateParent.Select(reads =>
+                        (Expression)new BooleanLiteralExpression(_scope, reads)).ToList()));
             AddField(obj, _consumersField, "consumers", EmitConsumers());
             AddField(obj, _gateIndicesField, "gateIndices", EmitGateIndices());
             AddField(obj, _defaultValuesField, "defaultValues", EmitDefaultValues());

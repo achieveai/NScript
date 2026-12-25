@@ -81,6 +81,36 @@ namespace NScript.RazorSkin.CodeGen
         }
 
         /// <summary>
+        /// True when every read rooted at <paramref name="rootName"/> starts with root <c>?.</c>.
+        /// This deliberately rejects other null-safe shapes: it is the narrow proof the graph needs
+        /// before invoking a mixed Control/Model getter with a null Model.
+        /// </summary>
+        internal static bool AreRootReadsNullConditional(string csharpExpression, string rootName)
+        {
+            if (string.IsNullOrWhiteSpace(csharpExpression)) return false;
+            var syntax = SyntaxFactory.ParseExpression(csharpExpression);
+            if (syntax.ContainsDiagnostics) return false;
+
+            bool found = false;
+            foreach (var identifier in syntax.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
+                .Where(node => node.Identifier.ValueText == rootName))
+            {
+                // A property named Model in another path is not a Model source read.
+                if (identifier.Parent is MemberAccessExpressionSyntax member
+                    && member.Name == identifier) continue;
+
+                found = true;
+                Microsoft.CodeAnalysis.SyntaxNode current = identifier;
+                while (current.Parent is ParenthesizedExpressionSyntax parenthesized)
+                    current = parenthesized;
+                if (!(current.Parent is ConditionalAccessExpressionSyntax conditional)
+                    || conditional.Expression != current) return false;
+            }
+
+            return found;
+        }
+
+        /// <summary>
         /// True when a <c>+</c> in <paramref name="csharpExpression"/> may have an object operand, which
         /// JS turns into text with its toString. An operand is proven primitive when it is a literal, an
         /// interpolated string, a <c>+</c> of such operands, or a name path that
@@ -260,26 +290,32 @@ namespace NScript.RazorSkin.CodeGen
 
             /// <summary>
             /// C# relational operators on a nullable are false when an operand is null; JavaScript
-            /// coerces null to 0, so <c>null &lt;= 0</c> is true. Every non-literal operand is read once
-            /// into a temp and tested first, left to right: <c>(t = a) != null &amp;&amp; t &lt;= b</c>.
-            /// No type is needed: the test is always true for a value that cannot be null.
+            /// coerces null to 0, so <c>null &lt;= 0</c> is true. Capture every non-literal operand
+            /// once, in C# left-to-right order, before either null test. The comma sequence is the
+            /// relational operand's replacement, so an enclosing <c>&amp;&amp;</c> or <c>||</c>
+            /// still decides whether the comparison is reached at all.
             /// </summary>
             private Expression VisitRelational(BinaryExpressionSyntax binary, BinaryOperator op)
             {
                 var left = Visit(binary.Left);
                 var right = Visit(binary.Right);
+                Expression capture = null;
                 Expression guard = null;
 
-                left = GuardNullable(binary.Left, left, ref guard);
-                right = GuardNullable(binary.Right, right, ref guard);
+                left = CaptureNullable(binary.Left, left, ref capture, ref guard);
+                right = CaptureNullable(binary.Right, right, ref capture, ref guard);
 
                 Expression comparison = new BinaryExpression(null, _scope, op, left, right);
-                return guard == null
+                Expression result = guard == null
                     ? comparison
                     : new BinaryExpression(null, _scope, BinaryOperator.LogicalAnd, guard, comparison);
+                return capture == null
+                    ? result
+                    : new BinaryExpression(null, _scope, BinaryOperator.Comma, capture, result);
             }
 
-            private Expression GuardNullable(ExpressionSyntax operand, Expression value, ref Expression guard)
+            private Expression CaptureNullable(
+                ExpressionSyntax operand, Expression value, ref Expression capture, ref Expression guard)
             {
                 while (operand is ParenthesizedExpressionSyntax parenthesized)
                     operand = parenthesized.Expression;
@@ -289,10 +325,14 @@ namespace NScript.RazorSkin.CodeGen
                 if (operand is LiteralExpressionSyntax) return value;
 
                 var temp = SimpleIdentifier.CreateScopeIdentifier(_scope, "nc" + _coalesceTemp++, true);
+                var assignment = new BinaryExpression(null, _scope, BinaryOperator.Assignment,
+                    new IdentifierExpression(temp, _scope), value);
+                capture = capture == null
+                    ? assignment
+                    : new BinaryExpression(null, _scope, BinaryOperator.Comma, capture, assignment);
+
                 var test = new BinaryExpression(null, _scope, BinaryOperator.NotEquals,
-                    new BinaryExpression(null, _scope, BinaryOperator.Assignment,
-                        new IdentifierExpression(temp, _scope), value),
-                    new NullLiteralExpression(_scope));
+                    new IdentifierExpression(temp, _scope), new NullLiteralExpression(_scope));
                 guard = guard == null
                     ? test
                     : new BinaryExpression(null, _scope, BinaryOperator.LogicalAnd, guard, test);

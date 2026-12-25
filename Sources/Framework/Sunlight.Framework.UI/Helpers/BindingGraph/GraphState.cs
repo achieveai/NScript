@@ -36,6 +36,12 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         public NativeArray<NativeArray<ChainListenerHandle>> ChainListeners;
 
         /// <summary>
+        /// Per-subscription flag for a chain whose owner scan, listener removal, or suffix wiring
+        /// failed. Its retained handles must be reconciled after a flush settles.
+        /// </summary>
+        public NativeArray<bool> ChainRewirePending;
+
+        /// <summary>
         /// Set when a chain inside an @if was left unwired because its gate had not been
         /// evaluated for the current sources; the end of the evaluation pass wires it.
         /// </summary>

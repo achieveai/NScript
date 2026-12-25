@@ -122,6 +122,9 @@ namespace NScript.RazorSkin.CodeGen
         /// </summary>
         public Location[] GetterLocations { get; set; }
         public int[] GetterSourceSlots { get; set; }
+
+        /// <summary>True for every getter that reads Control, including mixed Control/Model getters.</summary>
+        public bool[] GetterReadsTemplateParent { get; set; }
         public List<int>[] Consumers { get; set; }
         public int[] GateIndices { get; set; }
         public object[] DefaultValues { get; set; }
@@ -906,12 +909,12 @@ namespace NScript.RazorSkin.CodeGen
             /// The source a getter needs: the engine skips a getter whose source is null. A
             /// computed expression that reads only the control (<c>(Control.A)</c>,
             /// <c>!(Control.A || Control.B)</c>) needs only the control, so it runs without a
-            /// model (#283).
+            /// model (#283). A mixed getter may also run when every Model read starts with
+            /// <c>Model?.</c>; any ordinary Model read keeps the data-context requirement.
             /// </summary>
             private int GetGetterSourceSlot(string expression)
             {
                 if (expression == null) return 0;
-                if (expression.StartsWith("!Control.")) return 1;
                 // A leading `Control.` does not make the whole expression control-only:
                 // `Control.A?.F == true && Model.X` also reads the model, so decide from the roots.
                 bool startsWithControl = expression.StartsWith("Control.");
@@ -926,7 +929,16 @@ namespace NScript.RazorSkin.CodeGen
                 bool readsItem = !string.IsNullOrEmpty(_itemVariablePrefix)
                     && roots.Any(root => root + "." == _itemVariablePrefix);
                 if (startsWithControl && roots.Count == 0) return 1;
-                return roots.Contains("Control") && !roots.Contains("Model") && !readsItem ? 1 : 0;
+                bool modelReadIsSafe = !roots.Contains("Model")
+                    || BindingExpressionConverter.AreRootReadsNullConditional(expression, "Model");
+                return roots.Contains("Control") && modelReadIsSafe && !readsItem ? 1 : 0;
+            }
+
+            private static bool ReadsTemplateParent(string expression)
+            {
+                return expression != null
+                    && BindingExpressionConverter.CollectMemberPaths(expression)
+                        .Any(path => path[0] == "Control");
             }
 
             public int GetSourceSlot(string expression)
@@ -1137,6 +1149,7 @@ namespace NScript.RazorSkin.CodeGen
                 Topology.GetterExpressions = _getterExpressions.ToArray();
                 Topology.GetterLocations = _getterLocations.ToArray();
                 Topology.GetterSourceSlots = _getterExpressions.Select(GetGetterSourceSlot).ToArray();
+                Topology.GetterReadsTemplateParent = _getterExpressions.Select(ReadsTemplateParent).ToArray();
                 Topology.Consumers = _consumers.ToArray();
                 UngateSharedPropertyNodes();
                 Topology.GateIndices = _gateIndices.ToArray();

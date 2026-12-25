@@ -2268,8 +2268,11 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             GraphDescriptor desc, GraphState state, SubscriptionEntry entry, int entryIndex)
         {
             if (object.IsNullOrUndefined(state.ChainListeners))
+            {
                 state.ChainListeners =
                     new NativeArray<NativeArray<ChainListenerHandle>>(desc.Subscriptions.Length);
+                state.ChainRewirePending = new NativeArray<bool>(desc.Subscriptions.Length);
+            }
             if (desc.GateIndices[entry.NodeIdx] == -1)
                 GraphEngine.WireChainedSubscription(state, entry, entryIndex);
             else
@@ -2277,11 +2280,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         }
 
         /// <summary>
-        /// Wires the deferred gated chains whose branch is rendered. Runs once Flush has settled,
-        /// so every gate reflects the current sources; a closed branch wires its chains when it renders.
-        /// Each node is marked dirty: its chain was deaf since it was evaluated, so a setter run
-        /// meanwhile (a sub-control binding) may have changed the leaf. The caller's Flush re-reads it.
-        /// Returns whether any chain was wired.
+        /// Wires deferred gated chains and resumes chains whose last owner scan or listener cleanup
+        /// failed. Runs once Flush has settled, so every gate reflects the current sources. A changed
+        /// or newly completed chain marks its node dirty: it was deaf while earlier writes ran.
+        /// Returns whether any chain was wired or changed.
         /// </summary>
         private static bool WirePendingGatedChains(GraphDescriptor desc, GraphState state)
         {
@@ -2295,14 +2297,74 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             {
                 SubscriptionEntry entry = (SubscriptionEntry)subscriptions[i];
                 if (object.IsNullOrUndefined(entry) || !GraphEngine.IsChainedEntry(entry)
-                    || !object.IsNullOrUndefined(state.ChainListeners[i])
                     || !GraphEngine.IsChainBranchLive(desc, state, entry)) continue;
-                GraphEngine.WireChainedSubscription(state, entry, i);
-                state.Dirty[entry.NodeIdx] = true;
-                wired = true;
+
+                if (GraphEngine.WireOrResumeChain(state, entry, i)) wired = true;
             }
 
             return wired;
+        }
+
+        /// <summary>Wires a missing chain or reconciles one explicitly marked for recovery.</summary>
+        private static bool WireOrResumeChain(GraphState state, SubscriptionEntry entry, int entryIndex)
+        {
+            NativeArray<ChainListenerHandle> handles = state.ChainListeners[entryIndex];
+            bool resume = !object.IsNullOrUndefined(state.ChainRewirePending)
+                && state.ChainRewirePending[entryIndex];
+            if (!object.IsNullOrUndefined(handles) && !resume) return false;
+            if (resume) state.ChainRewirePending[entryIndex] = false;
+
+            try
+            {
+                bool changed;
+                if (object.IsNullOrUndefined(handles))
+                {
+                    GraphEngine.WireChainedSubscription(state, entry, entryIndex);
+                    changed = true;
+                }
+                else
+                {
+                    changed = GraphEngine.ResumeChainWiring(state, entry, entryIndex, handles);
+                }
+
+                if (changed) state.Dirty[entry.NodeIdx] = true;
+                return changed;
+            }
+            catch (Exception)
+            {
+                // Removal is retried before its retained handle is dropped; a throwing getter
+                // leaves the verified prefix in place. A later flush or owner change can resume.
+                if (!object.IsNullOrUndefined(state.ChainRewirePending))
+                    state.ChainRewirePending[entryIndex] = true;
+                state.ChainWirePending = true;
+                throw;
+            }
+        }
+
+        /// <summary>Reconciles one retained chain, starting at its first stale or missing hop.</summary>
+        private static bool ResumeChainWiring(
+            GraphState state, SubscriptionEntry entry, int entryIndex,
+            NativeArray<ChainListenerHandle> handles)
+        {
+            for (int k = 0; k < entry.PathSegments.Length; k++)
+            {
+                if (handles.Length <= k)
+                {
+                    GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
+                    return true;
+                }
+
+                if (GraphEngine.GetChainOwner(state, entry, k) != handles[k].Owner)
+                {
+                    GraphEngine.UnwireChainFrom(handles, k);
+                    GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
+                    return true;
+                }
+
+                if (object.IsNullOrUndefined(handles[k].Owner)) break;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -2339,7 +2401,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     || desc.GateIndices[entry.NodeIdx] != gateRef) continue;
                 GraphEngine.UnwireChainedSubscription(state, i);
                 if (GraphEngine.IsChainBranchLive(desc, state, entry))
-                    GraphEngine.WireChainedSubscription(state, entry, i);
+                    GraphEngine.WireOrResumeChain(state, entry, i);
             }
         }
 
@@ -2521,9 +2583,9 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 if (object.IsNullOrUndefined(state.ChainListeners)
                     || object.IsNullOrUndefined(state.ChainListeners[entryIndex])) return;
 
-                // The owner scan reads getters that can throw on a half-changed model. The
-                // update must still be queued, so a failed scan drops the chain and leaves it
-                // to the flush: it re-reads the value, then wires the chain again.
+                // Owner scans and listener removal can throw on a half-changed model. Keep every
+                // retained handle subscribed: in particular, the listener that reported this change
+                // must survive a failing suffix so a later valid replacement can still arrive.
                 try
                 {
                     // A sender that no longer owns its hop means an earlier plain hop (no listener,
@@ -2556,7 +2618,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                 }
                 catch (Exception)
                 {
-                    GraphEngine.UnwireChainedSubscription(state, entryIndex);
+                    state.ChainRewirePending[entryIndex] = true;
                     state.ChainWirePending = true;
                 }
 

@@ -135,9 +135,12 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             // Mark source node dirty and flush synchronously
             this.state.Dirty[0] = true;
             NativeArray<int> getterSources = this.descriptor.GetterSourceSlots;
-            if (!object.IsNullOrUndefined(getterSources))
-                for (int i = 0; i < getterSources.Length; i++)
-                    if (getterSources[i] == GraphSourceSlot.TemplateParent)
+            NativeArray<bool> templateParentReaders = this.descriptor.GetterReadsTemplateParent;
+            if (!object.IsNullOrUndefined(getterSources) || !object.IsNullOrUndefined(templateParentReaders))
+                for (int i = 0; i < this.descriptor.NodeCount; i++)
+                    if ((!object.IsNullOrUndefined(templateParentReaders) && templateParentReaders[i])
+                        || (!object.IsNullOrUndefined(getterSources)
+                            && getterSources[i] == GraphSourceSlot.TemplateParent))
                         this.state.Dirty[i] = true;
             GraphEngine.Flush(this.descriptor, this.state);
         }

@@ -1083,6 +1083,12 @@ namespace RazorSkinParser.Test
         [DataRow("!(Control.Flag)", BindingSourceKind.TemplateParent, 1)]
         [DataRow("(Control.Flag) && Model.On", BindingSourceKind.Mixed, 0)]
         [DataRow("Control.Child?.Flag == true && Model.Enabled", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Child?.Flag == true || Model.Enabled", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Child?.Flag == true || Model?.Enabled == true", BindingSourceKind.Mixed, 1)]
+        [DataRow("Model?.Enabled == true || Control.Child?.Flag == true", BindingSourceKind.Mixed, 1)]
+        [DataRow("Control.Flag && Model?.Enabled == true", BindingSourceKind.Mixed, 1)]
+        [DataRow("Control.Flag && Model.Child?.Enabled == true", BindingSourceKind.Mixed, 0)]
+        [DataRow("!Control.Flag || Model.Enabled", BindingSourceKind.Mixed, 0)]
         [DataRow("Control.Flag && Model.Enabled", BindingSourceKind.Mixed, 0)]
         [DataRow("Control.Child?.Flag == true", BindingSourceKind.TemplateParent, 1)]
         public void GroupedControlCondition_ReadsTheTemplateParent(
@@ -1105,6 +1111,8 @@ namespace RazorSkinParser.Test
             int getter = System.Array.FindIndex(topology.GetterExpressions, e => e == condition);
             getter.Should().BeGreaterThan(0);
             topology.GetterSourceSlots[getter].Should().Be(expectedSlot);
+            topology.GetterReadsTemplateParent[getter].Should().BeTrue(
+                "both safe and unsafe mixed getters must be invalidated when the template parent changes");
         }
 
         [TestMethod]
