@@ -119,6 +119,11 @@ namespace NScript.Converter
             = new(MemberReferenceComparer.Instance);
 
         /// <summary>
+        /// The [JsonType] records whose shape JsonRecord has checked.
+        /// </summary>
+        internal HashSet<TypeDefinition> ValidJsonRecords { get; } = new(MemberReferenceComparer.Instance);
+
+        /// <summary>
         /// The resource name mapping.
         /// </summary>
         private readonly Dictionary<ModuleDefinition, Dictionary<string, string>> resourceNameMapping
@@ -282,6 +287,7 @@ namespace NScript.Converter
                 this.methodAstMapping.Remove(method);
             }
 
+            this.ValidJsonRecords.RemoveWhere(refresh.IsAffected);
             var kinds = this.typeKindMapping.Where(entry => refresh.IsAffected(entry.Key)).ToList();
             foreach (var entry in kinds)
             {
@@ -861,10 +867,11 @@ namespace NScript.Converter
         public bool IsExtern(MethodDefinition methodDefinition)
         {
             return methodDefinition != null
-                && (!methodDefinition.HasBody || methodDefinition.Body.Instructions.Count == 0)
-                && !methodDefinition.DeclaringType.IsInterface
-                && !methodDefinition.IsAbstract
-                && methodDefinition.CustomAttributes.SelectAttribute(this.KnownReferences.ScriptAttribute) == null;
+                && (((!methodDefinition.HasBody || methodDefinition.Body.Instructions.Count == 0)
+                        && !methodDefinition.DeclaringType.IsInterface
+                        && !methodDefinition.IsAbstract
+                        && methodDefinition.CustomAttributes.SelectAttribute(this.KnownReferences.ScriptAttribute) == null)
+                    || JsonRecord.IsAccessor(this, methodDefinition));
         }
 
         /// <summary>
@@ -989,6 +996,13 @@ namespace NScript.Converter
                 return char.ToLowerInvariant(memberDefinition.Name[0])
                     + memberDefinition.Name.Substring(1);
             }
+            else if (memberDefinition == propertyDefinition
+                && JsonRecord.Is(this, memberDefinition.DeclaringType))
+            {
+                // The JSON key of a record is its C# property name, not camelCase as in a class (ADR 0027).
+                isFixedName = true;
+                return memberDefinition.Name;
+            }
             else if (
                 (!this.IsImplemented(memberDefinition)
                     || (resolveUnderlying
@@ -1108,6 +1122,26 @@ namespace NScript.Converter
 
             return char.ToLowerInvariant(name[0])
                 + name.Substring(1);
+        }
+
+        /// <summary>
+        /// Gets the JS name that an attribute gives a member, or null when none does.
+        /// </summary>
+        /// <param name="memberDefinition"> The member definition. </param>
+        /// <returns>The name.</returns>
+        internal string GetNameFromAttribute(IMemberDefinition memberDefinition)
+        {
+            var attributes = memberDefinition.CustomAttributes;
+            if (attributes.SelectAttribute(this.KnownReferences.ScriptNameAttribute) is { } scriptName)
+            {
+                return (string)scriptName.ConstructorArguments[0].Value;
+            }
+
+            return attributes.SelectAttribute(this.KnownReferences.PreserveCaseAttribute) != null
+                ? memberDefinition.Name
+                : attributes.SelectAttribute(this.KnownReferences.PreserveNameAttribute) != null
+                    ? char.ToLowerInvariant(memberDefinition.Name[0]) + memberDefinition.Name.Substring(1)
+                    : null;
         }
 
         /// <summary>
@@ -1248,6 +1282,18 @@ namespace NScript.Converter
             {
                 baseType = typeDefinition.GetBaseType().Resolve();
                 baseKind = this.GetTypeKind(baseType);
+                if (JsonRecord.Is(this, baseType))
+                {
+                    throw JsonRecord.InheritanceError(typeDefinition);
+                }
+            }
+
+            // A JSON record has virtual members with bodies, which the rules below reject for a
+            // reason: no JS object carries them. They are never run; see JsonRecordConverter.
+            if (JsonRecord.Is(this, typeDefinition))
+            {
+                this.typeKindMapping.Add(typeDefinition, TypeKind.JSONType);
+                return TypeKind.JSONType;
             }
 
             // Delegate is one of the few types which have extern method that is native to CLR.

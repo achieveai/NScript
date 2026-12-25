@@ -36,6 +36,12 @@ namespace NScript.Converter.ExpressionsConverter
             }
 
             TypeDefinition typeDef = methodReference.DeclaringType.Resolve();
+            if (methodConverter.RuntimeManager.Context.IsJsonType(typeDef)
+                && JsonRecord.Is(methodConverter.RuntimeManager.Context, typeDef))
+            {
+                return JsonRecordConverter.ConvertNew(methodConverter, newObjectExpression, methodReference);
+            }
+
             if (!methodConverter.RuntimeManager.Context.IsExtended(typeDef)
                 && !methodConverter.RuntimeManager.Context.IsPsudoType(typeDef))
             {

@@ -58,9 +58,10 @@ namespace NScript.Converter.ExpressionsConverter
                     readTargetFirst: false);
             }
 
-            return MethodCallExpressionConverter.ConvertInternal(
-                methodConverter,
-                methodCallExpression);
+            return JsonRecordConverter.ConvertCall(methodConverter, methodCallExpression)
+                ?? MethodCallExpressionConverter.ConvertInternal(
+                    methodConverter,
+                    methodCallExpression);
         }
 
         /// <summary>

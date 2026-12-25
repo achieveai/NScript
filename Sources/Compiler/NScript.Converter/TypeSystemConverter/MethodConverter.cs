@@ -1838,6 +1838,12 @@ namespace NScript.Converter.TypeSystemConverter
         /// </returns>
         private List<Statement> InnerConvert()
         {
+            if (JsonRecord.Is(context, methodDefinition.DeclaringType)
+                && JsonRecord.IsHelper(methodDefinition))
+            {
+                return ExpressionsConverter.JsonRecordConverter.GetHelperBody(this);
+            }
+
             if (context.IsWrapped(methodDefinition))
             {
                 return GenerateWrapperImplementation();

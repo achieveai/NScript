@@ -45,7 +45,10 @@ namespace NScript.Converter.ExpressionsConverter
                 }
             }
 
-            if (!converter.RuntimeManager.Context.IsJsonType(expression.Constructor.ResultType.Resolve()))
+            // A JSON record starts from its constructor arguments, or from the copy that `with` makes.
+            var constructedType = expression.Constructor.ResultType.Resolve();
+            if (!converter.RuntimeManager.Context.IsJsonType(constructedType)
+                || JsonRecord.Is(converter.RuntimeManager.Context, constructedType))
             {
                 initExpression = ExpressionConverterBase.Convert(converter, expression.Constructor);
             }
