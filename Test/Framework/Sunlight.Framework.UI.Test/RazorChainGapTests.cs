@@ -309,6 +309,7 @@ namespace Sunlight.Framework.UI.Test
     public class ChainTransientHost : ObservableObject
     {
         [AutoFire] public ChainTransientMid Mid { get; set; }
+        [AutoFire] public ChainTransientMid ElseMid { get; set; }
         [AutoFire] public ChainPlainRelay Relay { get; set; }
         [AutoFire] public bool Show { get; set; }
         [AutoFire] public bool Flag { get; set; }
@@ -468,6 +469,12 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfTransient.skin.cshtml")]
         public static Skin RazorChainIfTransient
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainIfElseTransient.skin.cshtml")]
+        public static Skin RazorChainIfElseTransient
         {
             get { return null; }
         }
@@ -1790,6 +1797,103 @@ namespace Sunlight.Framework.UI.Test
                 first.Label = "live";
                 assert.Equal("live", root.QuerySelector(".lbl").TextContent,
                     "The normally reopened branch remains live");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+            }
+        }
+
+        [Test]
+        public static void TestTwoFailedElseTeardownsRecoverOnThirdIfRequest(Assert assert)
+        {
+            GraphFlushCoordinator.BatchingEnabled = false;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            GraphFlushCoordinator.Reset();
+            try
+            {
+                var ifState = NewState("if");
+                var ifMid = new ChainTransientMid();
+                ifMid.SetInner(ifState);
+                var elseState = NewState("else");
+                var elseMid = new ChainTransientMid();
+                elseMid.SetInner(elseState);
+                var host = new ChainTransientHost();
+                host.Mid = ifMid;
+                host.ElseMid = elseMid;
+                host.Show = true;
+                var control = new UISkinableElement(Window.Instance.Document.CreateElement("div"));
+                var root = Mount(control, host, RazorChainGapTemplates.RazorChainIfElseTransient);
+                assert.Equal("if", root.QuerySelector(".if-lbl").TextContent,
+                    "The distinct @if chain renders initially");
+                assert.Equal(1, ifState.LiveListeners, "The initial @if leaf is subscribed once");
+                assert.Equal(0, elseState.LiveListeners, "The unrendered @else leaf has no listener");
+
+                host.Show = false;
+                assert.Equal("else", root.QuerySelector(".else-lbl").TextContent,
+                    "A normal swap renders the distinct @else chain");
+                assert.Equal(0, root.QuerySelectorAll(".if-lbl").Length,
+                    "The normal swap removes the @if DOM");
+                assert.Equal(0, ifState.LiveListeners, "The normal swap unwires the old @if leaf");
+                assert.Equal(1, elseState.LiveListeners, "The normal swap wires the @else leaf once");
+                assert.Equal(0, elseMid.InnerRemovalAttempts,
+                    "The normal @if to @else swap has not torn down the @else chain");
+
+                elseMid.ThrowInnerRemovalOnce = true;
+                bool firstIfThrew = false;
+                try { host.Show = true; }
+                catch (Exception) { firstIfThrew = true; }
+                assert.IsTrue(firstIfThrew, "The first requested @if transition reports the @else teardown failure");
+                assert.Equal(1, elseMid.InnerRemovalAttempts,
+                    "The first requested @if transition makes the first @else removal attempt");
+                assert.Equal(1, elseState.LiveListeners,
+                    "The first failure retains the old @else leaf listener");
+
+                elseMid.ThrowInnerRemovalOnce = true;
+                bool elseRetryThrew = false;
+                try { host.Show = false; }
+                catch (Exception) { elseRetryThrew = true; }
+                assert.IsTrue(elseRetryThrew, "The requested @else retry reports the second @else teardown failure");
+                assert.Equal(2, elseMid.InnerRemovalAttempts,
+                    "The requested @else retry makes the second @else removal attempt");
+                assert.Equal(1, elseState.LiveListeners,
+                    "The second failure still retains the old @else leaf listener");
+
+                elseMid.ThrowInnerRemoval = false;
+                elseMid.ThrowInnerRemovalOnce = false;
+                host.Show = true;
+                assert.Equal(3, elseMid.InnerRemovalAttempts,
+                    "The third requested transition retries the actual retained @else side");
+                assert.Equal(0, elseState.LiveListeners,
+                    "The recovered @if transition leaves zero old @else listeners");
+                assert.Equal(1, ifState.LiveListeners,
+                    "The recovered @if transition wires its own leaf exactly once");
+                assert.Equal("if", root.QuerySelector(".if-lbl").TextContent,
+                    "The recovered transition renders the correct @if DOM");
+                assert.Equal(0, root.QuerySelectorAll(".else-lbl").Length,
+                    "The recovered transition removes the retained @else DOM");
+
+                ifState.Label = "if-live";
+                assert.Equal("if-live", root.QuerySelector(".if-lbl").TextContent,
+                    "The recovered @if chain is live before another toggle");
+                elseState.Label = "else-current";
+                assert.Equal("if-live", root.QuerySelector(".if-lbl").TextContent,
+                    "The detached @else leaf cannot dirty the recovered @if DOM");
+                assert.Equal(0, elseState.LiveListeners,
+                    "Writing the old @else leaf does not resurrect its listener");
+
+                host.Show = false;
+                assert.Equal("else-current", root.QuerySelector(".else-lbl").TextContent,
+                    "A later normal toggle renders the current @else value");
+                assert.Equal(0, root.QuerySelectorAll(".if-lbl").Length,
+                    "The later normal toggle removes the @if DOM");
+                assert.Equal(0, ifState.LiveListeners, "The later normal toggle unwires the @if leaf");
+                assert.Equal(1, elseState.LiveListeners, "The later normal toggle rewires the @else leaf once");
+                elseState.Label = "else-live";
+                assert.Equal("else-live", root.QuerySelector(".else-lbl").TextContent,
+                    "The later normally rendered @else chain remains live");
             }
             finally
             {
