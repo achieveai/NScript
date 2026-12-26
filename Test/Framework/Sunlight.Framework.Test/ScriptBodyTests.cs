@@ -90,6 +90,9 @@ namespace Sunlight.Framework.Test
         [Script(@"{ 'use strict'; } return typeof (function () { return this; })() === 'undefined';")]
         private static extern bool StrictAfterBlock();
 
+        [Script(@"'a', 'b'; 'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterCommaExpression();
+
         [Script(@"'use strict'; return typeof (function () { return this; })() === 'undefined';")]
         private static extern bool StrictAfterDirective();
 
@@ -116,6 +119,7 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(StrictAfterEscapedString(), false, "'use\\x20strict' is not a directive");
             assert.StrictEqual(StrictAfterEmptyStatement(), false, "a 'use strict' after ';' is not a directive");
             assert.StrictEqual(StrictAfterBlock(), false, "a 'use strict' in a block is not a directive");
+            assert.StrictEqual(StrictAfterCommaExpression(), false, "a comma-expression statement ends the directive prologue");
             assert.StrictEqual(StrictAfterDirective(), true, "a genuine 'use strict' makes the body strict");
             assert.StrictEqual(StrictAfterOrdinaryPrefix(), true, "an ordinary string before 'use strict' stays in the directive prologue");
             assert.StrictEqual(StrictAfterEscapedPrefixAndDirective(), true, "an escaped lookalike stays non-strict while the later genuine directive takes effect");

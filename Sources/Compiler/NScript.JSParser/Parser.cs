@@ -135,14 +135,24 @@ namespace NScript.JSParser
         }
 
         /// <summary>
-        /// Whether a statement node is a string literal standing alone, not in parentheses: the
-        /// only statement that can be a directive. Parentheses leave no node, but the statement
-        /// then starts at '(' rather than at the string.
+        /// Gets a string literal that forms an entire expression statement, not in parentheses or
+        /// as one operand of a comma expression. Only this statement can belong to a directive
+        /// prologue. Parentheses leave no node, but the expression then starts at '('.
         /// </summary>
-        private static bool IsBareStringStatement(CommonTree node)
-            => node.Type == JavaScriptParser.StringLiteral
-                && node.Token != null
-                && node.TokenStartIndex == node.Token.TokenIndex;
+        private static CommonTree GetBareStringStatement(CommonTree node)
+        {
+            if (node.Type != JavaScriptParser.EXPR || node.ChildCount != 1)
+            {
+                return null;
+            }
+
+            var expression = (CommonTree)node.Children[0];
+            return expression.Type == JavaScriptParser.StringLiteral
+                && expression.Token != null
+                && expression.TokenStartIndex == expression.Token.TokenIndex
+                    ? expression
+                    : null;
+        }
 
         /// <summary>
         /// Parses the statements of a program or function body. Every leading bare string belongs
@@ -159,15 +169,16 @@ namespace NScript.JSParser
             for (int i = 0; i < tree.ChildCount; i++)
             {
                 var child = (CommonTree)tree.Children[i];
-                inPrologue = inPrologue && Parser.IsBareStringStatement(child);
+                CommonTree stringLiteral = inPrologue ? Parser.GetBareStringStatement(child) : null;
+                inPrologue = stringLiteral != null;
                 JST.Statement statement = Parser.ParseStatementNode(child, resolver);
-                if (inPrologue && statement is JST.ExpressionStatement prologueString)
+                if (stringLiteral != null && statement is JST.ExpressionStatement prologueString)
                 {
                     statement = new JST.ExpressionStatement(
                         prologueString.Location,
                         prologueString.Scope,
                         prologueString.Expression,
-                        isDirective: child.Text == "'use strict'" || child.Text == "\"use strict\"",
+                        isDirective: stringLiteral.Text == "'use strict'" || stringLiteral.Text == "\"use strict\"",
                         isInDirectivePrologue: true);
                 }
 
@@ -452,6 +463,30 @@ namespace NScript.JSParser
         }
 
         /// <summary>
+        /// Parses the operands held by one expression-statement boundary. The grammar flattens a
+        /// comma expression's operands below EXPR; rebuild that one expression instead of treating
+        /// each operand as a sibling statement.
+        /// </summary>
+        private static JST.Expression ParseExpressionList(CommonTree tree, ScopeResolver resolver)
+        {
+            JST.Expression result = null;
+            foreach (CommonTree child in tree.Children)
+            {
+                JST.Expression expression = Parser.ParseExpression(child, resolver);
+                result = result == null
+                    ? expression
+                    : new JST.BinaryExpression(
+                        null,
+                        resolver.Scope,
+                        BinaryOperator.Comma,
+                        result,
+                        expression);
+            }
+
+            return result;
+        }
+
+        /// <summary>
         /// Parses the expression.
         /// </summary>
         /// <param name="tree">The tree.</param>
@@ -463,6 +498,8 @@ namespace NScript.JSParser
         {
             switch (tree.Token.Type)
             {
+                case JavaScriptParser.EXPR:
+                    return Parser.ParseExpressionList(tree, resolver);
                 case JavaScriptLexer.INSTANCE_JSNI:
                     return Parser.ParseMemberAccessor(
                         tree,
