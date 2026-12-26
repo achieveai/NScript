@@ -255,10 +255,12 @@ namespace NScript.JST
                 .Write(Symbols.BracketOpenCurly)
                 .EnterScope();
 
-            // Directives ('use strict') come first: the hoisted var line would end the prologue.
+            // The complete string-literal prologue comes first: a hoisted var line or
+            // parentheses around any prefix would end it before a later 'use strict'.
             int directiveCount = 0;
             while (directiveCount < this.Statements.Count
-                && this.Statements[directiveCount] is ExpressionStatement { IsDirective: true })
+                && this.Statements[directiveCount] is ExpressionStatement statement
+                && (statement.IsDirective || statement.IsInDirectivePrologue))
             {
                 writer.Write(this.Statements[directiveCount++]);
             }

@@ -25,18 +25,34 @@ namespace NScript.JST
             IdentifierScope scope,
             Expression expression,
             bool isDirective = false)
+            : this(location, scope, expression, isDirective, false)
+        {
+        }
+
+        public ExpressionStatement(
+            Location location,
+            IdentifierScope scope,
+            Expression expression,
+            bool isDirective,
+            bool isInDirectivePrologue)
             : base(location, scope)
         {
             this.expression = expression;
             this.IsDirective = isDirective;
+            this.IsInDirectivePrologue = isInDirectivePrologue;
         }
 
         /// <summary>
-        /// Whether the source wrote this string as a directive, such as 'use strict' at the start
-        /// of a function body. Any other lone string is written in parentheses, so dropped
-        /// parentheses, escapes, a leading ';' or braces never turn it into one (#262).
+        /// Whether the source wrote the exact, unescaped 'use strict' string in a directive
+        /// prologue. Other strings must not activate strict mode (#262).
         /// </summary>
         public bool IsDirective { get; }
+
+        /// <summary>
+        /// Whether this statement belongs to the body's leading string-literal directive
+        /// prologue. The whole prologue must be written before hoisted declarations.
+        /// </summary>
+        public bool IsInDirectivePrologue { get; }
 
         /// <summary>
         /// Gets the expression.
@@ -144,9 +160,17 @@ namespace NScript.JST
                     .EnterLocation(this.Location);
 
                 // A statement that starts with '{' is a block: keep an object literal an expression.
-                // A lone string is a directive only when the source made it one.
-                if (ExpressionStatement.StartsWithObjectLiteral(this.Expression)
-                    || (this.Expression is StringLiteralExpression && !this.IsDirective))
+                // Keep every source string in the directive prologue bare. A non-strict string
+                // whose value is 'use strict' is re-escaped so it cannot activate strict mode.
+                if (this.Expression is StringLiteralExpression stringLiteral
+                    && this.IsInDirectivePrologue)
+                {
+                    stringLiteral.Write(writer, isNonStrictDirective: !this.IsDirective);
+                }
+                else if (ExpressionStatement.StartsWithObjectLiteral(this.Expression)
+                    || (this.Expression is StringLiteralExpression
+                        && !this.IsDirective
+                        && !this.IsInDirectivePrologue))
                 {
                     writer.Write(this.Expression, true);
                 }

@@ -97,13 +97,11 @@ namespace NScript.JSParser.Test
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
         }
 
-        // A string that is not a directive in the source stays one: the writer drops parens,
-        // escapes, an empty statement and a singleton block, so it writes the string in
+        // A string that is not in a directive prologue stays a plain statement: the writer
+        // drops parens, an empty statement and a singleton block, so it writes the string in
         // parentheses. A legacy octal is its value either way.
         [DataTestMethod]
         [DataRow(@"('use strict'); return 010;")]
-        [DataRow(@"'use\x20strict'; return 010;")]
-        [DataRow(@"'use\040strict'; return 010;")]
         [DataRow(@"; ""use strict""; return 010;")]
         [DataRow(@"{ ""use strict""; } return 010;")]
         [DataRow(@"return 1; 'use strict'; return 010;")]
@@ -115,13 +113,27 @@ namespace NScript.JSParser.Test
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected);
         }
 
-        // A genuine directive, at the start of the body or of a function, is written bare.
+        // An escaped lookalike belongs to the prologue but is not a Use Strict Directive.
+        // Keep it bare and escaped: parentheses would end the prologue, while decoding it to
+        // "use strict" would activate strict mode.
+        [DataTestMethod]
+        [DataRow(@"'use\x20strict'; return 010;")]
+        [DataRow(@"'use\040strict'; return 010;")]
+        public void Parse_EscapedStrictLookalike_StaysANonStrictDirective(string body)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, "\"use\\x20strict\";\r\nreturn 8;");
+        }
+
+        // Every leading bare string belongs to the directive prologue. Only the exact,
+        // unescaped 'use strict' spelling is a Use Strict Directive.
         [DataTestMethod]
         [DataRow(@"'use strict'; return 1;", "\"use strict\";\r\nreturn 1;")]
-        [DataRow(@"""use strict""; 'other'; return 1;", "\"use strict\";\r\n(\"other\");\r\nreturn 1;")]
-        [DataRow(@"'other'; 'use strict'; return 1;", "(\"other\");\r\n\"use strict\";\r\nreturn 1;")]
+        [DataRow(@"""use strict""; 'other'; return 1;", "\"use strict\";\r\n\"other\";\r\nreturn 1;")]
+        [DataRow(@"'other'; 'use strict'; return 1;", "\"other\";\r\n\"use strict\";\r\nreturn 1;")]
+        [DataRow(@"'use\x20strict'; 'use strict'; return 1;", "\"use\\x20strict\";\r\n\"use strict\";\r\nreturn 1;")]
+        [DataRow(@"return function () { 'other'; 'use\x20strict'; 'use strict'; var x = 1; return x; };", "return function() {\r\n  \"other\";\r\n  \"use\\x20strict\";\r\n  \"use strict\";\r\n  var x;\r\n  x = 1;\r\n  return x;\r\n};")]
         [DataRow(@"return function () { 'use strict'; ('use strict'); return 1; };", "return function() {\r\n  \"use strict\";\r\n  (\"use strict\");\r\n  return 1;\r\n};")]
-        public void Parse_UseStrictDirective_StaysADirective(string body, string expected)
+        public void Parse_DirectivePrologue_IsPreserved(string body, string expected)
         {
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected);
         }

@@ -145,10 +145,10 @@ namespace NScript.JSParser
                 && node.TokenStartIndex == node.Token.TokenIndex;
 
         /// <summary>
-        /// Parses the statements of a program or function body. Its leading bare strings are its
-        /// directive prologue; the ones spelled exactly 'use strict' or "use strict" (no escapes)
-        /// are flagged as directives. Every other lone string is written so it stays a plain
-        /// statement (#262).
+        /// Parses the statements of a program or function body. Every leading bare string belongs
+        /// to its directive prologue; only the exact 'use strict' or "use strict" spelling (no
+        /// escapes) is a Use Strict Directive. Other prologue strings stay bare, with escaped
+        /// lookalikes re-escaped so they cannot activate strict mode (#262).
         /// </summary>
         private static void ParseBodyStatements(
             CommonTree tree,
@@ -161,15 +161,14 @@ namespace NScript.JSParser
                 var child = (CommonTree)tree.Children[i];
                 inPrologue = inPrologue && Parser.IsBareStringStatement(child);
                 JST.Statement statement = Parser.ParseStatementNode(child, resolver);
-                if (inPrologue
-                    && (child.Text == "'use strict'" || child.Text == "\"use strict\"")
-                    && statement is JST.ExpressionStatement directive)
+                if (inPrologue && statement is JST.ExpressionStatement prologueString)
                 {
                     statement = new JST.ExpressionStatement(
-                        directive.Location,
-                        directive.Scope,
-                        directive.Expression,
-                        isDirective: true);
+                        prologueString.Location,
+                        prologueString.Scope,
+                        prologueString.Expression,
+                        isDirective: child.Text == "'use strict'" || child.Text == "\"use strict\"",
+                        isInDirectivePrologue: true);
                 }
 
                 add(statement);

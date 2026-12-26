@@ -93,6 +93,15 @@ namespace Sunlight.Framework.Test
         [Script(@"'use strict'; return typeof (function () { return this; })() === 'undefined';")]
         private static extern bool StrictAfterDirective();
 
+        [Script(@"'other'; 'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterOrdinaryPrefix();
+
+        [Script(@"'use\x20strict'; 'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterEscapedPrefixAndDirective();
+
+        [Script(@"return (function () { 'other'; 'use\x20strict'; 'use strict'; var x = 1; return x === 1 && typeof (function () { return this; })() === 'undefined'; })();")]
+        private static extern bool StrictInsideFunctionAfterPrefixesWithUsedLocal();
+
         [Script(@"'use strict'; var y = 1; return y === 1 && typeof (function () { return this; })() === 'undefined';")]
         private static extern bool StrictAfterDirectiveWithVar();
 
@@ -108,6 +117,9 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(StrictAfterEmptyStatement(), false, "a 'use strict' after ';' is not a directive");
             assert.StrictEqual(StrictAfterBlock(), false, "a 'use strict' in a block is not a directive");
             assert.StrictEqual(StrictAfterDirective(), true, "a genuine 'use strict' makes the body strict");
+            assert.StrictEqual(StrictAfterOrdinaryPrefix(), true, "an ordinary string before 'use strict' stays in the directive prologue");
+            assert.StrictEqual(StrictAfterEscapedPrefixAndDirective(), true, "an escaped lookalike stays non-strict while the later genuine directive takes effect");
+            assert.StrictEqual(StrictInsideFunctionAfterPrefixesWithUsedLocal(), true, "an inline function writes its whole prologue before a hoisted used local");
             assert.StrictEqual(StrictAfterDirectiveWithVar(), true, "a genuine 'use strict' before a var makes the body strict");
             assert.StrictEqual(StrictInsideFunctionWithDirective(), true, "a genuine 'use strict' makes its function strict");
         }
