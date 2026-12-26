@@ -76,9 +76,115 @@ namespace NScript.JSParser.Test
         [DataRow("b = 9223372036854775808;")]
         [DataRow("b = 99999999999999999999;")]
         [DataRow("b = a - -2.5;")]
+        [DataRow("b = 0;")]
         public void Parse_NumberLiteral_IsWrittenUnchanged(string body)
         {
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, body, "b", "a");
+        }
+
+        // #262: a legacy octal becomes the value sloppy-mode JS reads, so strict code still
+        // parses it. With an 8 or a 9 it is decimal.
+        [DataTestMethod]
+        [DataRow("b = 010;", "b = 8;")]
+        [DataRow("b = 00;", "b = 0;")]
+        [DataRow("b = 0777;", "b = 511;")]
+        [DataRow("b = 08;", "b = 8;")]
+        [DataRow("b = 019;", "b = 19;")]
+        [DataRow("b = (08).toString();", "b = (8).toString();")]
+        [DataRow("b = (010).toString();", "b = (8).toString();")]
+        public void Parse_LegacyOctal_IsWrittenAsItsValue(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
+        }
+
+        // A string that is not in a directive prologue stays a plain statement: the writer
+        // drops parens, an empty statement and a singleton block, so it writes the string in
+        // parentheses. A legacy octal is its value either way.
+        [DataTestMethod]
+        [DataRow(@"('use strict'); return 010;")]
+        [DataRow(@"; ""use strict""; return 010;")]
+        [DataRow(@"{ ""use strict""; } return 010;")]
+        [DataRow(@"return 1; 'use strict'; return 010;")]
+        public void Parse_DirectiveLikeString_StaysAPlainStatement(string body)
+        {
+            string expected = body.StartsWith("return 1;")
+                ? "return 1;\r\n(\"use strict\");\r\nreturn 8;"
+                : "(\"use strict\");\r\nreturn 8;";
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected);
+        }
+
+        [TestMethod]
+        public void Parse_CommaExpression_EndsDirectivePrologue()
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(
+                @"'a', 'b'; 'use strict'; return 1;",
+                "\"a\", \"b\";\r\n(\"use strict\");\r\nreturn 1;");
+        }
+
+        // An escaped lookalike belongs to the prologue but is not a Use Strict Directive.
+        // Keep it bare and escaped: parentheses would end the prologue, while decoding it to
+        // "use strict" would activate strict mode.
+        [DataTestMethod]
+        [DataRow(@"'use\x20strict'; return 010;")]
+        [DataRow(@"'use\040strict'; return 010;")]
+        public void Parse_EscapedStrictLookalike_StaysANonStrictDirective(string body)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, "\"use\\x20strict\";\r\nreturn 8;");
+        }
+
+        // Every leading bare string belongs to the directive prologue. Only the exact,
+        // unescaped 'use strict' spelling is a Use Strict Directive.
+        [DataTestMethod]
+        [DataRow(@"'use strict'; return 1;", "\"use strict\";\r\nreturn 1;")]
+        [DataRow(@"""use strict""; 'other'; return 1;", "\"use strict\";\r\n\"other\";\r\nreturn 1;")]
+        [DataRow(@"'other'; 'use strict'; return 1;", "\"other\";\r\n\"use strict\";\r\nreturn 1;")]
+        [DataRow(@"'use\x20strict'; 'use strict'; return 1;", "\"use\\x20strict\";\r\n\"use strict\";\r\nreturn 1;")]
+        [DataRow(@"return function () { 'other'; 'use\x20strict'; 'use strict'; var x = 1; return x; };", "return function() {\r\n  \"other\";\r\n  \"use\\x20strict\";\r\n  \"use strict\";\r\n  var x;\r\n  x = 1;\r\n  return x;\r\n};")]
+        [DataRow(@"return function () { 'use strict'; ('use strict'); return 1; };", "return function() {\r\n  \"use strict\";\r\n  (\"use strict\");\r\n  return 1;\r\n};")]
+        public void Parse_DirectivePrologue_IsPreserved(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected);
+        }
+
+        // Past a long, a legacy octal is written as its exact decimal value (2^63 here).
+        [DataTestMethod]
+        [DataRow(@"return 01000000000000000000000;", "return 9223372036854775808;")]
+        [DataRow(@"return 0777777777777777777777;", "return 9223372036854775807;")]
+        [DataRow(@"return 09223372036854775808;", "return 9223372036854775808;")]
+        public void Parse_LegacyOctalPastLong_IsItsExactValue(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected);
+        }
+
+        // #269: a quoted object key is the string's value, not its source text.
+        [DataTestMethod]
+        [DataRow("b = { 'text/plain': a };", "b = {\r\n  \"text/plain\": a\r\n};")]
+        [DataRow("b = { \"x-y\": a };", "b = {\r\n  \"x-y\": a\r\n};")]
+        [DataRow("b = { 'it\\'s': a };", "b = {\r\n  \"it's\": a\r\n};")]
+        [DataRow("b = { '\\u0022': a };", "b = {\r\n  \"\\\"\": a\r\n};")]
+        public void Parse_QuotedObjectKey_DropsTheQuotes(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
+        }
+
+        // \0 alone is NUL, and an 8 or 9 after it is a plain digit. The writer emits NUL raw.
+        [DataTestMethod]
+        [DataRow(@"b = '\0';", "b = \"\0\";")]
+        [DataRow(@"b = '\08';", "b = \"\08\";")]
+        public void Parse_NulEscape_IsDecoded(string body, string expected)
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b");
+        }
+
+        // A legacy octal escape is its code: '\01' is U+0001, not NUL then '1'. So it no
+        // longer collides with '\x001' (NUL then '1'), and both properties survive.
+        [TestMethod]
+        public void Parse_OctalEscapeKeys_StayDistinct()
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(
+                @"b = { '\01': 1, '\x001': 2 };",
+                "b = {\r\n  \"\u0001\": 1,\r\n  \"\u00001\": 2\r\n};",
+                "b");
         }
 
         [TestMethod]

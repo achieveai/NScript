@@ -51,7 +51,18 @@ namespace NScript.JST
         /// <param name="writer">The writer.</param>
         public override void Write(JSWriter writer)
         {
-            writer.WriteStr(this.LiteralString);
+            this.Write(writer, isNonStrictDirective: false);
+        }
+
+        /// <summary>
+        /// Writes the literal, preserving a non-strict directive's inability to activate strict
+        /// mode when its decoded value is 'use strict'.
+        /// </summary>
+        /// <param name="writer">The writer.</param>
+        /// <param name="isNonStrictDirective">Whether this is a non-strict prologue string.</param>
+        public void Write(JSWriter writer, bool isNonStrictDirective)
+        {
+            writer.WriteStr(this.LiteralString, isNonStrictDirective);
         }
     }
 }

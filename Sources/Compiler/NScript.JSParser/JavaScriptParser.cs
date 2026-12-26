@@ -1,4 +1,4 @@
-// $ANTLR 3.3.0.7239 JavaScript.g3 2026-12-03 14:14:39
+// $ANTLR 3.3.0.7239 JavaScript.g3 2026-12-26 00:05:36
 
 // The variable 'variable' is assigned but its value is never used.
 #pragma warning disable 219
@@ -3958,7 +3958,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 	partial void Leave_expressionStatement();
 
 	// $ANTLR start "expressionStatement"
-	// JavaScript.g3:159:1: expressionStatement : expression ( SkipSpace )* SEMI ;
+	// JavaScript.g3:159:1: expressionStatement : expression ( SkipSpace )* SEMI -> ^( EXPR expression ) ;
 	[GrammarRule("expressionStatement")]
 	private JavaScriptParser.expressionStatement_return expressionStatement()
 	{
@@ -3976,26 +3976,26 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 
 		CommonTree SkipSpace77_tree=null;
 		CommonTree SEMI78_tree=null;
-
+		RewriteRuleITokenStream stream_SkipSpace=new RewriteRuleITokenStream(adaptor,"token SkipSpace");
+		RewriteRuleITokenStream stream_SEMI=new RewriteRuleITokenStream(adaptor,"token SEMI");
+		RewriteRuleSubtreeStream stream_expression=new RewriteRuleSubtreeStream(adaptor,"rule expression");
 		try { DebugEnterRule(GrammarFileName, "expressionStatement");
 		DebugLocation(159, 4);
 		try
 		{
 			if (state.backtracking > 0 && AlreadyParsedRule(input, 18)) { return retval; }
-			// JavaScript.g3:160:5: ( expression ( SkipSpace )* SEMI )
+			// JavaScript.g3:160:5: ( expression ( SkipSpace )* SEMI -> ^( EXPR expression ) )
 			DebugEnterAlt(1);
 			// JavaScript.g3:160:7: expression ( SkipSpace )* SEMI
 			{
-			root_0 = (CommonTree)adaptor.Nil();
-
 			DebugLocation(160, 7);
 			PushFollow(Follow._expression_in_expressionStatement1153);
 			expression76=expression();
 			PopFollow();
 			if (state.failed) return retval;
-			if ( state.backtracking == 0 ) adaptor.AddChild(root_0, expression76.Tree);
-			DebugLocation(160, 27);
-			// JavaScript.g3:160:27: ( SkipSpace )*
+			if ( state.backtracking == 0 ) stream_expression.Add(expression76.Tree);
+			DebugLocation(160, 18);
+			// JavaScript.g3:160:18: ( SkipSpace )*
 			try { DebugEnterSubRule(42);
 			while (true)
 			{
@@ -4014,10 +4014,12 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				{
 				case 1:
 					DebugEnterAlt(1);
-					// JavaScript.g3:160:27: SkipSpace
+					// JavaScript.g3:160:18: SkipSpace
 					{
-					DebugLocation(160, 27);
+					DebugLocation(160, 18);
 					SkipSpace77=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_expressionStatement1155); if (state.failed) return retval;
+					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace77);
+
 
 					}
 					break;
@@ -4032,8 +4034,45 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 
 			} finally { DebugExitSubRule(42); }
 
-			DebugLocation(160, 34);
-			SEMI78=(CommonToken)Match(input,SEMI,Follow._SEMI_in_expressionStatement1159); if (state.failed) return retval;
+			DebugLocation(160, 29);
+			SEMI78=(CommonToken)Match(input,SEMI,Follow._SEMI_in_expressionStatement1158); if (state.failed) return retval;
+			if ( state.backtracking == 0 ) stream_SEMI.Add(SEMI78);
+
+
+
+			{
+			// AST REWRITE
+			// elements: expression
+			// token labels:
+			// rule labels: retval
+			// token list labels:
+			// rule list labels:
+			// wildcard labels:
+			if ( state.backtracking == 0 ) {
+			retval.Tree = root_0;
+			RewriteRuleSubtreeStream stream_retval=new RewriteRuleSubtreeStream(adaptor,"rule retval",retval!=null?retval.Tree:null);
+
+			root_0 = (CommonTree)adaptor.Nil();
+			// 160:34: -> ^( EXPR expression )
+			{
+				DebugLocation(160, 37);
+				// JavaScript.g3:160:37: ^( EXPR expression )
+				{
+				CommonTree root_1 = (CommonTree)adaptor.Nil();
+				DebugLocation(160, 39);
+				root_1 = (CommonTree)adaptor.BecomeRoot((CommonTree)adaptor.Create(EXPR, "EXPR"), root_1);
+
+				DebugLocation(160, 44);
+				adaptor.AddChild(root_1, stream_expression.NextTree());
+
+				adaptor.AddChild(root_0, root_1);
+				}
+
+			}
+
+			retval.Tree = root_0;
+			}
+			}
 
 			}
 
@@ -4129,7 +4168,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:164:7: 'if' ( SkipSpace )* '(' ( SkipSpace )* cond= expression ( SkipSpace )* ')' ( SkipSpace )* ifs= statement ( ( SkipSpace )* 'else' ( SkipSpace )* els= statement )?
 			{
 			DebugLocation(164, 7);
-			string_literal79=(CommonToken)Match(input,149,Follow._149_in_ifStatement1177); if (state.failed) return retval; 
+			string_literal79=(CommonToken)Match(input,149,Follow._149_in_ifStatement1183); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_149.Add(string_literal79);
 
 			DebugLocation(164, 12);
@@ -4155,7 +4194,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:164:12: SkipSpace
 					{
 					DebugLocation(164, 12);
-					SkipSpace80=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1179); if (state.failed) return retval; 
+					SkipSpace80=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1185); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace80);
 
 
@@ -4173,7 +4212,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(43); }
 
 			DebugLocation(164, 23);
-			char_literal81=(CommonToken)Match(input,136,Follow._136_in_ifStatement1182); if (state.failed) return retval; 
+			char_literal81=(CommonToken)Match(input,136,Follow._136_in_ifStatement1188); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_136.Add(char_literal81);
 
 			DebugLocation(164, 27);
@@ -4199,7 +4238,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:164:27: SkipSpace
 					{
 					DebugLocation(164, 27);
-					SkipSpace82=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1184); if (state.failed) return retval; 
+					SkipSpace82=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1190); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace82);
 
 
@@ -4217,7 +4256,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(44); }
 
 			DebugLocation(164, 42);
-			PushFollow(Follow._expression_in_ifStatement1189);
+			PushFollow(Follow._expression_in_ifStatement1195);
 			cond=expression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -4245,7 +4284,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:164:54: SkipSpace
 					{
 					DebugLocation(164, 54);
-					SkipSpace83=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1191); if (state.failed) return retval; 
+					SkipSpace83=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1197); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace83);
 
 
@@ -4263,7 +4302,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(45); }
 
 			DebugLocation(164, 65);
-			char_literal84=(CommonToken)Match(input,137,Follow._137_in_ifStatement1194); if (state.failed) return retval; 
+			char_literal84=(CommonToken)Match(input,137,Follow._137_in_ifStatement1200); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_137.Add(char_literal84);
 
 			DebugLocation(164, 69);
@@ -4289,7 +4328,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:164:69: SkipSpace
 					{
 					DebugLocation(164, 69);
-					SkipSpace85=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1196); if (state.failed) return retval; 
+					SkipSpace85=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1202); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace85);
 
 
@@ -4307,7 +4346,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(46); }
 
 			DebugLocation(164, 83);
-			PushFollow(Follow._statement_in_ifStatement1201);
+			PushFollow(Follow._statement_in_ifStatement1207);
 			ifs=statement();
 			PopFollow();
 			if (state.failed) return retval;
@@ -4367,7 +4406,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:164:95: SkipSpace
 						{
 						DebugLocation(164, 95);
-						SkipSpace86=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1204); if (state.failed) return retval; 
+						SkipSpace86=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1210); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace86);
 
 
@@ -4385,7 +4424,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(47); }
 
 				DebugLocation(164, 106);
-				string_literal87=(CommonToken)Match(input,146,Follow._146_in_ifStatement1207); if (state.failed) return retval; 
+				string_literal87=(CommonToken)Match(input,146,Follow._146_in_ifStatement1213); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_146.Add(string_literal87);
 
 				DebugLocation(164, 113);
@@ -4411,7 +4450,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:164:113: SkipSpace
 						{
 						DebugLocation(164, 113);
-						SkipSpace88=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1209); if (state.failed) return retval; 
+						SkipSpace88=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_ifStatement1215); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace88);
 
 
@@ -4429,7 +4468,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(48); }
 
 				DebugLocation(164, 127);
-				PushFollow(Follow._statement_in_ifStatement1214);
+				PushFollow(Follow._statement_in_ifStatement1220);
 				els=statement();
 				PopFollow();
 				if (state.failed) return retval;
@@ -4612,7 +4651,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(169, 7);
-				PushFollow(Follow._doWhileStatement_in_iterationStatement1257);
+				PushFollow(Follow._doWhileStatement_in_iterationStatement1263);
 				doWhileStatement89=doWhileStatement();
 				PopFollow();
 				if (state.failed) return retval;
@@ -4627,7 +4666,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(170, 7);
-				PushFollow(Follow._whileStatement_in_iterationStatement1265);
+				PushFollow(Follow._whileStatement_in_iterationStatement1271);
 				whileStatement90=whileStatement();
 				PopFollow();
 				if (state.failed) return retval;
@@ -4642,7 +4681,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(171, 7);
-				PushFollow(Follow._forStatement_in_iterationStatement1273);
+				PushFollow(Follow._forStatement_in_iterationStatement1279);
 				forStatement91=forStatement();
 				PopFollow();
 				if (state.failed) return retval;
@@ -4657,7 +4696,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(172, 7);
-				PushFollow(Follow._forInStatement_in_iterationStatement1281);
+				PushFollow(Follow._forInStatement_in_iterationStatement1287);
 				forInStatement92=forInStatement();
 				PopFollow();
 				if (state.failed) return retval;
@@ -4757,7 +4796,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:176:7: 'do' ( SkipSpace )* blk= statement ( SkipSpace )* 'while' ( SkipSpace )* '(' cond= expression ')' ( SkipSpace )* SEMI
 			{
 			DebugLocation(176, 7);
-			string_literal93=(CommonToken)Match(input,145,Follow._145_in_doWhileStatement1298); if (state.failed) return retval; 
+			string_literal93=(CommonToken)Match(input,145,Follow._145_in_doWhileStatement1304); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_145.Add(string_literal93);
 
 			DebugLocation(176, 12);
@@ -4783,7 +4822,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:176:12: SkipSpace
 					{
 					DebugLocation(176, 12);
-					SkipSpace94=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_doWhileStatement1300); if (state.failed) return retval; 
+					SkipSpace94=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_doWhileStatement1306); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace94);
 
 
@@ -4801,7 +4840,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(51); }
 
 			DebugLocation(176, 26);
-			PushFollow(Follow._statement_in_doWhileStatement1305);
+			PushFollow(Follow._statement_in_doWhileStatement1311);
 			blk=statement();
 			PopFollow();
 			if (state.failed) return retval;
@@ -4829,7 +4868,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:176:37: SkipSpace
 					{
 					DebugLocation(176, 37);
-					SkipSpace95=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_doWhileStatement1307); if (state.failed) return retval; 
+					SkipSpace95=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_doWhileStatement1313); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace95);
 
 
@@ -4847,7 +4886,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(52); }
 
 			DebugLocation(176, 48);
-			string_literal96=(CommonToken)Match(input,151,Follow._151_in_doWhileStatement1310); if (state.failed) return retval; 
+			string_literal96=(CommonToken)Match(input,151,Follow._151_in_doWhileStatement1316); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_151.Add(string_literal96);
 
 			DebugLocation(176, 56);
@@ -4873,7 +4912,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:176:56: SkipSpace
 					{
 					DebugLocation(176, 56);
-					SkipSpace97=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_doWhileStatement1312); if (state.failed) return retval; 
+					SkipSpace97=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_doWhileStatement1318); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace97);
 
 
@@ -4891,17 +4930,17 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(53); }
 
 			DebugLocation(176, 67);
-			char_literal98=(CommonToken)Match(input,136,Follow._136_in_doWhileStatement1315); if (state.failed) return retval; 
+			char_literal98=(CommonToken)Match(input,136,Follow._136_in_doWhileStatement1321); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_136.Add(char_literal98);
 
 			DebugLocation(176, 75);
-			PushFollow(Follow._expression_in_doWhileStatement1319);
+			PushFollow(Follow._expression_in_doWhileStatement1325);
 			cond=expression();
 			PopFollow();
 			if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_expression.Add(cond.Tree);
 			DebugLocation(176, 87);
-			char_literal99=(CommonToken)Match(input,137,Follow._137_in_doWhileStatement1321); if (state.failed) return retval; 
+			char_literal99=(CommonToken)Match(input,137,Follow._137_in_doWhileStatement1327); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_137.Add(char_literal99);
 
 			DebugLocation(176, 91);
@@ -4927,7 +4966,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:176:91: SkipSpace
 					{
 					DebugLocation(176, 91);
-					SkipSpace100=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_doWhileStatement1323); if (state.failed) return retval; 
+					SkipSpace100=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_doWhileStatement1329); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace100);
 
 
@@ -4945,7 +4984,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(54); }
 
 			DebugLocation(176, 102);
-			SEMI101=(CommonToken)Match(input,SEMI,Follow._SEMI_in_doWhileStatement1326); if (state.failed) return retval; 
+			SEMI101=(CommonToken)Match(input,SEMI,Follow._SEMI_in_doWhileStatement1332); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_SEMI.Add(SEMI101);
 
 
@@ -5074,7 +5113,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:181:7: 'while' ( SkipSpace )* '(' ( SkipSpace )* cond= expression ( SkipSpace )* ')' ( SkipSpace )* blk= statement
 			{
 			DebugLocation(181, 7);
-			string_literal102=(CommonToken)Match(input,151,Follow._151_in_whileStatement1363); if (state.failed) return retval; 
+			string_literal102=(CommonToken)Match(input,151,Follow._151_in_whileStatement1369); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_151.Add(string_literal102);
 
 			DebugLocation(181, 15);
@@ -5100,7 +5139,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:181:15: SkipSpace
 					{
 					DebugLocation(181, 15);
-					SkipSpace103=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_whileStatement1365); if (state.failed) return retval; 
+					SkipSpace103=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_whileStatement1371); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace103);
 
 
@@ -5118,7 +5157,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(55); }
 
 			DebugLocation(181, 26);
-			char_literal104=(CommonToken)Match(input,136,Follow._136_in_whileStatement1368); if (state.failed) return retval; 
+			char_literal104=(CommonToken)Match(input,136,Follow._136_in_whileStatement1374); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_136.Add(char_literal104);
 
 			DebugLocation(181, 30);
@@ -5144,7 +5183,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:181:30: SkipSpace
 					{
 					DebugLocation(181, 30);
-					SkipSpace105=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_whileStatement1370); if (state.failed) return retval; 
+					SkipSpace105=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_whileStatement1376); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace105);
 
 
@@ -5162,7 +5201,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(56); }
 
 			DebugLocation(181, 45);
-			PushFollow(Follow._expression_in_whileStatement1375);
+			PushFollow(Follow._expression_in_whileStatement1381);
 			cond=expression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -5190,7 +5229,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:181:57: SkipSpace
 					{
 					DebugLocation(181, 57);
-					SkipSpace106=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_whileStatement1377); if (state.failed) return retval; 
+					SkipSpace106=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_whileStatement1383); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace106);
 
 
@@ -5208,7 +5247,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(57); }
 
 			DebugLocation(181, 68);
-			char_literal107=(CommonToken)Match(input,137,Follow._137_in_whileStatement1380); if (state.failed) return retval; 
+			char_literal107=(CommonToken)Match(input,137,Follow._137_in_whileStatement1386); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_137.Add(char_literal107);
 
 			DebugLocation(181, 72);
@@ -5234,7 +5273,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:181:72: SkipSpace
 					{
 					DebugLocation(181, 72);
-					SkipSpace108=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_whileStatement1382); if (state.failed) return retval; 
+					SkipSpace108=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_whileStatement1388); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace108);
 
 
@@ -5252,7 +5291,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(58); }
 
 			DebugLocation(181, 86);
-			PushFollow(Follow._statement_in_whileStatement1387);
+			PushFollow(Follow._statement_in_whileStatement1393);
 			blk=statement();
 			PopFollow();
 			if (state.failed) return retval;
@@ -5399,7 +5438,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:186:7: 'for' ( SkipSpace )* '(' ( SkipSpace )* (ini= forStatementInitialiserPart )? ( SkipSpace )* s1= SEMI ( SkipSpace )* (compareExp= expression )? ( SkipSpace )* s2= SEMI ( SkipSpace )* (incrementExp= expression )? ( SkipSpace )* ')' ( SkipSpace )* blk= statement
 			{
 			DebugLocation(186, 7);
-			string_literal109=(CommonToken)Match(input,147,Follow._147_in_forStatement1424); if (state.failed) return retval; 
+			string_literal109=(CommonToken)Match(input,147,Follow._147_in_forStatement1430); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_147.Add(string_literal109);
 
 			DebugLocation(186, 13);
@@ -5425,7 +5464,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:186:13: SkipSpace
 					{
 					DebugLocation(186, 13);
-					SkipSpace110=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1426); if (state.failed) return retval; 
+					SkipSpace110=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1432); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace110);
 
 
@@ -5443,7 +5482,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(59); }
 
 			DebugLocation(186, 24);
-			char_literal111=(CommonToken)Match(input,136,Follow._136_in_forStatement1429); if (state.failed) return retval; 
+			char_literal111=(CommonToken)Match(input,136,Follow._136_in_forStatement1435); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_136.Add(char_literal111);
 
 			DebugLocation(186, 28);
@@ -5476,7 +5515,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:186:28: SkipSpace
 					{
 					DebugLocation(186, 28);
-					SkipSpace112=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1431); if (state.failed) return retval; 
+					SkipSpace112=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1437); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace112);
 
 
@@ -5512,7 +5551,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:186:40: ini= forStatementInitialiserPart
 				{
 				DebugLocation(186, 43);
-				PushFollow(Follow._forStatementInitialiserPart_in_forStatement1437);
+				PushFollow(Follow._forStatementInitialiserPart_in_forStatement1443);
 				ini=forStatementInitialiserPart();
 				PopFollow();
 				if (state.failed) return retval;
@@ -5547,7 +5586,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:186:74: SkipSpace
 					{
 					DebugLocation(186, 74);
-					SkipSpace113=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1441); if (state.failed) return retval; 
+					SkipSpace113=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1447); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace113);
 
 
@@ -5565,7 +5604,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(62); }
 
 			DebugLocation(186, 87);
-			s1=(CommonToken)Match(input,SEMI,Follow._SEMI_in_forStatement1446); if (state.failed) return retval; 
+			s1=(CommonToken)Match(input,SEMI,Follow._SEMI_in_forStatement1452); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_SEMI.Add(s1);
 
 			DebugLocation(186, 93);
@@ -5598,7 +5637,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:186:93: SkipSpace
 					{
 					DebugLocation(186, 93);
-					SkipSpace114=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1448); if (state.failed) return retval; 
+					SkipSpace114=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1454); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace114);
 
 
@@ -5634,7 +5673,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:186:105: compareExp= expression
 				{
 				DebugLocation(186, 115);
-				PushFollow(Follow._expression_in_forStatement1454);
+				PushFollow(Follow._expression_in_forStatement1460);
 				compareExp=expression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -5669,7 +5708,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:186:129: SkipSpace
 					{
 					DebugLocation(186, 129);
-					SkipSpace115=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1458); if (state.failed) return retval; 
+					SkipSpace115=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1464); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace115);
 
 
@@ -5687,7 +5726,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(65); }
 
 			DebugLocation(186, 142);
-			s2=(CommonToken)Match(input,SEMI,Follow._SEMI_in_forStatement1463); if (state.failed) return retval; 
+			s2=(CommonToken)Match(input,SEMI,Follow._SEMI_in_forStatement1469); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_SEMI.Add(s2);
 
 			DebugLocation(186, 148);
@@ -5720,7 +5759,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:186:148: SkipSpace
 					{
 					DebugLocation(186, 148);
-					SkipSpace116=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1465); if (state.failed) return retval; 
+					SkipSpace116=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1471); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace116);
 
 
@@ -5756,7 +5795,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:186:160: incrementExp= expression
 				{
 				DebugLocation(186, 172);
-				PushFollow(Follow._expression_in_forStatement1471);
+				PushFollow(Follow._expression_in_forStatement1477);
 				incrementExp=expression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -5791,7 +5830,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:186:186: SkipSpace
 					{
 					DebugLocation(186, 186);
-					SkipSpace117=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1475); if (state.failed) return retval; 
+					SkipSpace117=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1481); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace117);
 
 
@@ -5809,7 +5848,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(68); }
 
 			DebugLocation(186, 197);
-			char_literal118=(CommonToken)Match(input,137,Follow._137_in_forStatement1478); if (state.failed) return retval; 
+			char_literal118=(CommonToken)Match(input,137,Follow._137_in_forStatement1484); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_137.Add(char_literal118);
 
 			DebugLocation(186, 201);
@@ -5835,7 +5874,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:186:201: SkipSpace
 					{
 					DebugLocation(186, 201);
-					SkipSpace119=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1480); if (state.failed) return retval; 
+					SkipSpace119=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatement1486); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace119);
 
 
@@ -5853,7 +5892,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(69); }
 
 			DebugLocation(186, 215);
-			PushFollow(Follow._statement_in_forStatement1485);
+			PushFollow(Follow._statement_in_forStatement1491);
 			blk=statement();
 			PopFollow();
 			if (state.failed) return retval;
@@ -6028,7 +6067,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(191, 7);
-				PushFollow(Follow._expressionNoIn_in_forStatementInitialiserPart1538);
+				PushFollow(Follow._expressionNoIn_in_forStatementInitialiserPart1544);
 				expressionNoIn120=expressionNoIn();
 				PopFollow();
 				if (state.failed) return retval;
@@ -6043,7 +6082,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(192, 10);
-				VAR121=(CommonToken)Match(input,VAR,Follow._VAR_in_forStatementInitialiserPart1546); if (state.failed) return retval;
+				VAR121=(CommonToken)Match(input,VAR,Follow._VAR_in_forStatementInitialiserPart1552); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) {
 				VAR121_tree = (CommonTree)adaptor.Create(VAR121);
 				root_0 = (CommonTree)adaptor.BecomeRoot(VAR121_tree, root_0);
@@ -6071,7 +6110,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:192:21: SkipSpace
 						{
 						DebugLocation(192, 21);
-						SkipSpace122=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatementInitialiserPart1549); if (state.failed) return retval;
+						SkipSpace122=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forStatementInitialiserPart1555); if (state.failed) return retval;
 
 						}
 						break;
@@ -6087,7 +6126,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(70); }
 
 				DebugLocation(192, 24);
-				PushFollow(Follow._variableDeclarationListNoIn_in_forStatementInitialiserPart1553);
+				PushFollow(Follow._variableDeclarationListNoIn_in_forStatementInitialiserPart1559);
 				variableDeclarationListNoIn123=variableDeclarationListNoIn();
 				PopFollow();
 				if (state.failed) return retval;
@@ -6190,7 +6229,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:196:7: 'for' ( SkipSpace )* '(' ( SkipSpace )* forInStatementInitialiserPart ( SkipSpace )* 'in' ( SkipSpace )* expression ( SkipSpace )* ')' ( SkipSpace )* statement
 			{
 			DebugLocation(196, 7);
-			string_literal124=(CommonToken)Match(input,147,Follow._147_in_forInStatement1570); if (state.failed) return retval; 
+			string_literal124=(CommonToken)Match(input,147,Follow._147_in_forInStatement1576); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_147.Add(string_literal124);
 
 			DebugLocation(196, 13);
@@ -6216,7 +6255,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:196:13: SkipSpace
 					{
 					DebugLocation(196, 13);
-					SkipSpace125=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1572); if (state.failed) return retval; 
+					SkipSpace125=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1578); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace125);
 
 
@@ -6234,7 +6273,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(72); }
 
 			DebugLocation(196, 24);
-			char_literal126=(CommonToken)Match(input,136,Follow._136_in_forInStatement1575); if (state.failed) return retval; 
+			char_literal126=(CommonToken)Match(input,136,Follow._136_in_forInStatement1581); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_136.Add(char_literal126);
 
 			DebugLocation(196, 28);
@@ -6260,7 +6299,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:196:28: SkipSpace
 					{
 					DebugLocation(196, 28);
-					SkipSpace127=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1577); if (state.failed) return retval; 
+					SkipSpace127=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1583); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace127);
 
 
@@ -6278,7 +6317,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(73); }
 
 			DebugLocation(196, 39);
-			PushFollow(Follow._forInStatementInitialiserPart_in_forInStatement1580);
+			PushFollow(Follow._forInStatementInitialiserPart_in_forInStatement1586);
 			forInStatementInitialiserPart128=forInStatementInitialiserPart();
 			PopFollow();
 			if (state.failed) return retval;
@@ -6306,7 +6345,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:196:69: SkipSpace
 					{
 					DebugLocation(196, 69);
-					SkipSpace129=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1582); if (state.failed) return retval; 
+					SkipSpace129=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1588); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace129);
 
 
@@ -6324,7 +6363,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(74); }
 
 			DebugLocation(196, 80);
-			string_literal130=(CommonToken)Match(input,IN,Follow._IN_in_forInStatement1585); if (state.failed) return retval; 
+			string_literal130=(CommonToken)Match(input,IN,Follow._IN_in_forInStatement1591); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_IN.Add(string_literal130);
 
 			DebugLocation(196, 85);
@@ -6350,7 +6389,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:196:85: SkipSpace
 					{
 					DebugLocation(196, 85);
-					SkipSpace131=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1587); if (state.failed) return retval; 
+					SkipSpace131=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1593); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace131);
 
 
@@ -6368,7 +6407,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(75); }
 
 			DebugLocation(196, 96);
-			PushFollow(Follow._expression_in_forInStatement1590);
+			PushFollow(Follow._expression_in_forInStatement1596);
 			expression132=expression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -6396,7 +6435,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:196:107: SkipSpace
 					{
 					DebugLocation(196, 107);
-					SkipSpace133=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1592); if (state.failed) return retval; 
+					SkipSpace133=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1598); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace133);
 
 
@@ -6414,7 +6453,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(76); }
 
 			DebugLocation(196, 118);
-			char_literal134=(CommonToken)Match(input,137,Follow._137_in_forInStatement1595); if (state.failed) return retval; 
+			char_literal134=(CommonToken)Match(input,137,Follow._137_in_forInStatement1601); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_137.Add(char_literal134);
 
 			DebugLocation(196, 122);
@@ -6440,7 +6479,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:196:122: SkipSpace
 					{
 					DebugLocation(196, 122);
-					SkipSpace135=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1597); if (state.failed) return retval; 
+					SkipSpace135=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatement1603); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace135);
 
 
@@ -6458,7 +6497,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(77); }
 
 			DebugLocation(196, 133);
-			PushFollow(Follow._statement_in_forInStatement1600);
+			PushFollow(Follow._statement_in_forInStatement1606);
 			statement136=statement();
 			PopFollow();
 			if (state.failed) return retval;
@@ -6600,7 +6639,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(201, 7);
-				PushFollow(Follow._leftHandSideExpression_in_forInStatementInitialiserPart1637);
+				PushFollow(Follow._leftHandSideExpression_in_forInStatementInitialiserPart1643);
 				leftHandSideExpression137=leftHandSideExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -6615,7 +6654,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(202, 7);
-				VAR138=(CommonToken)Match(input,VAR,Follow._VAR_in_forInStatementInitialiserPart1645); if (state.failed) return retval;
+				VAR138=(CommonToken)Match(input,VAR,Follow._VAR_in_forInStatementInitialiserPart1651); if (state.failed) return retval;
 				if ( state.backtracking==0 ) {
 				VAR138_tree = (CommonTree)adaptor.Create(VAR138);
 				adaptor.AddChild(root_0, VAR138_tree);
@@ -6643,7 +6682,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:202:20: SkipSpace
 						{
 						DebugLocation(202, 20);
-						SkipSpace139=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatementInitialiserPart1647); if (state.failed) return retval;
+						SkipSpace139=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_forInStatementInitialiserPart1653); if (state.failed) return retval;
 
 						}
 						break;
@@ -6659,7 +6698,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(78); }
 
 				DebugLocation(202, 23);
-				PushFollow(Follow._variableDeclarationNoIn_in_forInStatementInitialiserPart1651);
+				PushFollow(Follow._variableDeclarationNoIn_in_forInStatementInitialiserPart1657);
 				variableDeclarationNoIn140=variableDeclarationNoIn();
 				PopFollow();
 				if (state.failed) return retval;
@@ -6742,7 +6781,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			root_0 = (CommonTree)adaptor.Nil();
 
 			DebugLocation(206, 15);
-			CONTINUE141=(CommonToken)Match(input,CONTINUE,Follow._CONTINUE_in_continueStatement1668); if (state.failed) return retval;
+			CONTINUE141=(CommonToken)Match(input,CONTINUE,Follow._CONTINUE_in_continueStatement1674); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) {
 			CONTINUE141_tree = (CommonTree)adaptor.Create(CONTINUE141);
 			root_0 = (CommonTree)adaptor.BecomeRoot(CONTINUE141_tree, root_0);
@@ -6766,7 +6805,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:206:17: Identifier
 				{
 				DebugLocation(206, 17);
-				Identifier142=(CommonToken)Match(input,Identifier,Follow._Identifier_in_continueStatement1671); if (state.failed) return retval;
+				Identifier142=(CommonToken)Match(input,Identifier,Follow._Identifier_in_continueStatement1677); if (state.failed) return retval;
 				if ( state.backtracking==0 ) {
 				Identifier142_tree = (CommonTree)adaptor.Create(Identifier142);
 				adaptor.AddChild(root_0, Identifier142_tree);
@@ -6801,7 +6840,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:206:38: SkipSpace
 					{
 					DebugLocation(206, 38);
-					SkipSpace143=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_continueStatement1674); if (state.failed) return retval;
+					SkipSpace143=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_continueStatement1680); if (state.failed) return retval;
 
 					}
 					break;
@@ -6817,7 +6856,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(81); }
 
 			DebugLocation(206, 45);
-			SEMI144=(CommonToken)Match(input,SEMI,Follow._SEMI_in_continueStatement1678); if (state.failed) return retval;
+			SEMI144=(CommonToken)Match(input,SEMI,Follow._SEMI_in_continueStatement1684); if (state.failed) return retval;
 
 			}
 
@@ -6894,7 +6933,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			root_0 = (CommonTree)adaptor.Nil();
 
 			DebugLocation(210, 12);
-			BREAK145=(CommonToken)Match(input,BREAK,Follow._BREAK_in_breakStatement1696); if (state.failed) return retval;
+			BREAK145=(CommonToken)Match(input,BREAK,Follow._BREAK_in_breakStatement1702); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) {
 			BREAK145_tree = (CommonTree)adaptor.Create(BREAK145);
 			root_0 = (CommonTree)adaptor.BecomeRoot(BREAK145_tree, root_0);
@@ -6918,7 +6957,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:210:14: Identifier
 				{
 				DebugLocation(210, 14);
-				Identifier146=(CommonToken)Match(input,Identifier,Follow._Identifier_in_breakStatement1699); if (state.failed) return retval;
+				Identifier146=(CommonToken)Match(input,Identifier,Follow._Identifier_in_breakStatement1705); if (state.failed) return retval;
 				if ( state.backtracking==0 ) {
 				Identifier146_tree = (CommonTree)adaptor.Create(Identifier146);
 				adaptor.AddChild(root_0, Identifier146_tree);
@@ -6953,7 +6992,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:210:35: SkipSpace
 					{
 					DebugLocation(210, 35);
-					SkipSpace147=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_breakStatement1702); if (state.failed) return retval;
+					SkipSpace147=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_breakStatement1708); if (state.failed) return retval;
 
 					}
 					break;
@@ -6969,7 +7008,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(83); }
 
 			DebugLocation(210, 42);
-			SEMI148=(CommonToken)Match(input,SEMI,Follow._SEMI_in_breakStatement1706); if (state.failed) return retval;
+			SEMI148=(CommonToken)Match(input,SEMI,Follow._SEMI_in_breakStatement1712); if (state.failed) return retval;
 
 			}
 
@@ -7069,7 +7108,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:214:7: RETURN ( SkipSpace )* exp= expression ( SkipSpace )* SEMI
 				{
 				DebugLocation(214, 7);
-				RETURN149=(CommonToken)Match(input,RETURN,Follow._RETURN_in_returnStatement1724); if (state.failed) return retval; 
+				RETURN149=(CommonToken)Match(input,RETURN,Follow._RETURN_in_returnStatement1730); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_RETURN.Add(RETURN149);
 
 				DebugLocation(214, 14);
@@ -7095,7 +7134,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:214:14: SkipSpace
 						{
 						DebugLocation(214, 14);
-						SkipSpace150=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_returnStatement1726); if (state.failed) return retval; 
+						SkipSpace150=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_returnStatement1732); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace150);
 
 
@@ -7113,7 +7152,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(84); }
 
 				DebugLocation(214, 28);
-				PushFollow(Follow._expression_in_returnStatement1731);
+				PushFollow(Follow._expression_in_returnStatement1737);
 				exp=expression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -7141,7 +7180,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:214:40: SkipSpace
 						{
 						DebugLocation(214, 40);
-						SkipSpace151=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_returnStatement1733); if (state.failed) return retval; 
+						SkipSpace151=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_returnStatement1739); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace151);
 
 
@@ -7159,7 +7198,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(85); }
 
 				DebugLocation(214, 51);
-				SEMI152=(CommonToken)Match(input,SEMI,Follow._SEMI_in_returnStatement1736); if (state.failed) return retval; 
+				SEMI152=(CommonToken)Match(input,SEMI,Follow._SEMI_in_returnStatement1742); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_SEMI.Add(SEMI152);
 
 
@@ -7206,7 +7245,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:216:7: RETURN ( SkipSpace )* SEMI
 				{
 				DebugLocation(216, 7);
-				RETURN153=(CommonToken)Match(input,RETURN,Follow._RETURN_in_returnStatement1761); if (state.failed) return retval; 
+				RETURN153=(CommonToken)Match(input,RETURN,Follow._RETURN_in_returnStatement1767); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_RETURN.Add(RETURN153);
 
 				DebugLocation(216, 14);
@@ -7232,7 +7271,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:216:14: SkipSpace
 						{
 						DebugLocation(216, 14);
-						SkipSpace154=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_returnStatement1763); if (state.failed) return retval; 
+						SkipSpace154=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_returnStatement1769); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace154);
 
 
@@ -7250,7 +7289,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(86); }
 
 				DebugLocation(216, 25);
-				SEMI155=(CommonToken)Match(input,SEMI,Follow._SEMI_in_returnStatement1766); if (state.failed) return retval; 
+				SEMI155=(CommonToken)Match(input,SEMI,Follow._SEMI_in_returnStatement1772); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_SEMI.Add(SEMI155);
 
 
@@ -7371,7 +7410,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			root_0 = (CommonTree)adaptor.Nil();
 
 			DebugLocation(221, 7);
-			string_literal156=(CommonToken)Match(input,152,Follow._152_in_withStatement1797); if (state.failed) return retval;
+			string_literal156=(CommonToken)Match(input,152,Follow._152_in_withStatement1803); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			string_literal156_tree = (CommonTree)adaptor.Create(string_literal156);
 			adaptor.AddChild(root_0, string_literal156_tree);
@@ -7399,7 +7438,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:221:23: SkipSpace
 					{
 					DebugLocation(221, 23);
-					SkipSpace157=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_withStatement1799); if (state.failed) return retval;
+					SkipSpace157=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_withStatement1805); if (state.failed) return retval;
 
 					}
 					break;
@@ -7415,7 +7454,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(88); }
 
 			DebugLocation(221, 26);
-			char_literal158=(CommonToken)Match(input,136,Follow._136_in_withStatement1803); if (state.failed) return retval;
+			char_literal158=(CommonToken)Match(input,136,Follow._136_in_withStatement1809); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal158_tree = (CommonTree)adaptor.Create(char_literal158);
 			adaptor.AddChild(root_0, char_literal158_tree);
@@ -7443,7 +7482,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:221:39: SkipSpace
 					{
 					DebugLocation(221, 39);
-					SkipSpace159=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_withStatement1805); if (state.failed) return retval;
+					SkipSpace159=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_withStatement1811); if (state.failed) return retval;
 
 					}
 					break;
@@ -7459,7 +7498,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(89); }
 
 			DebugLocation(221, 42);
-			PushFollow(Follow._expression_in_withStatement1809);
+			PushFollow(Follow._expression_in_withStatement1815);
 			expression160=expression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -7487,7 +7526,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:221:62: SkipSpace
 					{
 					DebugLocation(221, 62);
-					SkipSpace161=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_withStatement1811); if (state.failed) return retval;
+					SkipSpace161=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_withStatement1817); if (state.failed) return retval;
 
 					}
 					break;
@@ -7503,7 +7542,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(90); }
 
 			DebugLocation(221, 65);
-			char_literal162=(CommonToken)Match(input,137,Follow._137_in_withStatement1815); if (state.failed) return retval;
+			char_literal162=(CommonToken)Match(input,137,Follow._137_in_withStatement1821); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal162_tree = (CommonTree)adaptor.Create(char_literal162);
 			adaptor.AddChild(root_0, char_literal162_tree);
@@ -7531,7 +7570,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:221:78: SkipSpace
 					{
 					DebugLocation(221, 78);
-					SkipSpace163=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_withStatement1817); if (state.failed) return retval;
+					SkipSpace163=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_withStatement1823); if (state.failed) return retval;
 
 					}
 					break;
@@ -7547,7 +7586,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(91); }
 
 			DebugLocation(221, 81);
-			PushFollow(Follow._statement_in_withStatement1821);
+			PushFollow(Follow._statement_in_withStatement1827);
 			statement164=statement();
 			PopFollow();
 			if (state.failed) return retval;
@@ -7629,7 +7668,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			root_0 = (CommonTree)adaptor.Nil();
 
 			DebugLocation(225, 7);
-			Identifier165=(CommonToken)Match(input,Identifier,Follow._Identifier_in_labelledStatement1838); if (state.failed) return retval;
+			Identifier165=(CommonToken)Match(input,Identifier,Follow._Identifier_in_labelledStatement1844); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			Identifier165_tree = (CommonTree)adaptor.Create(Identifier165);
 			adaptor.AddChild(root_0, Identifier165_tree);
@@ -7657,7 +7696,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:225:27: SkipSpace
 					{
 					DebugLocation(225, 27);
-					SkipSpace166=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_labelledStatement1840); if (state.failed) return retval;
+					SkipSpace166=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_labelledStatement1846); if (state.failed) return retval;
 
 					}
 					break;
@@ -7673,7 +7712,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(92); }
 
 			DebugLocation(225, 30);
-			char_literal167=(CommonToken)Match(input,139,Follow._139_in_labelledStatement1844); if (state.failed) return retval;
+			char_literal167=(CommonToken)Match(input,139,Follow._139_in_labelledStatement1850); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal167_tree = (CommonTree)adaptor.Create(char_literal167);
 			adaptor.AddChild(root_0, char_literal167_tree);
@@ -7701,7 +7740,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:225:43: SkipSpace
 					{
 					DebugLocation(225, 43);
-					SkipSpace168=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_labelledStatement1846); if (state.failed) return retval;
+					SkipSpace168=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_labelledStatement1852); if (state.failed) return retval;
 
 					}
 					break;
@@ -7717,7 +7756,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(93); }
 
 			DebugLocation(225, 46);
-			PushFollow(Follow._statement_in_labelledStatement1850);
+			PushFollow(Follow._statement_in_labelledStatement1856);
 			statement169=statement();
 			PopFollow();
 			if (state.failed) return retval;
@@ -7806,7 +7845,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			root_0 = (CommonTree)adaptor.Nil();
 
 			DebugLocation(229, 7);
-			string_literal170=(CommonToken)Match(input,150,Follow._150_in_switchStatement1867); if (state.failed) return retval;
+			string_literal170=(CommonToken)Match(input,150,Follow._150_in_switchStatement1873); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			string_literal170_tree = (CommonTree)adaptor.Create(string_literal170);
 			adaptor.AddChild(root_0, string_literal170_tree);
@@ -7834,7 +7873,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:229:25: SkipSpace
 					{
 					DebugLocation(229, 25);
-					SkipSpace171=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_switchStatement1869); if (state.failed) return retval;
+					SkipSpace171=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_switchStatement1875); if (state.failed) return retval;
 
 					}
 					break;
@@ -7850,7 +7889,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(94); }
 
 			DebugLocation(229, 28);
-			char_literal172=(CommonToken)Match(input,136,Follow._136_in_switchStatement1873); if (state.failed) return retval;
+			char_literal172=(CommonToken)Match(input,136,Follow._136_in_switchStatement1879); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal172_tree = (CommonTree)adaptor.Create(char_literal172);
 			adaptor.AddChild(root_0, char_literal172_tree);
@@ -7878,7 +7917,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:229:41: SkipSpace
 					{
 					DebugLocation(229, 41);
-					SkipSpace173=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_switchStatement1875); if (state.failed) return retval;
+					SkipSpace173=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_switchStatement1881); if (state.failed) return retval;
 
 					}
 					break;
@@ -7894,7 +7933,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(95); }
 
 			DebugLocation(229, 44);
-			PushFollow(Follow._expression_in_switchStatement1879);
+			PushFollow(Follow._expression_in_switchStatement1885);
 			expression174=expression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -7922,7 +7961,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:229:64: SkipSpace
 					{
 					DebugLocation(229, 64);
-					SkipSpace175=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_switchStatement1881); if (state.failed) return retval;
+					SkipSpace175=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_switchStatement1887); if (state.failed) return retval;
 
 					}
 					break;
@@ -7938,7 +7977,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(96); }
 
 			DebugLocation(229, 67);
-			char_literal176=(CommonToken)Match(input,137,Follow._137_in_switchStatement1885); if (state.failed) return retval;
+			char_literal176=(CommonToken)Match(input,137,Follow._137_in_switchStatement1891); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal176_tree = (CommonTree)adaptor.Create(char_literal176);
 			adaptor.AddChild(root_0, char_literal176_tree);
@@ -7966,7 +8005,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:229:80: SkipSpace
 					{
 					DebugLocation(229, 80);
-					SkipSpace177=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_switchStatement1887); if (state.failed) return retval;
+					SkipSpace177=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_switchStatement1893); if (state.failed) return retval;
 
 					}
 					break;
@@ -7982,7 +8021,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(97); }
 
 			DebugLocation(229, 83);
-			PushFollow(Follow._caseBlock_in_switchStatement1891);
+			PushFollow(Follow._caseBlock_in_switchStatement1897);
 			caseBlock178=caseBlock();
 			PopFollow();
 			if (state.failed) return retval;
@@ -8070,7 +8109,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			root_0 = (CommonTree)adaptor.Nil();
 
 			DebugLocation(233, 7);
-			char_literal179=(CommonToken)Match(input,153,Follow._153_in_caseBlock1908); if (state.failed) return retval;
+			char_literal179=(CommonToken)Match(input,153,Follow._153_in_caseBlock1914); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal179_tree = (CommonTree)adaptor.Create(char_literal179);
 			adaptor.AddChild(root_0, char_literal179_tree);
@@ -8121,7 +8160,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:233:21: SkipSpace
 							{
 							DebugLocation(233, 21);
-							SkipSpace180=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseBlock1911); if (state.failed) return retval;
+							SkipSpace180=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseBlock1917); if (state.failed) return retval;
 
 							}
 							break;
@@ -8137,7 +8176,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(98); }
 
 					DebugLocation(233, 24);
-					PushFollow(Follow._caseClause_in_caseBlock1915);
+					PushFollow(Follow._caseClause_in_caseBlock1921);
 					caseClause181=caseClause();
 					PopFollow();
 					if (state.failed) return retval;
@@ -8200,7 +8239,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:233:47: SkipSpace
 						{
 						DebugLocation(233, 47);
-						SkipSpace182=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseBlock1920); if (state.failed) return retval;
+						SkipSpace182=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseBlock1926); if (state.failed) return retval;
 
 						}
 						break;
@@ -8216,7 +8255,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(100); }
 
 				DebugLocation(233, 50);
-				PushFollow(Follow._defaultClause_in_caseBlock1924);
+				PushFollow(Follow._defaultClause_in_caseBlock1930);
 				defaultClause183=defaultClause();
 				PopFollow();
 				if (state.failed) return retval;
@@ -8267,7 +8306,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 								// JavaScript.g3:233:74: SkipSpace
 								{
 								DebugLocation(233, 74);
-								SkipSpace184=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseBlock1927); if (state.failed) return retval;
+								SkipSpace184=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseBlock1933); if (state.failed) return retval;
 
 								}
 								break;
@@ -8283,7 +8322,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						} finally { DebugExitSubRule(101); }
 
 						DebugLocation(233, 77);
-						PushFollow(Follow._caseClause_in_caseBlock1931);
+						PushFollow(Follow._caseClause_in_caseBlock1937);
 						caseClause185=caseClause();
 						PopFollow();
 						if (state.failed) return retval;
@@ -8332,7 +8371,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:233:101: SkipSpace
 					{
 					DebugLocation(233, 101);
-					SkipSpace186=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseBlock1937); if (state.failed) return retval;
+					SkipSpace186=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseBlock1943); if (state.failed) return retval;
 
 					}
 					break;
@@ -8348,7 +8387,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(104); }
 
 			DebugLocation(233, 104);
-			char_literal187=(CommonToken)Match(input,154,Follow._154_in_caseBlock1941); if (state.failed) return retval;
+			char_literal187=(CommonToken)Match(input,154,Follow._154_in_caseBlock1947); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal187_tree = (CommonTree)adaptor.Create(char_literal187);
 			adaptor.AddChild(root_0, char_literal187_tree);
@@ -8433,7 +8472,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			root_0 = (CommonTree)adaptor.Nil();
 
 			DebugLocation(237, 7);
-			string_literal188=(CommonToken)Match(input,143,Follow._143_in_caseClause1958); if (state.failed) return retval;
+			string_literal188=(CommonToken)Match(input,143,Follow._143_in_caseClause1964); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			string_literal188_tree = (CommonTree)adaptor.Create(string_literal188);
 			adaptor.AddChild(root_0, string_literal188_tree);
@@ -8461,7 +8500,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:237:23: SkipSpace
 					{
 					DebugLocation(237, 23);
-					SkipSpace189=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseClause1960); if (state.failed) return retval;
+					SkipSpace189=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseClause1966); if (state.failed) return retval;
 
 					}
 					break;
@@ -8477,7 +8516,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(105); }
 
 			DebugLocation(237, 26);
-			PushFollow(Follow._expression_in_caseClause1964);
+			PushFollow(Follow._expression_in_caseClause1970);
 			expression190=expression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -8505,7 +8544,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:237:46: SkipSpace
 					{
 					DebugLocation(237, 46);
-					SkipSpace191=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseClause1966); if (state.failed) return retval;
+					SkipSpace191=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseClause1972); if (state.failed) return retval;
 
 					}
 					break;
@@ -8521,7 +8560,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(106); }
 
 			DebugLocation(237, 49);
-			char_literal192=(CommonToken)Match(input,139,Follow._139_in_caseClause1970); if (state.failed) return retval;
+			char_literal192=(CommonToken)Match(input,139,Follow._139_in_caseClause1976); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal192_tree = (CommonTree)adaptor.Create(char_literal192);
 			adaptor.AddChild(root_0, char_literal192_tree);
@@ -8556,7 +8595,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:237:62: SkipSpace
 					{
 					DebugLocation(237, 62);
-					SkipSpace193=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseClause1972); if (state.failed) return retval;
+					SkipSpace193=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_caseClause1978); if (state.failed) return retval;
 
 					}
 					break;
@@ -8590,7 +8629,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:237:65: statementList
 				{
 				DebugLocation(237, 65);
-				PushFollow(Follow._statementList_in_caseClause1976);
+				PushFollow(Follow._statementList_in_caseClause1982);
 				statementList194=statementList();
 				PopFollow();
 				if (state.failed) return retval;
@@ -8679,7 +8718,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			root_0 = (CommonTree)adaptor.Nil();
 
 			DebugLocation(241, 7);
-			string_literal195=(CommonToken)Match(input,144,Follow._144_in_defaultClause1994); if (state.failed) return retval;
+			string_literal195=(CommonToken)Match(input,144,Follow._144_in_defaultClause2000); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			string_literal195_tree = (CommonTree)adaptor.Create(string_literal195);
 			adaptor.AddChild(root_0, string_literal195_tree);
@@ -8707,7 +8746,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:241:26: SkipSpace
 					{
 					DebugLocation(241, 26);
-					SkipSpace196=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_defaultClause1996); if (state.failed) return retval;
+					SkipSpace196=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_defaultClause2002); if (state.failed) return retval;
 
 					}
 					break;
@@ -8723,7 +8762,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(109); }
 
 			DebugLocation(241, 29);
-			char_literal197=(CommonToken)Match(input,139,Follow._139_in_defaultClause2000); if (state.failed) return retval;
+			char_literal197=(CommonToken)Match(input,139,Follow._139_in_defaultClause2006); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal197_tree = (CommonTree)adaptor.Create(char_literal197);
 			adaptor.AddChild(root_0, char_literal197_tree);
@@ -8758,7 +8797,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:241:42: SkipSpace
 					{
 					DebugLocation(241, 42);
-					SkipSpace198=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_defaultClause2002); if (state.failed) return retval;
+					SkipSpace198=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_defaultClause2008); if (state.failed) return retval;
 
 					}
 					break;
@@ -8792,7 +8831,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:241:45: statementList
 				{
 				DebugLocation(241, 45);
-				PushFollow(Follow._statementList_in_defaultClause2006);
+				PushFollow(Follow._statementList_in_defaultClause2012);
 				statementList199=statementList();
 				PopFollow();
 				if (state.failed) return retval;
@@ -8882,7 +8921,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:245:7: THROW ( SkipSpace )* expression ( SkipSpace )* SEMI
 			{
 			DebugLocation(245, 7);
-			THROW200=(CommonToken)Match(input,THROW,Follow._THROW_in_throwStatement2024); if (state.failed) return retval; 
+			THROW200=(CommonToken)Match(input,THROW,Follow._THROW_in_throwStatement2030); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_THROW.Add(THROW200);
 
 			DebugLocation(245, 13);
@@ -8908,7 +8947,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:245:13: SkipSpace
 					{
 					DebugLocation(245, 13);
-					SkipSpace201=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_throwStatement2026); if (state.failed) return retval; 
+					SkipSpace201=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_throwStatement2032); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace201);
 
 
@@ -8926,7 +8965,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(112); }
 
 			DebugLocation(245, 24);
-			PushFollow(Follow._expression_in_throwStatement2029);
+			PushFollow(Follow._expression_in_throwStatement2035);
 			expression202=expression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -8954,7 +8993,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:245:35: SkipSpace
 					{
 					DebugLocation(245, 35);
-					SkipSpace203=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_throwStatement2031); if (state.failed) return retval; 
+					SkipSpace203=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_throwStatement2037); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace203);
 
 
@@ -8972,7 +9011,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(113); }
 
 			DebugLocation(245, 46);
-			SEMI204=(CommonToken)Match(input,SEMI,Follow._SEMI_in_throwStatement2034); if (state.failed) return retval; 
+			SEMI204=(CommonToken)Match(input,SEMI,Follow._SEMI_in_throwStatement2040); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_SEMI.Add(SEMI204);
 
 
@@ -9091,7 +9130,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:250:7: TRY ( SkipSpace )* blk= statementBlock ( SkipSpace )* (fin= finallyClause |ctch= catchClause ( ( SkipSpace )* fin= finallyClause )? )
 			{
 			DebugLocation(250, 7);
-			TRY205=(CommonToken)Match(input,TRY,Follow._TRY_in_tryStatement2067); if (state.failed) return retval; 
+			TRY205=(CommonToken)Match(input,TRY,Follow._TRY_in_tryStatement2073); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_TRY.Add(TRY205);
 
 			DebugLocation(250, 11);
@@ -9117,7 +9156,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:250:11: SkipSpace
 					{
 					DebugLocation(250, 11);
-					SkipSpace206=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_tryStatement2069); if (state.failed) return retval; 
+					SkipSpace206=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_tryStatement2075); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace206);
 
 
@@ -9135,7 +9174,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(114); }
 
 			DebugLocation(250, 25);
-			PushFollow(Follow._statementBlock_in_tryStatement2074);
+			PushFollow(Follow._statementBlock_in_tryStatement2080);
 			blk=statementBlock();
 			PopFollow();
 			if (state.failed) return retval;
@@ -9163,7 +9202,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:250:41: SkipSpace
 					{
 					DebugLocation(250, 41);
-					SkipSpace207=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_tryStatement2076); if (state.failed) return retval; 
+					SkipSpace207=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_tryStatement2082); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace207);
 
 
@@ -9211,7 +9250,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:250:53: fin= finallyClause
 				{
 				DebugLocation(250, 56);
-				PushFollow(Follow._finallyClause_in_tryStatement2082);
+				PushFollow(Follow._finallyClause_in_tryStatement2088);
 				fin=finallyClause();
 				PopFollow();
 				if (state.failed) return retval;
@@ -9224,7 +9263,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:250:73: ctch= catchClause ( ( SkipSpace )* fin= finallyClause )?
 				{
 				DebugLocation(250, 77);
-				PushFollow(Follow._catchClause_in_tryStatement2088);
+				PushFollow(Follow._catchClause_in_tryStatement2094);
 				ctch=catchClause();
 				PopFollow();
 				if (state.failed) return retval;
@@ -9273,7 +9312,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:250:91: SkipSpace
 							{
 							DebugLocation(250, 91);
-							SkipSpace208=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_tryStatement2091); if (state.failed) return retval; 
+							SkipSpace208=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_tryStatement2097); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace208);
 
 
@@ -9291,7 +9330,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(116); }
 
 					DebugLocation(250, 105);
-					PushFollow(Follow._finallyClause_in_tryStatement2096);
+					PushFollow(Follow._finallyClause_in_tryStatement2102);
 					fin=finallyClause();
 					PopFollow();
 					if (state.failed) return retval;
@@ -9454,7 +9493,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:255:7: CATCH ( SkipSpace )* '(' ( SkipSpace )* id= Identifier ( SkipSpace )* ')' ( SkipSpace )* blk= statementBlock
 			{
 			DebugLocation(255, 7);
-			CATCH209=(CommonToken)Match(input,CATCH,Follow._CATCH_in_catchClause2141); if (state.failed) return retval; 
+			CATCH209=(CommonToken)Match(input,CATCH,Follow._CATCH_in_catchClause2147); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_CATCH.Add(CATCH209);
 
 			DebugLocation(255, 13);
@@ -9480,7 +9519,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:255:13: SkipSpace
 					{
 					DebugLocation(255, 13);
-					SkipSpace210=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_catchClause2143); if (state.failed) return retval; 
+					SkipSpace210=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_catchClause2149); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace210);
 
 
@@ -9498,7 +9537,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(119); }
 
 			DebugLocation(255, 24);
-			char_literal211=(CommonToken)Match(input,136,Follow._136_in_catchClause2146); if (state.failed) return retval; 
+			char_literal211=(CommonToken)Match(input,136,Follow._136_in_catchClause2152); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_136.Add(char_literal211);
 
 			DebugLocation(255, 28);
@@ -9524,7 +9563,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:255:28: SkipSpace
 					{
 					DebugLocation(255, 28);
-					SkipSpace212=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_catchClause2148); if (state.failed) return retval; 
+					SkipSpace212=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_catchClause2154); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace212);
 
 
@@ -9542,7 +9581,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(120); }
 
 			DebugLocation(255, 41);
-			id=(CommonToken)Match(input,Identifier,Follow._Identifier_in_catchClause2153); if (state.failed) return retval; 
+			id=(CommonToken)Match(input,Identifier,Follow._Identifier_in_catchClause2159); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_Identifier.Add(id);
 
 			DebugLocation(255, 53);
@@ -9568,7 +9607,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:255:53: SkipSpace
 					{
 					DebugLocation(255, 53);
-					SkipSpace213=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_catchClause2155); if (state.failed) return retval; 
+					SkipSpace213=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_catchClause2161); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace213);
 
 
@@ -9586,7 +9625,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(121); }
 
 			DebugLocation(255, 64);
-			char_literal214=(CommonToken)Match(input,137,Follow._137_in_catchClause2158); if (state.failed) return retval; 
+			char_literal214=(CommonToken)Match(input,137,Follow._137_in_catchClause2164); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_137.Add(char_literal214);
 
 			DebugLocation(255, 68);
@@ -9612,7 +9651,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:255:68: SkipSpace
 					{
 					DebugLocation(255, 68);
-					SkipSpace215=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_catchClause2160); if (state.failed) return retval; 
+					SkipSpace215=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_catchClause2166); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace215);
 
 
@@ -9630,7 +9669,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(122); }
 
 			DebugLocation(255, 82);
-			PushFollow(Follow._statementBlock_in_catchClause2165);
+			PushFollow(Follow._statementBlock_in_catchClause2171);
 			blk=statementBlock();
 			PopFollow();
 			if (state.failed) return retval;
@@ -9747,7 +9786,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:260:7: FINALLY ( SkipSpace )* blk= statementBlock
 			{
 			DebugLocation(260, 7);
-			FINALLY216=(CommonToken)Match(input,FINALLY,Follow._FINALLY_in_finallyClause2202); if (state.failed) return retval; 
+			FINALLY216=(CommonToken)Match(input,FINALLY,Follow._FINALLY_in_finallyClause2208); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_FINALLY.Add(FINALLY216);
 
 			DebugLocation(260, 15);
@@ -9773,7 +9812,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:260:15: SkipSpace
 					{
 					DebugLocation(260, 15);
-					SkipSpace217=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_finallyClause2204); if (state.failed) return retval; 
+					SkipSpace217=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_finallyClause2210); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace217);
 
 
@@ -9791,7 +9830,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(123); }
 
 			DebugLocation(260, 29);
-			PushFollow(Follow._statementBlock_in_finallyClause2209);
+			PushFollow(Follow._statementBlock_in_finallyClause2215);
 			blk=statementBlock();
 			PopFollow();
 			if (state.failed) return retval;
@@ -9908,7 +9947,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:266:7: assignmentExpression ( ( SkipSpace )* ',' ( SkipSpace )* assignmentExpression )*
 			{
 			DebugLocation(266, 7);
-			PushFollow(Follow._assignmentExpression_in_expression2244);
+			PushFollow(Follow._assignmentExpression_in_expression2250);
 			assignmentExpression218=assignmentExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -9959,7 +9998,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:266:29: SkipSpace
 							{
 							DebugLocation(266, 29);
-							SkipSpace219=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_expression2247); if (state.failed) return retval; 
+							SkipSpace219=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_expression2253); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace219);
 
 
@@ -9977,7 +10016,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(124); }
 
 					DebugLocation(266, 40);
-					char_literal220=(CommonToken)Match(input,COMMA,Follow._COMMA_in_expression2250); if (state.failed) return retval; 
+					char_literal220=(CommonToken)Match(input,COMMA,Follow._COMMA_in_expression2256); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_COMMA.Add(char_literal220);
 
 					DebugLocation(266, 44);
@@ -10003,7 +10042,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:266:44: SkipSpace
 							{
 							DebugLocation(266, 44);
-							SkipSpace221=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_expression2252); if (state.failed) return retval; 
+							SkipSpace221=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_expression2258); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace221);
 
 
@@ -10021,7 +10060,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(125); }
 
 					DebugLocation(266, 55);
-					PushFollow(Follow._assignmentExpression_in_expression2255);
+					PushFollow(Follow._assignmentExpression_in_expression2261);
 					assignmentExpression222=assignmentExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -10151,7 +10190,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:271:7: assignmentExpressionNoIn ( ( SkipSpace )* ',' ( SkipSpace )* assignmentExpressionNoIn )*
 			{
 			DebugLocation(271, 7);
-			PushFollow(Follow._assignmentExpressionNoIn_in_expressionNoIn2287);
+			PushFollow(Follow._assignmentExpressionNoIn_in_expressionNoIn2293);
 			assignmentExpressionNoIn223=assignmentExpressionNoIn();
 			PopFollow();
 			if (state.failed) return retval;
@@ -10202,7 +10241,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:271:33: SkipSpace
 							{
 							DebugLocation(271, 33);
-							SkipSpace224=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_expressionNoIn2290); if (state.failed) return retval; 
+							SkipSpace224=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_expressionNoIn2296); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace224);
 
 
@@ -10220,7 +10259,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(127); }
 
 					DebugLocation(271, 44);
-					char_literal225=(CommonToken)Match(input,COMMA,Follow._COMMA_in_expressionNoIn2293); if (state.failed) return retval; 
+					char_literal225=(CommonToken)Match(input,COMMA,Follow._COMMA_in_expressionNoIn2299); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_COMMA.Add(char_literal225);
 
 					DebugLocation(271, 48);
@@ -10246,7 +10285,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:271:48: SkipSpace
 							{
 							DebugLocation(271, 48);
-							SkipSpace226=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_expressionNoIn2295); if (state.failed) return retval; 
+							SkipSpace226=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_expressionNoIn2301); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace226);
 
 
@@ -10264,7 +10303,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(128); }
 
 					DebugLocation(271, 59);
-					PushFollow(Follow._assignmentExpressionNoIn_in_expressionNoIn2298);
+					PushFollow(Follow._assignmentExpressionNoIn_in_expressionNoIn2304);
 					assignmentExpressionNoIn227=assignmentExpressionNoIn();
 					PopFollow();
 					if (state.failed) return retval;
@@ -10412,7 +10451,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(276, 7);
-				PushFollow(Follow._conditionalExpression_in_assignmentExpression2330);
+				PushFollow(Follow._conditionalExpression_in_assignmentExpression2336);
 				conditionalExpression228=conditionalExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -10425,7 +10464,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:277:7: lhs= leftHandSideExpression ( SkipSpace )* op= assignmentOperator ( SkipSpace )* rhs= assignmentExpression
 				{
 				DebugLocation(277, 10);
-				PushFollow(Follow._leftHandSideExpression_in_assignmentExpression2340);
+				PushFollow(Follow._leftHandSideExpression_in_assignmentExpression2346);
 				lhs=leftHandSideExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -10453,7 +10492,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:277:34: SkipSpace
 						{
 						DebugLocation(277, 34);
-						SkipSpace229=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_assignmentExpression2342); if (state.failed) return retval; 
+						SkipSpace229=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_assignmentExpression2348); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace229);
 
 
@@ -10471,7 +10510,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(130); }
 
 				DebugLocation(277, 47);
-				PushFollow(Follow._assignmentOperator_in_assignmentExpression2347);
+				PushFollow(Follow._assignmentOperator_in_assignmentExpression2353);
 				op=assignmentOperator();
 				PopFollow();
 				if (state.failed) return retval;
@@ -10499,7 +10538,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:277:67: SkipSpace
 						{
 						DebugLocation(277, 67);
-						SkipSpace230=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_assignmentExpression2349); if (state.failed) return retval; 
+						SkipSpace230=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_assignmentExpression2355); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace230);
 
 
@@ -10517,7 +10556,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(131); }
 
 				DebugLocation(277, 81);
-				PushFollow(Follow._assignmentExpression_in_assignmentExpression2354);
+				PushFollow(Follow._assignmentExpression_in_assignmentExpression2360);
 				rhs=assignmentExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -10660,7 +10699,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(282, 7);
-				PushFollow(Follow._conditionalExpressionNoIn_in_assignmentExpressionNoIn2394);
+				PushFollow(Follow._conditionalExpressionNoIn_in_assignmentExpressionNoIn2400);
 				conditionalExpressionNoIn231=conditionalExpressionNoIn();
 				PopFollow();
 				if (state.failed) return retval;
@@ -10673,7 +10712,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:283:7: lhs= leftHandSideExpression ( SkipSpace )* op= assignmentOperator ( SkipSpace )* rhs= assignmentExpressionNoIn
 				{
 				DebugLocation(283, 10);
-				PushFollow(Follow._leftHandSideExpression_in_assignmentExpressionNoIn2404);
+				PushFollow(Follow._leftHandSideExpression_in_assignmentExpressionNoIn2410);
 				lhs=leftHandSideExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -10701,7 +10740,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:283:34: SkipSpace
 						{
 						DebugLocation(283, 34);
-						SkipSpace232=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_assignmentExpressionNoIn2406); if (state.failed) return retval; 
+						SkipSpace232=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_assignmentExpressionNoIn2412); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace232);
 
 
@@ -10719,7 +10758,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(133); }
 
 				DebugLocation(283, 47);
-				PushFollow(Follow._assignmentOperator_in_assignmentExpressionNoIn2411);
+				PushFollow(Follow._assignmentOperator_in_assignmentExpressionNoIn2417);
 				op=assignmentOperator();
 				PopFollow();
 				if (state.failed) return retval;
@@ -10747,7 +10786,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:283:67: SkipSpace
 						{
 						DebugLocation(283, 67);
-						SkipSpace233=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_assignmentExpressionNoIn2413); if (state.failed) return retval; 
+						SkipSpace233=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_assignmentExpressionNoIn2419); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace233);
 
 
@@ -10765,7 +10804,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(134); }
 
 				DebugLocation(283, 81);
-				PushFollow(Follow._assignmentExpressionNoIn_in_assignmentExpressionNoIn2418);
+				PushFollow(Follow._assignmentExpressionNoIn_in_assignmentExpressionNoIn2424);
 				rhs=assignmentExpressionNoIn();
 				PopFollow();
 				if (state.failed) return retval;
@@ -10984,7 +11023,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(303, 7);
-				PushFollow(Follow._callExpression_in_leftHandSideExpression2563);
+				PushFollow(Follow._callExpression_in_leftHandSideExpression2569);
 				callExpression235=callExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -10999,7 +11038,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(304, 7);
-				PushFollow(Follow._newExpression_in_leftHandSideExpression2571);
+				PushFollow(Follow._newExpression_in_leftHandSideExpression2577);
 				newExpression236=newExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -11095,7 +11134,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(308, 7);
-				PushFollow(Follow._memberExpression_in_newExpression2588);
+				PushFollow(Follow._memberExpression_in_newExpression2594);
 				memberExpression237=memberExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -11110,7 +11149,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(309, 7);
-				string_literal238=(CommonToken)Match(input,NEW,Follow._NEW_in_newExpression2596); if (state.failed) return retval;
+				string_literal238=(CommonToken)Match(input,NEW,Follow._NEW_in_newExpression2602); if (state.failed) return retval;
 				if ( state.backtracking==0 ) {
 				string_literal238_tree = (CommonTree)adaptor.Create(string_literal238);
 				adaptor.AddChild(root_0, string_literal238_tree);
@@ -11138,7 +11177,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:309:22: SkipSpace
 						{
 						DebugLocation(309, 22);
-						SkipSpace239=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_newExpression2598); if (state.failed) return retval;
+						SkipSpace239=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_newExpression2604); if (state.failed) return retval;
 
 						}
 						break;
@@ -11154,7 +11193,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(137); }
 
 				DebugLocation(309, 25);
-				PushFollow(Follow._newExpression_in_newExpression2602);
+				PushFollow(Follow._newExpression_in_newExpression2608);
 				newExpression240=newExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -11238,7 +11277,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:313:8: lhs= memberExpressionLHS
 			{
 			DebugLocation(313, 11);
-			PushFollow(Follow._memberExpressionLHS_in_memberExpression2622);
+			PushFollow(Follow._memberExpressionLHS_in_memberExpression2628);
 			lhs=memberExpressionLHS();
 			PopFollow();
 			if (state.failed) return retval;
@@ -11318,7 +11357,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:314:10: SkipSpace
 							{
 							DebugLocation(314, 10);
-							SkipSpace241=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_memberExpression2639); if (state.failed) return retval; 
+							SkipSpace241=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_memberExpression2645); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace241);
 
 
@@ -11336,7 +11375,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(139); }
 
 					DebugLocation(314, 24);
-					PushFollow(Follow._memberExpressionSuffix_in_memberExpression2644);
+					PushFollow(Follow._memberExpressionSuffix_in_memberExpression2650);
 					rhs=memberExpressionSuffix();
 					PopFollow();
 					if (state.failed) return retval;
@@ -11508,7 +11547,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(318, 7);
-				PushFollow(Follow._primaryExpression_in_memberExpressionLHS2676);
+				PushFollow(Follow._primaryExpression_in_memberExpressionLHS2682);
 				primaryExpression242=primaryExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -11523,7 +11562,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(319, 7);
-				PushFollow(Follow._functionExpression_in_memberExpressionLHS2684);
+				PushFollow(Follow._functionExpression_in_memberExpressionLHS2690);
 				functionExpression243=functionExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -11538,7 +11577,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(320, 7);
-				PushFollow(Follow._newObjectExpression_in_memberExpressionLHS2692);
+				PushFollow(Follow._newObjectExpression_in_memberExpressionLHS2698);
 				newObjectExpression244=newObjectExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -11622,7 +11661,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:324:7: NEW ( SkipSpace )* memb= memberExpression ( SkipSpace )* args= arguments
 			{
 			DebugLocation(324, 7);
-			NEW245=(CommonToken)Match(input,NEW,Follow._NEW_in_newObjectExpression2709); if (state.failed) return retval; 
+			NEW245=(CommonToken)Match(input,NEW,Follow._NEW_in_newObjectExpression2715); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_NEW.Add(NEW245);
 
 			DebugLocation(324, 11);
@@ -11648,7 +11687,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:324:11: SkipSpace
 					{
 					DebugLocation(324, 11);
-					SkipSpace246=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_newObjectExpression2711); if (state.failed) return retval; 
+					SkipSpace246=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_newObjectExpression2717); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace246);
 
 
@@ -11666,7 +11705,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(142); }
 
 			DebugLocation(324, 26);
-			PushFollow(Follow._memberExpression_in_newObjectExpression2716);
+			PushFollow(Follow._memberExpression_in_newObjectExpression2722);
 			memb=memberExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -11694,7 +11733,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:324:44: SkipSpace
 					{
 					DebugLocation(324, 44);
-					SkipSpace247=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_newObjectExpression2718); if (state.failed) return retval; 
+					SkipSpace247=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_newObjectExpression2724); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace247);
 
 
@@ -11712,7 +11751,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(143); }
 
 			DebugLocation(324, 59);
-			PushFollow(Follow._arguments_in_newObjectExpression2723);
+			PushFollow(Follow._arguments_in_newObjectExpression2729);
 			args=arguments();
 			PopFollow();
 			if (state.failed) return retval;
@@ -11850,7 +11889,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(329, 7);
-				PushFollow(Follow._indexSuffix_in_memberExpressionSuffix2760);
+				PushFollow(Follow._indexSuffix_in_memberExpressionSuffix2766);
 				indexSuffix248=indexSuffix();
 				PopFollow();
 				if (state.failed) return retval;
@@ -11865,7 +11904,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(330, 7);
-				PushFollow(Follow._propertyReferenceSuffix_in_memberExpressionSuffix2768);
+				PushFollow(Follow._propertyReferenceSuffix_in_memberExpressionSuffix2774);
 				propertyReferenceSuffix249=propertyReferenceSuffix();
 				PopFollow();
 				if (state.failed) return retval;
@@ -11949,7 +11988,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:334:8: lhs= methodCallExpression
 			{
 			DebugLocation(334, 11);
-			PushFollow(Follow._methodCallExpression_in_callExpression2788);
+			PushFollow(Follow._methodCallExpression_in_callExpression2794);
 			lhs=methodCallExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -12029,7 +12068,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:335:10: SkipSpace
 							{
 							DebugLocation(335, 10);
-							SkipSpace250=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_callExpression2805); if (state.failed) return retval; 
+							SkipSpace250=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_callExpression2811); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace250);
 
 
@@ -12047,7 +12086,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(145); }
 
 					DebugLocation(335, 24);
-					PushFollow(Follow._callExpressionSuffix_in_callExpression2810);
+					PushFollow(Follow._callExpressionSuffix_in_callExpression2816);
 					rhs=callExpressionSuffix();
 					PopFollow();
 					if (state.failed) return retval;
@@ -12176,7 +12215,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:339:9: method= memberExpression ( SkipSpace )* args= arguments
 			{
 			DebugLocation(339, 15);
-			PushFollow(Follow._memberExpression_in_methodCallExpression2846);
+			PushFollow(Follow._memberExpression_in_methodCallExpression2852);
 			method=memberExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -12204,7 +12243,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:339:33: SkipSpace
 					{
 					DebugLocation(339, 33);
-					SkipSpace251=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_methodCallExpression2848); if (state.failed) return retval; 
+					SkipSpace251=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_methodCallExpression2854); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace251);
 
 
@@ -12222,7 +12261,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(147); }
 
 			DebugLocation(339, 48);
-			PushFollow(Follow._arguments_in_methodCallExpression2853);
+			PushFollow(Follow._arguments_in_methodCallExpression2859);
 			args=arguments();
 			PopFollow();
 			if (state.failed) return retval;
@@ -12370,7 +12409,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(344, 7);
-				PushFollow(Follow._arguments_in_callExpressionSuffix2890);
+				PushFollow(Follow._arguments_in_callExpressionSuffix2896);
 				arguments252=arguments();
 				PopFollow();
 				if (state.failed) return retval;
@@ -12385,7 +12424,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(345, 7);
-				PushFollow(Follow._indexSuffix_in_callExpressionSuffix2898);
+				PushFollow(Follow._indexSuffix_in_callExpressionSuffix2904);
 				indexSuffix253=indexSuffix();
 				PopFollow();
 				if (state.failed) return retval;
@@ -12400,7 +12439,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(346, 7);
-				PushFollow(Follow._propertyReferenceSuffix_in_callExpressionSuffix2906);
+				PushFollow(Follow._propertyReferenceSuffix_in_callExpressionSuffix2912);
 				propertyReferenceSuffix254=propertyReferenceSuffix();
 				PopFollow();
 				if (state.failed) return retval;
@@ -12493,7 +12532,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:350:7: '(' ( ( SkipSpace )* assignmentExpression ( ( SkipSpace )* ',' ( SkipSpace )* assignmentExpression )* )? ( SkipSpace )* ')'
 			{
 			DebugLocation(350, 7);
-			char_literal255=(CommonToken)Match(input,136,Follow._136_in_arguments2923); if (state.failed) return retval; 
+			char_literal255=(CommonToken)Match(input,136,Follow._136_in_arguments2929); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_136.Add(char_literal255);
 
 			DebugLocation(350, 11);
@@ -12540,7 +12579,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:350:12: SkipSpace
 						{
 						DebugLocation(350, 12);
-						SkipSpace256=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arguments2926); if (state.failed) return retval; 
+						SkipSpace256=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arguments2932); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace256);
 
 
@@ -12558,7 +12597,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(149); }
 
 				DebugLocation(350, 23);
-				PushFollow(Follow._assignmentExpression_in_arguments2929);
+				PushFollow(Follow._assignmentExpression_in_arguments2935);
 				assignmentExpression257=assignmentExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -12609,7 +12648,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 								// JavaScript.g3:350:45: SkipSpace
 								{
 								DebugLocation(350, 45);
-								SkipSpace258=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arguments2932); if (state.failed) return retval; 
+								SkipSpace258=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arguments2938); if (state.failed) return retval;
 								if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace258);
 
 
@@ -12627,7 +12666,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						} finally { DebugExitSubRule(150); }
 
 						DebugLocation(350, 56);
-						char_literal259=(CommonToken)Match(input,COMMA,Follow._COMMA_in_arguments2935); if (state.failed) return retval; 
+						char_literal259=(CommonToken)Match(input,COMMA,Follow._COMMA_in_arguments2941); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_COMMA.Add(char_literal259);
 
 						DebugLocation(350, 60);
@@ -12653,7 +12692,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 								// JavaScript.g3:350:60: SkipSpace
 								{
 								DebugLocation(350, 60);
-								SkipSpace260=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arguments2937); if (state.failed) return retval; 
+								SkipSpace260=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arguments2943); if (state.failed) return retval;
 								if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace260);
 
 
@@ -12671,7 +12710,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						} finally { DebugExitSubRule(151); }
 
 						DebugLocation(350, 71);
-						PushFollow(Follow._assignmentExpression_in_arguments2940);
+						PushFollow(Follow._assignmentExpression_in_arguments2946);
 						assignmentExpression261=assignmentExpression();
 						PopFollow();
 						if (state.failed) return retval;
@@ -12720,7 +12759,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:350:96: SkipSpace
 					{
 					DebugLocation(350, 96);
-					SkipSpace262=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arguments2946); if (state.failed) return retval; 
+					SkipSpace262=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arguments2952); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace262);
 
 
@@ -12738,7 +12777,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(154); }
 
 			DebugLocation(350, 107);
-			char_literal263=(CommonToken)Match(input,137,Follow._137_in_arguments2949); if (state.failed) return retval; 
+			char_literal263=(CommonToken)Match(input,137,Follow._137_in_arguments2955); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_137.Add(char_literal263);
 
 
@@ -12861,7 +12900,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:355:7: '[' ( SkipSpace )* expr= expression ( SkipSpace )* ']'
 			{
 			DebugLocation(355, 7);
-			char_literal264=(CommonToken)Match(input,141,Follow._141_in_indexSuffix2983); if (state.failed) return retval; 
+			char_literal264=(CommonToken)Match(input,141,Follow._141_in_indexSuffix2989); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_141.Add(char_literal264);
 
 			DebugLocation(355, 11);
@@ -12887,7 +12926,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:355:11: SkipSpace
 					{
 					DebugLocation(355, 11);
-					SkipSpace265=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_indexSuffix2985); if (state.failed) return retval; 
+					SkipSpace265=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_indexSuffix2991); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace265);
 
 
@@ -12905,7 +12944,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(155); }
 
 			DebugLocation(355, 26);
-			PushFollow(Follow._expression_in_indexSuffix2990);
+			PushFollow(Follow._expression_in_indexSuffix2996);
 			expr=expression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -12933,7 +12972,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:355:38: SkipSpace
 					{
 					DebugLocation(355, 38);
-					SkipSpace266=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_indexSuffix2992); if (state.failed) return retval; 
+					SkipSpace266=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_indexSuffix2998); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace266);
 
 
@@ -12951,7 +12990,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(156); }
 
 			DebugLocation(355, 49);
-			char_literal267=(CommonToken)Match(input,142,Follow._142_in_indexSuffix2995); if (state.failed) return retval; 
+			char_literal267=(CommonToken)Match(input,142,Follow._142_in_indexSuffix3001); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_142.Add(char_literal267);
 
 
@@ -13085,7 +13124,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:360:7: '.' ( SkipSpace )* id= Identifier
 				{
 				DebugLocation(360, 7);
-				char_literal268=(CommonToken)Match(input,138,Follow._138_in_propertyReferenceSuffix3033); if (state.failed) return retval; 
+				char_literal268=(CommonToken)Match(input,138,Follow._138_in_propertyReferenceSuffix3039); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_138.Add(char_literal268);
 
 				DebugLocation(360, 11);
@@ -13111,7 +13150,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:360:11: SkipSpace
 						{
 						DebugLocation(360, 11);
-						SkipSpace269=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyReferenceSuffix3035); if (state.failed) return retval; 
+						SkipSpace269=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyReferenceSuffix3041); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace269);
 
 
@@ -13129,7 +13168,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(157); }
 
 				DebugLocation(360, 24);
-				id=(CommonToken)Match(input,Identifier,Follow._Identifier_in_propertyReferenceSuffix3040); if (state.failed) return retval; 
+				id=(CommonToken)Match(input,Identifier,Follow._Identifier_in_propertyReferenceSuffix3046); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_Identifier.Add(id);
 
 
@@ -13176,7 +13215,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:362:7: '.' ( SkipSpace )* importId= importedNotation
 				{
 				DebugLocation(362, 7);
-				char_literal270=(CommonToken)Match(input,138,Follow._138_in_propertyReferenceSuffix3065); if (state.failed) return retval; 
+				char_literal270=(CommonToken)Match(input,138,Follow._138_in_propertyReferenceSuffix3071); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_138.Add(char_literal270);
 
 				DebugLocation(362, 11);
@@ -13202,7 +13241,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:362:11: SkipSpace
 						{
 						DebugLocation(362, 11);
-						SkipSpace271=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyReferenceSuffix3067); if (state.failed) return retval; 
+						SkipSpace271=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyReferenceSuffix3073); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace271);
 
 
@@ -13220,7 +13259,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(158); }
 
 				DebugLocation(362, 30);
-				PushFollow(Follow._importedNotation_in_propertyReferenceSuffix3072);
+				PushFollow(Follow._importedNotation_in_propertyReferenceSuffix3078);
 				importId=importedNotation();
 				PopFollow();
 				if (state.failed) return retval;
@@ -13364,7 +13403,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:367:7: cond= logicalORExpression ( SkipSpace )* '?' ( SkipSpace )* tV= assignmentExpression ( SkipSpace )* ':' ( SkipSpace )* fV= assignmentExpression
 				{
 				DebugLocation(367, 11);
-				PushFollow(Follow._logicalORExpression_in_conditionalExpression3108);
+				PushFollow(Follow._logicalORExpression_in_conditionalExpression3114);
 				cond=logicalORExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -13392,7 +13431,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:367:32: SkipSpace
 						{
 						DebugLocation(367, 32);
-						SkipSpace272=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpression3110); if (state.failed) return retval; 
+						SkipSpace272=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpression3116); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace272);
 
 
@@ -13410,7 +13449,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(160); }
 
 				DebugLocation(367, 43);
-				char_literal273=(CommonToken)Match(input,140,Follow._140_in_conditionalExpression3113); if (state.failed) return retval; 
+				char_literal273=(CommonToken)Match(input,140,Follow._140_in_conditionalExpression3119); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_140.Add(char_literal273);
 
 				DebugLocation(367, 47);
@@ -13436,7 +13475,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:367:47: SkipSpace
 						{
 						DebugLocation(367, 47);
-						SkipSpace274=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpression3115); if (state.failed) return retval; 
+						SkipSpace274=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpression3121); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace274);
 
 
@@ -13454,7 +13493,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(161); }
 
 				DebugLocation(367, 60);
-				PushFollow(Follow._assignmentExpression_in_conditionalExpression3120);
+				PushFollow(Follow._assignmentExpression_in_conditionalExpression3126);
 				tV=assignmentExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -13482,7 +13521,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:367:82: SkipSpace
 						{
 						DebugLocation(367, 82);
-						SkipSpace275=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpression3122); if (state.failed) return retval; 
+						SkipSpace275=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpression3128); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace275);
 
 
@@ -13500,7 +13539,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(162); }
 
 				DebugLocation(367, 93);
-				char_literal276=(CommonToken)Match(input,139,Follow._139_in_conditionalExpression3125); if (state.failed) return retval; 
+				char_literal276=(CommonToken)Match(input,139,Follow._139_in_conditionalExpression3131); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_139.Add(char_literal276);
 
 				DebugLocation(367, 97);
@@ -13526,7 +13565,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:367:97: SkipSpace
 						{
 						DebugLocation(367, 97);
-						SkipSpace277=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpression3127); if (state.failed) return retval; 
+						SkipSpace277=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpression3133); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace277);
 
 
@@ -13544,7 +13583,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(163); }
 
 				DebugLocation(367, 110);
-				PushFollow(Follow._assignmentExpression_in_conditionalExpression3132);
+				PushFollow(Follow._assignmentExpression_in_conditionalExpression3138);
 				fV=assignmentExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -13601,7 +13640,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(369, 7);
-				PushFollow(Follow._logicalORExpression_in_conditionalExpression3163);
+				PushFollow(Follow._logicalORExpression_in_conditionalExpression3169);
 				logicalORExpression278=logicalORExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -13709,7 +13748,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:373:7: cond= logicalORExpressionNoIn ( SkipSpace )* '?' ( SkipSpace )* tV= assignmentExpressionNoIn ( SkipSpace )* ':' ( SkipSpace )* fV= assignmentExpressionNoIn
 				{
 				DebugLocation(373, 11);
-				PushFollow(Follow._logicalORExpressionNoIn_in_conditionalExpressionNoIn3182);
+				PushFollow(Follow._logicalORExpressionNoIn_in_conditionalExpressionNoIn3188);
 				cond=logicalORExpressionNoIn();
 				PopFollow();
 				if (state.failed) return retval;
@@ -13737,7 +13776,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:373:36: SkipSpace
 						{
 						DebugLocation(373, 36);
-						SkipSpace279=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpressionNoIn3184); if (state.failed) return retval; 
+						SkipSpace279=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpressionNoIn3190); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace279);
 
 
@@ -13755,7 +13794,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(165); }
 
 				DebugLocation(373, 47);
-				char_literal280=(CommonToken)Match(input,140,Follow._140_in_conditionalExpressionNoIn3187); if (state.failed) return retval; 
+				char_literal280=(CommonToken)Match(input,140,Follow._140_in_conditionalExpressionNoIn3193); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_140.Add(char_literal280);
 
 				DebugLocation(373, 51);
@@ -13781,7 +13820,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:373:51: SkipSpace
 						{
 						DebugLocation(373, 51);
-						SkipSpace281=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpressionNoIn3189); if (state.failed) return retval; 
+						SkipSpace281=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpressionNoIn3195); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace281);
 
 
@@ -13799,7 +13838,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(166); }
 
 				DebugLocation(373, 64);
-				PushFollow(Follow._assignmentExpressionNoIn_in_conditionalExpressionNoIn3194);
+				PushFollow(Follow._assignmentExpressionNoIn_in_conditionalExpressionNoIn3200);
 				tV=assignmentExpressionNoIn();
 				PopFollow();
 				if (state.failed) return retval;
@@ -13827,7 +13866,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:373:90: SkipSpace
 						{
 						DebugLocation(373, 90);
-						SkipSpace282=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpressionNoIn3196); if (state.failed) return retval; 
+						SkipSpace282=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpressionNoIn3202); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace282);
 
 
@@ -13845,7 +13884,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(167); }
 
 				DebugLocation(373, 101);
-				char_literal283=(CommonToken)Match(input,139,Follow._139_in_conditionalExpressionNoIn3199); if (state.failed) return retval; 
+				char_literal283=(CommonToken)Match(input,139,Follow._139_in_conditionalExpressionNoIn3205); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_139.Add(char_literal283);
 
 				DebugLocation(373, 105);
@@ -13871,7 +13910,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:373:105: SkipSpace
 						{
 						DebugLocation(373, 105);
-						SkipSpace284=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpressionNoIn3201); if (state.failed) return retval; 
+						SkipSpace284=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_conditionalExpressionNoIn3207); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace284);
 
 
@@ -13889,7 +13928,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(168); }
 
 				DebugLocation(373, 118);
-				PushFollow(Follow._assignmentExpressionNoIn_in_conditionalExpressionNoIn3206);
+				PushFollow(Follow._assignmentExpressionNoIn_in_conditionalExpressionNoIn3212);
 				fV=assignmentExpressionNoIn();
 				PopFollow();
 				if (state.failed) return retval;
@@ -13946,7 +13985,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(375, 7);
-				PushFollow(Follow._logicalORExpressionNoIn_in_conditionalExpressionNoIn3237);
+				PushFollow(Follow._logicalORExpressionNoIn_in_conditionalExpressionNoIn3243);
 				logicalORExpressionNoIn285=logicalORExpressionNoIn();
 				PopFollow();
 				if (state.failed) return retval;
@@ -14034,7 +14073,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:379:8: lhs= logicalANDExpression
 			{
 			DebugLocation(379, 11);
-			PushFollow(Follow._logicalANDExpression_in_logicalORExpression3257);
+			PushFollow(Follow._logicalANDExpression_in_logicalORExpression3263);
 			lhs=logicalANDExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -14114,7 +14153,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:380:10: SkipSpace
 							{
 							DebugLocation(380, 10);
-							SkipSpace286=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalORExpression3274); if (state.failed) return retval; 
+							SkipSpace286=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalORExpression3280); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace286);
 
 
@@ -14132,7 +14171,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(170); }
 
 					DebugLocation(380, 23);
-					op=(CommonToken)Match(input,OR,Follow._OR_in_logicalORExpression3279); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,OR,Follow._OR_in_logicalORExpression3285); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_OR.Add(op);
 
 					DebugLocation(380, 27);
@@ -14158,7 +14197,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:380:27: SkipSpace
 							{
 							DebugLocation(380, 27);
-							SkipSpace287=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalORExpression3281); if (state.failed) return retval; 
+							SkipSpace287=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalORExpression3287); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace287);
 
 
@@ -14176,7 +14215,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(171); }
 
 					DebugLocation(380, 41);
-					PushFollow(Follow._logicalANDExpression_in_logicalORExpression3286);
+					PushFollow(Follow._logicalANDExpression_in_logicalORExpression3292);
 					rhs=logicalANDExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -14317,7 +14356,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:384:8: lhs= logicalANDExpressionNoIn
 			{
 			DebugLocation(384, 11);
-			PushFollow(Follow._logicalANDExpressionNoIn_in_logicalORExpressionNoIn3324);
+			PushFollow(Follow._logicalANDExpressionNoIn_in_logicalORExpressionNoIn3330);
 			lhs=logicalANDExpressionNoIn();
 			PopFollow();
 			if (state.failed) return retval;
@@ -14397,7 +14436,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:385:10: SkipSpace
 							{
 							DebugLocation(385, 10);
-							SkipSpace288=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalORExpressionNoIn3341); if (state.failed) return retval; 
+							SkipSpace288=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalORExpressionNoIn3347); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace288);
 
 
@@ -14415,7 +14454,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(173); }
 
 					DebugLocation(385, 23);
-					op=(CommonToken)Match(input,OR,Follow._OR_in_logicalORExpressionNoIn3346); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,OR,Follow._OR_in_logicalORExpressionNoIn3352); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_OR.Add(op);
 
 					DebugLocation(385, 27);
@@ -14441,7 +14480,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:385:27: SkipSpace
 							{
 							DebugLocation(385, 27);
-							SkipSpace289=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalORExpressionNoIn3348); if (state.failed) return retval; 
+							SkipSpace289=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalORExpressionNoIn3354); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace289);
 
 
@@ -14459,7 +14498,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(174); }
 
 					DebugLocation(385, 41);
-					PushFollow(Follow._logicalANDExpressionNoIn_in_logicalORExpressionNoIn3353);
+					PushFollow(Follow._logicalANDExpressionNoIn_in_logicalORExpressionNoIn3359);
 					rhs=logicalANDExpressionNoIn();
 					PopFollow();
 					if (state.failed) return retval;
@@ -14600,7 +14639,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:389:8: lhs= bitwiseORExpression
 			{
 			DebugLocation(389, 11);
-			PushFollow(Follow._bitwiseORExpression_in_logicalANDExpression3391);
+			PushFollow(Follow._bitwiseORExpression_in_logicalANDExpression3397);
 			lhs=bitwiseORExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -14680,7 +14719,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:390:10: SkipSpace
 							{
 							DebugLocation(390, 10);
-							SkipSpace290=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalANDExpression3408); if (state.failed) return retval; 
+							SkipSpace290=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalANDExpression3414); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace290);
 
 
@@ -14698,7 +14737,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(176); }
 
 					DebugLocation(390, 23);
-					op=(CommonToken)Match(input,AND,Follow._AND_in_logicalANDExpression3413); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,AND,Follow._AND_in_logicalANDExpression3419); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_AND.Add(op);
 
 					DebugLocation(390, 28);
@@ -14724,7 +14763,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:390:28: SkipSpace
 							{
 							DebugLocation(390, 28);
-							SkipSpace291=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalANDExpression3415); if (state.failed) return retval; 
+							SkipSpace291=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalANDExpression3421); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace291);
 
 
@@ -14742,7 +14781,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(177); }
 
 					DebugLocation(390, 42);
-					PushFollow(Follow._bitwiseORExpression_in_logicalANDExpression3420);
+					PushFollow(Follow._bitwiseORExpression_in_logicalANDExpression3426);
 					rhs=bitwiseORExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -14883,7 +14922,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:394:8: lhs= bitwiseORExpressionNoIn
 			{
 			DebugLocation(394, 11);
-			PushFollow(Follow._bitwiseORExpressionNoIn_in_logicalANDExpressionNoIn3458);
+			PushFollow(Follow._bitwiseORExpressionNoIn_in_logicalANDExpressionNoIn3464);
 			lhs=bitwiseORExpressionNoIn();
 			PopFollow();
 			if (state.failed) return retval;
@@ -14963,7 +15002,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:395:10: SkipSpace
 							{
 							DebugLocation(395, 10);
-							SkipSpace292=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalANDExpressionNoIn3475); if (state.failed) return retval; 
+							SkipSpace292=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalANDExpressionNoIn3481); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace292);
 
 
@@ -14981,7 +15020,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(179); }
 
 					DebugLocation(395, 23);
-					op=(CommonToken)Match(input,AND,Follow._AND_in_logicalANDExpressionNoIn3480); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,AND,Follow._AND_in_logicalANDExpressionNoIn3486); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_AND.Add(op);
 
 					DebugLocation(395, 28);
@@ -15007,7 +15046,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:395:28: SkipSpace
 							{
 							DebugLocation(395, 28);
-							SkipSpace293=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalANDExpressionNoIn3482); if (state.failed) return retval; 
+							SkipSpace293=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_logicalANDExpressionNoIn3488); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace293);
 
 
@@ -15025,7 +15064,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(180); }
 
 					DebugLocation(395, 42);
-					PushFollow(Follow._bitwiseORExpressionNoIn_in_logicalANDExpressionNoIn3487);
+					PushFollow(Follow._bitwiseORExpressionNoIn_in_logicalANDExpressionNoIn3493);
 					rhs=bitwiseORExpressionNoIn();
 					PopFollow();
 					if (state.failed) return retval;
@@ -15166,7 +15205,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:399:8: lhs= bitwiseXORExpression
 			{
 			DebugLocation(399, 11);
-			PushFollow(Follow._bitwiseXORExpression_in_bitwiseORExpression3525);
+			PushFollow(Follow._bitwiseXORExpression_in_bitwiseORExpression3531);
 			lhs=bitwiseXORExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -15246,7 +15285,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:400:10: SkipSpace
 							{
 							DebugLocation(400, 10);
-							SkipSpace294=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseORExpression3542); if (state.failed) return retval; 
+							SkipSpace294=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseORExpression3548); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace294);
 
 
@@ -15264,7 +15303,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(182); }
 
 					DebugLocation(400, 23);
-					op=(CommonToken)Match(input,BIT_OR,Follow._BIT_OR_in_bitwiseORExpression3547); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,BIT_OR,Follow._BIT_OR_in_bitwiseORExpression3553); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_BIT_OR.Add(op);
 
 					DebugLocation(400, 31);
@@ -15290,7 +15329,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:400:31: SkipSpace
 							{
 							DebugLocation(400, 31);
-							SkipSpace295=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseORExpression3549); if (state.failed) return retval; 
+							SkipSpace295=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseORExpression3555); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace295);
 
 
@@ -15308,7 +15347,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(183); }
 
 					DebugLocation(400, 45);
-					PushFollow(Follow._bitwiseXORExpression_in_bitwiseORExpression3554);
+					PushFollow(Follow._bitwiseXORExpression_in_bitwiseORExpression3560);
 					rhs=bitwiseXORExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -15449,7 +15488,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:404:8: lhs= bitwiseXORExpressionNoIn
 			{
 			DebugLocation(404, 11);
-			PushFollow(Follow._bitwiseXORExpressionNoIn_in_bitwiseORExpressionNoIn3592);
+			PushFollow(Follow._bitwiseXORExpressionNoIn_in_bitwiseORExpressionNoIn3598);
 			lhs=bitwiseXORExpressionNoIn();
 			PopFollow();
 			if (state.failed) return retval;
@@ -15529,7 +15568,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:405:10: SkipSpace
 							{
 							DebugLocation(405, 10);
-							SkipSpace296=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseORExpressionNoIn3609); if (state.failed) return retval; 
+							SkipSpace296=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseORExpressionNoIn3615); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace296);
 
 
@@ -15547,7 +15586,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(185); }
 
 					DebugLocation(405, 23);
-					op=(CommonToken)Match(input,BIT_OR,Follow._BIT_OR_in_bitwiseORExpressionNoIn3614); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,BIT_OR,Follow._BIT_OR_in_bitwiseORExpressionNoIn3620); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_BIT_OR.Add(op);
 
 					DebugLocation(405, 31);
@@ -15573,7 +15612,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:405:31: SkipSpace
 							{
 							DebugLocation(405, 31);
-							SkipSpace297=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseORExpressionNoIn3616); if (state.failed) return retval; 
+							SkipSpace297=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseORExpressionNoIn3622); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace297);
 
 
@@ -15591,7 +15630,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(186); }
 
 					DebugLocation(405, 45);
-					PushFollow(Follow._bitwiseXORExpressionNoIn_in_bitwiseORExpressionNoIn3621);
+					PushFollow(Follow._bitwiseXORExpressionNoIn_in_bitwiseORExpressionNoIn3627);
 					rhs=bitwiseXORExpressionNoIn();
 					PopFollow();
 					if (state.failed) return retval;
@@ -15732,7 +15771,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:409:8: lhs= bitwiseANDExpression
 			{
 			DebugLocation(409, 11);
-			PushFollow(Follow._bitwiseANDExpression_in_bitwiseXORExpression3659);
+			PushFollow(Follow._bitwiseANDExpression_in_bitwiseXORExpression3665);
 			lhs=bitwiseANDExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -15812,7 +15851,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:410:10: SkipSpace
 							{
 							DebugLocation(410, 10);
-							SkipSpace298=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseXORExpression3676); if (state.failed) return retval; 
+							SkipSpace298=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseXORExpression3682); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace298);
 
 
@@ -15830,7 +15869,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(188); }
 
 					DebugLocation(410, 23);
-					op=(CommonToken)Match(input,BIT_XOR,Follow._BIT_XOR_in_bitwiseXORExpression3681); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,BIT_XOR,Follow._BIT_XOR_in_bitwiseXORExpression3687); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_BIT_XOR.Add(op);
 
 					DebugLocation(410, 32);
@@ -15856,7 +15895,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:410:32: SkipSpace
 							{
 							DebugLocation(410, 32);
-							SkipSpace299=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseXORExpression3683); if (state.failed) return retval; 
+							SkipSpace299=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseXORExpression3689); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace299);
 
 
@@ -15874,7 +15913,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(189); }
 
 					DebugLocation(410, 46);
-					PushFollow(Follow._bitwiseANDExpression_in_bitwiseXORExpression3688);
+					PushFollow(Follow._bitwiseANDExpression_in_bitwiseXORExpression3694);
 					rhs=bitwiseANDExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -16015,7 +16054,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:414:8: lhs= bitwiseANDExpressionNoIn
 			{
 			DebugLocation(414, 11);
-			PushFollow(Follow._bitwiseANDExpressionNoIn_in_bitwiseXORExpressionNoIn3726);
+			PushFollow(Follow._bitwiseANDExpressionNoIn_in_bitwiseXORExpressionNoIn3732);
 			lhs=bitwiseANDExpressionNoIn();
 			PopFollow();
 			if (state.failed) return retval;
@@ -16095,7 +16134,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:415:10: SkipSpace
 							{
 							DebugLocation(415, 10);
-							SkipSpace300=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseXORExpressionNoIn3743); if (state.failed) return retval; 
+							SkipSpace300=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseXORExpressionNoIn3749); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace300);
 
 
@@ -16113,7 +16152,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(191); }
 
 					DebugLocation(415, 23);
-					op=(CommonToken)Match(input,BIT_XOR,Follow._BIT_XOR_in_bitwiseXORExpressionNoIn3748); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,BIT_XOR,Follow._BIT_XOR_in_bitwiseXORExpressionNoIn3754); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_BIT_XOR.Add(op);
 
 					DebugLocation(415, 32);
@@ -16139,7 +16178,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:415:32: SkipSpace
 							{
 							DebugLocation(415, 32);
-							SkipSpace301=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseXORExpressionNoIn3750); if (state.failed) return retval; 
+							SkipSpace301=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseXORExpressionNoIn3756); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace301);
 
 
@@ -16157,7 +16196,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(192); }
 
 					DebugLocation(415, 46);
-					PushFollow(Follow._bitwiseANDExpressionNoIn_in_bitwiseXORExpressionNoIn3755);
+					PushFollow(Follow._bitwiseANDExpressionNoIn_in_bitwiseXORExpressionNoIn3761);
 					rhs=bitwiseANDExpressionNoIn();
 					PopFollow();
 					if (state.failed) return retval;
@@ -16298,7 +16337,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:419:8: lhs= equalityExpression
 			{
 			DebugLocation(419, 11);
-			PushFollow(Follow._equalityExpression_in_bitwiseANDExpression3793);
+			PushFollow(Follow._equalityExpression_in_bitwiseANDExpression3799);
 			lhs=equalityExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -16378,7 +16417,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:420:10: SkipSpace
 							{
 							DebugLocation(420, 10);
-							SkipSpace302=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseANDExpression3810); if (state.failed) return retval; 
+							SkipSpace302=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseANDExpression3816); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace302);
 
 
@@ -16396,7 +16435,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(194); }
 
 					DebugLocation(420, 23);
-					op=(CommonToken)Match(input,BIT_AND,Follow._BIT_AND_in_bitwiseANDExpression3815); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,BIT_AND,Follow._BIT_AND_in_bitwiseANDExpression3821); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_BIT_AND.Add(op);
 
 					DebugLocation(420, 32);
@@ -16422,7 +16461,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:420:32: SkipSpace
 							{
 							DebugLocation(420, 32);
-							SkipSpace303=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseANDExpression3817); if (state.failed) return retval; 
+							SkipSpace303=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseANDExpression3823); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace303);
 
 
@@ -16440,7 +16479,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(195); }
 
 					DebugLocation(420, 46);
-					PushFollow(Follow._equalityExpression_in_bitwiseANDExpression3822);
+					PushFollow(Follow._equalityExpression_in_bitwiseANDExpression3828);
 					rhs=equalityExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -16581,7 +16620,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:424:8: lhs= equalityExpressionNoIn
 			{
 			DebugLocation(424, 11);
-			PushFollow(Follow._equalityExpressionNoIn_in_bitwiseANDExpressionNoIn3860);
+			PushFollow(Follow._equalityExpressionNoIn_in_bitwiseANDExpressionNoIn3866);
 			lhs=equalityExpressionNoIn();
 			PopFollow();
 			if (state.failed) return retval;
@@ -16661,7 +16700,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:425:10: SkipSpace
 							{
 							DebugLocation(425, 10);
-							SkipSpace304=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseANDExpressionNoIn3877); if (state.failed) return retval; 
+							SkipSpace304=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseANDExpressionNoIn3883); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace304);
 
 
@@ -16679,7 +16718,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(197); }
 
 					DebugLocation(425, 23);
-					op=(CommonToken)Match(input,BIT_AND,Follow._BIT_AND_in_bitwiseANDExpressionNoIn3882); if (state.failed) return retval; 
+					op=(CommonToken)Match(input,BIT_AND,Follow._BIT_AND_in_bitwiseANDExpressionNoIn3888); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_BIT_AND.Add(op);
 
 					DebugLocation(425, 32);
@@ -16705,7 +16744,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:425:32: SkipSpace
 							{
 							DebugLocation(425, 32);
-							SkipSpace305=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseANDExpressionNoIn3884); if (state.failed) return retval; 
+							SkipSpace305=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_bitwiseANDExpressionNoIn3890); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace305);
 
 
@@ -16723,7 +16762,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(198); }
 
 					DebugLocation(425, 46);
-					PushFollow(Follow._equalityExpressionNoIn_in_bitwiseANDExpressionNoIn3889);
+					PushFollow(Follow._equalityExpressionNoIn_in_bitwiseANDExpressionNoIn3895);
 					rhs=equalityExpressionNoIn();
 					PopFollow();
 					if (state.failed) return retval;
@@ -16862,7 +16901,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:429:8: rhs= relationalExpression
 			{
 			DebugLocation(429, 11);
-			PushFollow(Follow._relationalExpression_in_equalityExpression3927);
+			PushFollow(Follow._relationalExpression_in_equalityExpression3933);
 			rhs=relationalExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -16942,7 +16981,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:430:10: SkipSpace
 							{
 							DebugLocation(430, 10);
-							SkipSpace306=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_equalityExpression3944); if (state.failed) return retval; 
+							SkipSpace306=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_equalityExpression3950); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace306);
 
 
@@ -16960,7 +16999,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(200); }
 
 					DebugLocation(430, 23);
-					PushFollow(Follow._equalityOperator_in_equalityExpression3949);
+					PushFollow(Follow._equalityOperator_in_equalityExpression3955);
 					op=equalityOperator();
 					PopFollow();
 					if (state.failed) return retval;
@@ -16988,7 +17027,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:430:41: SkipSpace
 							{
 							DebugLocation(430, 41);
-							SkipSpace307=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_equalityExpression3951); if (state.failed) return retval; 
+							SkipSpace307=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_equalityExpression3957); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace307);
 
 
@@ -17006,7 +17045,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(201); }
 
 					DebugLocation(430, 55);
-					PushFollow(Follow._relationalExpression_in_equalityExpression3956);
+					PushFollow(Follow._relationalExpression_in_equalityExpression3962);
 					rhs=relationalExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -17145,7 +17184,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:434:8: rhs= relationalExpressionNoIn
 			{
 			DebugLocation(434, 11);
-			PushFollow(Follow._relationalExpressionNoIn_in_equalityExpressionNoIn3994);
+			PushFollow(Follow._relationalExpressionNoIn_in_equalityExpressionNoIn4000);
 			rhs=relationalExpressionNoIn();
 			PopFollow();
 			if (state.failed) return retval;
@@ -17225,7 +17264,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:435:10: SkipSpace
 							{
 							DebugLocation(435, 10);
-							SkipSpace308=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_equalityExpressionNoIn4011); if (state.failed) return retval; 
+							SkipSpace308=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_equalityExpressionNoIn4017); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace308);
 
 
@@ -17243,7 +17282,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(203); }
 
 					DebugLocation(435, 23);
-					PushFollow(Follow._equalityOperator_in_equalityExpressionNoIn4016);
+					PushFollow(Follow._equalityOperator_in_equalityExpressionNoIn4022);
 					op=equalityOperator();
 					PopFollow();
 					if (state.failed) return retval;
@@ -17271,7 +17310,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:435:41: SkipSpace
 							{
 							DebugLocation(435, 41);
-							SkipSpace309=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_equalityExpressionNoIn4018); if (state.failed) return retval; 
+							SkipSpace309=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_equalityExpressionNoIn4024); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace309);
 
 
@@ -17289,7 +17328,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(204); }
 
 					DebugLocation(435, 55);
-					PushFollow(Follow._relationalExpressionNoIn_in_equalityExpressionNoIn4023);
+					PushFollow(Follow._relationalExpressionNoIn_in_equalityExpressionNoIn4029);
 					rhs=relationalExpressionNoIn();
 					PopFollow();
 					if (state.failed) return retval;
@@ -17514,7 +17553,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:443:8: lhs= shiftExpression
 			{
 			DebugLocation(443, 11);
-			PushFollow(Follow._shiftExpression_in_relationalExpression4090);
+			PushFollow(Follow._shiftExpression_in_relationalExpression4096);
 			lhs=shiftExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -17594,7 +17633,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:444:10: SkipSpace
 							{
 							DebugLocation(444, 10);
-							SkipSpace311=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_relationalExpression4107); if (state.failed) return retval; 
+							SkipSpace311=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_relationalExpression4113); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace311);
 
 
@@ -17612,7 +17651,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(206); }
 
 					DebugLocation(444, 23);
-					PushFollow(Follow._relationalOperator_in_relationalExpression4112);
+					PushFollow(Follow._relationalOperator_in_relationalExpression4118);
 					op=relationalOperator();
 					PopFollow();
 					if (state.failed) return retval;
@@ -17640,7 +17679,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:444:43: SkipSpace
 							{
 							DebugLocation(444, 43);
-							SkipSpace312=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_relationalExpression4114); if (state.failed) return retval; 
+							SkipSpace312=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_relationalExpression4120); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace312);
 
 
@@ -17658,7 +17697,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(207); }
 
 					DebugLocation(444, 57);
-					PushFollow(Follow._shiftExpression_in_relationalExpression4119);
+					PushFollow(Follow._shiftExpression_in_relationalExpression4125);
 					rhs=shiftExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -17798,7 +17837,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:448:8: lhs= shiftExpression
 			{
 			DebugLocation(448, 11);
-			PushFollow(Follow._shiftExpression_in_relationalExpressionNoIn4157);
+			PushFollow(Follow._shiftExpression_in_relationalExpressionNoIn4163);
 			lhs=shiftExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -17878,7 +17917,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:449:10: SkipSpace
 							{
 							DebugLocation(449, 10);
-							SkipSpace313=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_relationalExpressionNoIn4174); if (state.failed) return retval; 
+							SkipSpace313=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_relationalExpressionNoIn4180); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace313);
 
 
@@ -17896,7 +17935,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(209); }
 
 					DebugLocation(449, 23);
-					PushFollow(Follow._relationalOperatorNoIn_in_relationalExpressionNoIn4179);
+					PushFollow(Follow._relationalOperatorNoIn_in_relationalExpressionNoIn4185);
 					op=relationalOperatorNoIn();
 					PopFollow();
 					if (state.failed) return retval;
@@ -17924,7 +17963,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:449:47: SkipSpace
 							{
 							DebugLocation(449, 47);
-							SkipSpace314=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_relationalExpressionNoIn4181); if (state.failed) return retval; 
+							SkipSpace314=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_relationalExpressionNoIn4187); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace314);
 
 
@@ -17942,7 +17981,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(210); }
 
 					DebugLocation(449, 61);
-					PushFollow(Follow._shiftExpression_in_relationalExpressionNoIn4186);
+					PushFollow(Follow._shiftExpression_in_relationalExpressionNoIn4192);
 					rhs=shiftExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -18252,7 +18291,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:461:8: lhs= additiveExpression
 			{
 			DebugLocation(461, 11);
-			PushFollow(Follow._additiveExpression_in_shiftExpression4294);
+			PushFollow(Follow._additiveExpression_in_shiftExpression4300);
 			lhs=additiveExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -18332,7 +18371,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:462:10: SkipSpace
 							{
 							DebugLocation(462, 10);
-							SkipSpace317=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_shiftExpression4311); if (state.failed) return retval; 
+							SkipSpace317=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_shiftExpression4317); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace317);
 
 
@@ -18350,7 +18389,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(212); }
 
 					DebugLocation(462, 23);
-					PushFollow(Follow._shiftOperator_in_shiftExpression4316);
+					PushFollow(Follow._shiftOperator_in_shiftExpression4322);
 					op=shiftOperator();
 					PopFollow();
 					if (state.failed) return retval;
@@ -18378,7 +18417,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:462:38: SkipSpace
 							{
 							DebugLocation(462, 38);
-							SkipSpace318=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_shiftExpression4318); if (state.failed) return retval; 
+							SkipSpace318=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_shiftExpression4324); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace318);
 
 
@@ -18396,7 +18435,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(213); }
 
 					DebugLocation(462, 52);
-					PushFollow(Follow._additiveExpression_in_shiftExpression4323);
+					PushFollow(Follow._additiveExpression_in_shiftExpression4329);
 					rhs=additiveExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -18621,7 +18660,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:470:8: lhs= multiplicativeExpression
 			{
 			DebugLocation(470, 11);
-			PushFollow(Follow._multiplicativeExpression_in_additiveExpression4386);
+			PushFollow(Follow._multiplicativeExpression_in_additiveExpression4392);
 			lhs=multiplicativeExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -18701,7 +18740,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:471:10: SkipSpace
 							{
 							DebugLocation(471, 10);
-							SkipSpace320=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_additiveExpression4403); if (state.failed) return retval; 
+							SkipSpace320=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_additiveExpression4409); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace320);
 
 
@@ -18719,7 +18758,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(215); }
 
 					DebugLocation(471, 23);
-					PushFollow(Follow._additiveOperator_in_additiveExpression4408);
+					PushFollow(Follow._additiveOperator_in_additiveExpression4414);
 					op=additiveOperator();
 					PopFollow();
 					if (state.failed) return retval;
@@ -18747,7 +18786,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:471:41: SkipSpace
 							{
 							DebugLocation(471, 41);
-							SkipSpace321=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_additiveExpression4410); if (state.failed) return retval; 
+							SkipSpace321=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_additiveExpression4416); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace321);
 
 
@@ -18765,7 +18804,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(216); }
 
 					DebugLocation(471, 55);
-					PushFollow(Follow._multiplicativeExpression_in_additiveExpression4415);
+					PushFollow(Follow._multiplicativeExpression_in_additiveExpression4421);
 					rhs=multiplicativeExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -18990,7 +19029,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:479:8: lhs= unaryExpression
 			{
 			DebugLocation(479, 11);
-			PushFollow(Follow._unaryExpression_in_multiplicativeExpression4474);
+			PushFollow(Follow._unaryExpression_in_multiplicativeExpression4480);
 			lhs=unaryExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -19070,7 +19109,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:480:10: SkipSpace
 							{
 							DebugLocation(480, 10);
-							SkipSpace323=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_multiplicativeExpression4491); if (state.failed) return retval; 
+							SkipSpace323=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_multiplicativeExpression4497); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace323);
 
 
@@ -19088,7 +19127,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(218); }
 
 					DebugLocation(480, 23);
-					PushFollow(Follow._multiplicativeOperator_in_multiplicativeExpression4496);
+					PushFollow(Follow._multiplicativeOperator_in_multiplicativeExpression4502);
 					op=multiplicativeOperator();
 					PopFollow();
 					if (state.failed) return retval;
@@ -19116,7 +19155,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:480:47: SkipSpace
 							{
 							DebugLocation(480, 47);
-							SkipSpace324=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_multiplicativeExpression4498); if (state.failed) return retval; 
+							SkipSpace324=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_multiplicativeExpression4504); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace324);
 
 
@@ -19134,7 +19173,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(219); }
 
 					DebugLocation(480, 61);
-					PushFollow(Follow._unaryExpression_in_multiplicativeExpression4503);
+					PushFollow(Follow._unaryExpression_in_multiplicativeExpression4509);
 					rhs=unaryExpression();
 					PopFollow();
 					if (state.failed) return retval;
@@ -19378,7 +19417,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(488, 7);
-				PushFollow(Follow._postfixExpression_in_unaryExpression4563);
+				PushFollow(Follow._postfixExpression_in_unaryExpression4569);
 				postfixExpression326=postfixExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -19391,7 +19430,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:489:7: op= prefixOperator ( SkipSpace )* unaryExpression
 				{
 				DebugLocation(489, 9);
-				PushFollow(Follow._prefixOperator_in_unaryExpression4573);
+				PushFollow(Follow._prefixOperator_in_unaryExpression4579);
 				op=prefixOperator();
 				PopFollow();
 				if (state.failed) return retval;
@@ -19419,7 +19458,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:489:25: SkipSpace
 						{
 						DebugLocation(489, 25);
-						SkipSpace327=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_unaryExpression4575); if (state.failed) return retval; 
+						SkipSpace327=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_unaryExpression4581); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace327);
 
 
@@ -19437,7 +19476,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(221); }
 
 				DebugLocation(489, 36);
-				PushFollow(Follow._unaryExpression_in_unaryExpression4578);
+				PushFollow(Follow._unaryExpression_in_unaryExpression4584);
 				unaryExpression328=unaryExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -19656,7 +19695,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:498:7: leftHandSideExpression (op1= PLUS_INC |op2= MINUS_INC )
 				{
 				DebugLocation(498, 7);
-				PushFollow(Follow._leftHandSideExpression_in_postfixExpression4667);
+				PushFollow(Follow._leftHandSideExpression_in_postfixExpression4673);
 				leftHandSideExpression330=leftHandSideExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -19692,7 +19731,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:498:31: op1= PLUS_INC
 					{
 					DebugLocation(498, 34);
-					op1=(CommonToken)Match(input,PLUS_INC,Follow._PLUS_INC_in_postfixExpression4672); if (state.failed) return retval; 
+					op1=(CommonToken)Match(input,PLUS_INC,Follow._PLUS_INC_in_postfixExpression4678); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_PLUS_INC.Add(op1);
 
 
@@ -19703,7 +19742,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:498:46: op2= MINUS_INC
 					{
 					DebugLocation(498, 49);
-					op2=(CommonToken)Match(input,MINUS_INC,Follow._MINUS_INC_in_postfixExpression4678); if (state.failed) return retval; 
+					op2=(CommonToken)Match(input,MINUS_INC,Follow._MINUS_INC_in_postfixExpression4684); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_MINUS_INC.Add(op2);
 
 
@@ -19778,7 +19817,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(500, 7);
-				PushFollow(Follow._leftHandSideExpression_in_postfixExpression4711);
+				PushFollow(Follow._leftHandSideExpression_in_postfixExpression4717);
 				leftHandSideExpression331=leftHandSideExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -19931,7 +19970,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(504, 7);
-				THIS332=(CommonToken)Match(input,THIS,Follow._THIS_in_primaryExpression4728); if (state.failed) return retval;
+				THIS332=(CommonToken)Match(input,THIS,Follow._THIS_in_primaryExpression4734); if (state.failed) return retval;
 				if ( state.backtracking==0 ) {
 				THIS332_tree = (CommonTree)adaptor.Create(THIS332);
 				adaptor.AddChild(root_0, THIS332_tree);
@@ -19946,7 +19985,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(505, 7);
-				Identifier333=(CommonToken)Match(input,Identifier,Follow._Identifier_in_primaryExpression4736); if (state.failed) return retval;
+				Identifier333=(CommonToken)Match(input,Identifier,Follow._Identifier_in_primaryExpression4742); if (state.failed) return retval;
 				if ( state.backtracking==0 ) {
 				Identifier333_tree = (CommonTree)adaptor.Create(Identifier333);
 				adaptor.AddChild(root_0, Identifier333_tree);
@@ -19961,7 +20000,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(506, 7);
-				PushFollow(Follow._importedNotation_in_primaryExpression4744);
+				PushFollow(Follow._importedNotation_in_primaryExpression4750);
 				importedNotation334=importedNotation();
 				PopFollow();
 				if (state.failed) return retval;
@@ -19976,7 +20015,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(507, 7);
-				PushFollow(Follow._literal_in_primaryExpression4752);
+				PushFollow(Follow._literal_in_primaryExpression4758);
 				literal335=literal();
 				PopFollow();
 				if (state.failed) return retval;
@@ -19991,7 +20030,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(508, 7);
-				PushFollow(Follow._arrayLiteral_in_primaryExpression4760);
+				PushFollow(Follow._arrayLiteral_in_primaryExpression4766);
 				arrayLiteral336=arrayLiteral();
 				PopFollow();
 				if (state.failed) return retval;
@@ -20006,7 +20045,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(509, 7);
-				PushFollow(Follow._objectLiteral_in_primaryExpression4768);
+				PushFollow(Follow._objectLiteral_in_primaryExpression4774);
 				objectLiteral337=objectLiteral();
 				PopFollow();
 				if (state.failed) return retval;
@@ -20019,7 +20058,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:510:7: '(' ( SkipSpace )* expression ( SkipSpace )* ')'
 				{
 				DebugLocation(510, 7);
-				char_literal338=(CommonToken)Match(input,136,Follow._136_in_primaryExpression4776); if (state.failed) return retval; 
+				char_literal338=(CommonToken)Match(input,136,Follow._136_in_primaryExpression4782); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_136.Add(char_literal338);
 
 				DebugLocation(510, 11);
@@ -20045,7 +20084,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:510:11: SkipSpace
 						{
 						DebugLocation(510, 11);
-						SkipSpace339=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_primaryExpression4778); if (state.failed) return retval; 
+						SkipSpace339=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_primaryExpression4784); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace339);
 
 
@@ -20063,7 +20102,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(225); }
 
 				DebugLocation(510, 22);
-				PushFollow(Follow._expression_in_primaryExpression4781);
+				PushFollow(Follow._expression_in_primaryExpression4787);
 				expression340=expression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -20091,7 +20130,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:510:33: SkipSpace
 						{
 						DebugLocation(510, 33);
-						SkipSpace341=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_primaryExpression4783); if (state.failed) return retval; 
+						SkipSpace341=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_primaryExpression4789); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace341);
 
 
@@ -20109,7 +20148,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(226); }
 
 				DebugLocation(510, 44);
-				char_literal342=(CommonToken)Match(input,137,Follow._137_in_primaryExpression4786); if (state.failed) return retval; 
+				char_literal342=(CommonToken)Match(input,137,Follow._137_in_primaryExpression4792); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_137.Add(char_literal342);
 
 
@@ -20225,7 +20264,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:516:7: '[' ( SkipSpace )* ( assignmentExpression )? ( ( SkipSpace )* ',' ( ( SkipSpace )* assignmentExpression )? )* ( SkipSpace )* ']'
 			{
 			DebugLocation(516, 7);
-			char_literal343=(CommonToken)Match(input,141,Follow._141_in_arrayLiteral4816); if (state.failed) return retval; 
+			char_literal343=(CommonToken)Match(input,141,Follow._141_in_arrayLiteral4822); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_141.Add(char_literal343);
 
 			DebugLocation(516, 11);
@@ -20258,7 +20297,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:516:11: SkipSpace
 					{
 					DebugLocation(516, 11);
-					SkipSpace344=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arrayLiteral4818); if (state.failed) return retval; 
+					SkipSpace344=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arrayLiteral4824); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace344);
 
 
@@ -20294,7 +20333,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:516:22: assignmentExpression
 				{
 				DebugLocation(516, 22);
-				PushFollow(Follow._assignmentExpression_in_arrayLiteral4821);
+				PushFollow(Follow._assignmentExpression_in_arrayLiteral4827);
 				assignmentExpression345=assignmentExpression();
 				PopFollow();
 				if (state.failed) return retval;
@@ -20352,7 +20391,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 							// JavaScript.g3:516:45: SkipSpace
 							{
 							DebugLocation(516, 45);
-							SkipSpace346=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arrayLiteral4825); if (state.failed) return retval; 
+							SkipSpace346=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arrayLiteral4831); if (state.failed) return retval;
 							if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace346);
 
 
@@ -20370,7 +20409,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					} finally { DebugExitSubRule(230); }
 
 					DebugLocation(516, 56);
-					char_literal347=(CommonToken)Match(input,COMMA,Follow._COMMA_in_arrayLiteral4828); if (state.failed) return retval; 
+					char_literal347=(CommonToken)Match(input,COMMA,Follow._COMMA_in_arrayLiteral4834); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_COMMA.Add(char_literal347);
 
 					DebugLocation(516, 60);
@@ -20417,7 +20456,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 								// JavaScript.g3:516:61: SkipSpace
 								{
 								DebugLocation(516, 61);
-								SkipSpace348=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arrayLiteral4831); if (state.failed) return retval; 
+								SkipSpace348=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arrayLiteral4837); if (state.failed) return retval;
 								if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace348);
 
 
@@ -20435,7 +20474,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						} finally { DebugExitSubRule(231); }
 
 						DebugLocation(516, 72);
-						PushFollow(Follow._assignmentExpression_in_arrayLiteral4834);
+						PushFollow(Follow._assignmentExpression_in_arrayLiteral4840);
 						assignmentExpression349=assignmentExpression();
 						PopFollow();
 						if (state.failed) return retval;
@@ -20484,7 +20523,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:516:97: SkipSpace
 					{
 					DebugLocation(516, 97);
-					SkipSpace350=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arrayLiteral4840); if (state.failed) return retval; 
+					SkipSpace350=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_arrayLiteral4846); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace350);
 
 
@@ -20502,7 +20541,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(234); }
 
 			DebugLocation(516, 108);
-			char_literal351=(CommonToken)Match(input,142,Follow._142_in_arrayLiteral4843); if (state.failed) return retval; 
+			char_literal351=(CommonToken)Match(input,142,Follow._142_in_arrayLiteral4849); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_142.Add(char_literal351);
 
 
@@ -20654,7 +20693,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:522:7: '{' ( SkipSpace )* propertyNameAndValue ( ( SkipSpace )* ',' ( SkipSpace )* propertyNameAndValue )* ( SkipSpace )* '}'
 				{
 				DebugLocation(522, 7);
-				char_literal352=(CommonToken)Match(input,153,Follow._153_in_objectLiteral4878); if (state.failed) return retval; 
+				char_literal352=(CommonToken)Match(input,153,Follow._153_in_objectLiteral4884); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_153.Add(char_literal352);
 
 				DebugLocation(522, 11);
@@ -20680,7 +20719,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:522:11: SkipSpace
 						{
 						DebugLocation(522, 11);
-						SkipSpace353=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4880); if (state.failed) return retval; 
+						SkipSpace353=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4886); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace353);
 
 
@@ -20698,7 +20737,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(235); }
 
 				DebugLocation(522, 22);
-				PushFollow(Follow._propertyNameAndValue_in_objectLiteral4883);
+				PushFollow(Follow._propertyNameAndValue_in_objectLiteral4889);
 				propertyNameAndValue354=propertyNameAndValue();
 				PopFollow();
 				if (state.failed) return retval;
@@ -20749,7 +20788,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 								// JavaScript.g3:522:44: SkipSpace
 								{
 								DebugLocation(522, 44);
-								SkipSpace355=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4886); if (state.failed) return retval; 
+								SkipSpace355=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4892); if (state.failed) return retval;
 								if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace355);
 
 
@@ -20767,7 +20806,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						} finally { DebugExitSubRule(236); }
 
 						DebugLocation(522, 55);
-						char_literal356=(CommonToken)Match(input,COMMA,Follow._COMMA_in_objectLiteral4889); if (state.failed) return retval; 
+						char_literal356=(CommonToken)Match(input,COMMA,Follow._COMMA_in_objectLiteral4895); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_COMMA.Add(char_literal356);
 
 						DebugLocation(522, 59);
@@ -20793,7 +20832,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 								// JavaScript.g3:522:59: SkipSpace
 								{
 								DebugLocation(522, 59);
-								SkipSpace357=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4891); if (state.failed) return retval; 
+								SkipSpace357=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4897); if (state.failed) return retval;
 								if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace357);
 
 
@@ -20811,7 +20850,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						} finally { DebugExitSubRule(237); }
 
 						DebugLocation(522, 70);
-						PushFollow(Follow._propertyNameAndValue_in_objectLiteral4894);
+						PushFollow(Follow._propertyNameAndValue_in_objectLiteral4900);
 						propertyNameAndValue358=propertyNameAndValue();
 						PopFollow();
 						if (state.failed) return retval;
@@ -20853,7 +20892,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:522:93: SkipSpace
 						{
 						DebugLocation(522, 93);
-						SkipSpace359=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4898); if (state.failed) return retval; 
+						SkipSpace359=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4904); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace359);
 
 
@@ -20871,7 +20910,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(239); }
 
 				DebugLocation(522, 104);
-				char_literal360=(CommonToken)Match(input,154,Follow._154_in_objectLiteral4901); if (state.failed) return retval; 
+				char_literal360=(CommonToken)Match(input,154,Follow._154_in_objectLiteral4907); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_154.Add(char_literal360);
 
 
@@ -20927,7 +20966,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:524:7: '{' ( SkipSpace )* '}'
 				{
 				DebugLocation(524, 7);
-				char_literal361=(CommonToken)Match(input,153,Follow._153_in_objectLiteral4926); if (state.failed) return retval; 
+				char_literal361=(CommonToken)Match(input,153,Follow._153_in_objectLiteral4932); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_153.Add(char_literal361);
 
 				DebugLocation(524, 11);
@@ -20953,7 +20992,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:524:11: SkipSpace
 						{
 						DebugLocation(524, 11);
-						SkipSpace362=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4928); if (state.failed) return retval; 
+						SkipSpace362=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_objectLiteral4934); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace362);
 
 
@@ -20971,7 +21010,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(240); }
 
 				DebugLocation(524, 22);
-				char_literal363=(CommonToken)Match(input,154,Follow._154_in_objectLiteral4931); if (state.failed) return retval; 
+				char_literal363=(CommonToken)Match(input,154,Follow._154_in_objectLiteral4937); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_154.Add(char_literal363);
 
 
@@ -21082,7 +21121,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			root_0 = (CommonTree)adaptor.Nil();
 
 			DebugLocation(528, 7);
-			PushFollow(Follow._propertyNameAndValue_in_propertyInitializers4954);
+			PushFollow(Follow._propertyNameAndValue_in_propertyInitializers4960);
 			propertyNameAndValue364=propertyNameAndValue();
 			PopFollow();
 			if (state.failed) return retval;
@@ -21115,7 +21154,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:528:29: SkipSpace
 					{
 					DebugLocation(528, 29);
-					SkipSpace365=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyInitializers4957); if (state.failed) return retval;
+					SkipSpace365=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyInitializers4963); if (state.failed) return retval;
 					if ( state.backtracking==0 ) {
 					SkipSpace365_tree = (CommonTree)adaptor.Create(SkipSpace365);
 					adaptor.AddChild(root_0, SkipSpace365_tree);
@@ -21135,13 +21174,13 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(242); }
 
 			DebugLocation(528, 40);
-			char_literal366=(CommonToken)Match(input,COMMA,Follow._COMMA_in_propertyInitializers4960); if (state.failed) return retval;
+			char_literal366=(CommonToken)Match(input,COMMA,Follow._COMMA_in_propertyInitializers4966); if (state.failed) return retval;
 			if ( state.backtracking==0 ) {
 			char_literal366_tree = (CommonTree)adaptor.Create(char_literal366);
 			adaptor.AddChild(root_0, char_literal366_tree);
 			}
 			DebugLocation(528, 44);
-			PushFollow(Follow._propertyInitializers_in_propertyInitializers4962);
+			PushFollow(Follow._propertyInitializers_in_propertyInitializers4968);
 			propertyInitializers367=propertyInitializers();
 			PopFollow();
 			if (state.failed) return retval;
@@ -21226,7 +21265,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:532:7: propName= propertyName ( SkipSpace )* ':' ( SkipSpace )* assignment= assignmentExpression
 			{
 			DebugLocation(532, 15);
-			PushFollow(Follow._propertyName_in_propertyNameAndValue4982);
+			PushFollow(Follow._propertyName_in_propertyNameAndValue4988);
 			propName=propertyName();
 			PopFollow();
 			if (state.failed) return retval;
@@ -21254,7 +21293,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:532:29: SkipSpace
 					{
 					DebugLocation(532, 29);
-					SkipSpace368=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyNameAndValue4984); if (state.failed) return retval; 
+					SkipSpace368=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyNameAndValue4990); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace368);
 
 
@@ -21272,7 +21311,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(243); }
 
 			DebugLocation(532, 40);
-			char_literal369=(CommonToken)Match(input,139,Follow._139_in_propertyNameAndValue4987); if (state.failed) return retval; 
+			char_literal369=(CommonToken)Match(input,139,Follow._139_in_propertyNameAndValue4993); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_139.Add(char_literal369);
 
 			DebugLocation(532, 44);
@@ -21298,7 +21337,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:532:44: SkipSpace
 					{
 					DebugLocation(532, 44);
-					SkipSpace370=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyNameAndValue4989); if (state.failed) return retval; 
+					SkipSpace370=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_propertyNameAndValue4995); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace370);
 
 
@@ -21316,7 +21355,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(244); }
 
 			DebugLocation(532, 65);
-			PushFollow(Follow._assignmentExpression_in_propertyNameAndValue4994);
+			PushFollow(Follow._assignmentExpression_in_propertyNameAndValue5000);
 			assignment=assignmentExpression();
 			PopFollow();
 			if (state.failed) return retval;
@@ -21639,15 +21678,15 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				root_0 = (CommonTree)adaptor.Nil();
 
 				DebugLocation(552, 19);
-				IMPORT_START373=(CommonToken)Match(input,IMPORT_START,Follow._IMPORT_START_in_importedNotation5114); if (state.failed) return retval;
+				IMPORT_START373=(CommonToken)Match(input,IMPORT_START,Follow._IMPORT_START_in_importedNotation5120); if (state.failed) return retval;
 				DebugLocation(552, 21);
-				PushFollow(Follow._importedTypeName_in_importedNotation5117);
+				PushFollow(Follow._importedTypeName_in_importedNotation5123);
 				importedTypeName374=importedTypeName();
 				PopFollow();
 				if (state.failed) return retval;
 				if ( state.backtracking == 0 ) adaptor.AddChild(root_0, importedTypeName374.Tree);
 				DebugLocation(552, 41);
-				char_literal375=(CommonToken)Match(input,154,Follow._154_in_importedNotation5119); if (state.failed) return retval;
+				char_literal375=(CommonToken)Match(input,154,Follow._154_in_importedNotation5125); if (state.failed) return retval;
 
 				}
 				break;
@@ -21656,25 +21695,25 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:553:7: IMPORT_START type= importedTypeName TYPE_SEPERATOR ident= Identifier '}'
 				{
 				DebugLocation(553, 7);
-				IMPORT_START376=(CommonToken)Match(input,IMPORT_START,Follow._IMPORT_START_in_importedNotation5128); if (state.failed) return retval; 
+				IMPORT_START376=(CommonToken)Match(input,IMPORT_START,Follow._IMPORT_START_in_importedNotation5134); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_IMPORT_START.Add(IMPORT_START376);
 
 				DebugLocation(553, 24);
-				PushFollow(Follow._importedTypeName_in_importedNotation5132);
+				PushFollow(Follow._importedTypeName_in_importedNotation5138);
 				type=importedTypeName();
 				PopFollow();
 				if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_importedTypeName.Add(type.Tree);
 				DebugLocation(553, 42);
-				TYPE_SEPERATOR377=(CommonToken)Match(input,TYPE_SEPERATOR,Follow._TYPE_SEPERATOR_in_importedNotation5134); if (state.failed) return retval; 
+				TYPE_SEPERATOR377=(CommonToken)Match(input,TYPE_SEPERATOR,Follow._TYPE_SEPERATOR_in_importedNotation5140); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_TYPE_SEPERATOR.Add(TYPE_SEPERATOR377);
 
 				DebugLocation(553, 62);
-				ident=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedNotation5138); if (state.failed) return retval; 
+				ident=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedNotation5144); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_Identifier.Add(ident);
 
 				DebugLocation(553, 74);
-				char_literal378=(CommonToken)Match(input,154,Follow._154_in_importedNotation5140); if (state.failed) return retval; 
+				char_literal378=(CommonToken)Match(input,154,Follow._154_in_importedNotation5146); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_154.Add(char_literal378);
 
 
@@ -21724,31 +21763,31 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:555:7: IMPORT_START type= importedTypeName TYPE_SEPERATOR ident= Identifier args= importedMethodArguments '}'
 				{
 				DebugLocation(555, 7);
-				IMPORT_START379=(CommonToken)Match(input,IMPORT_START,Follow._IMPORT_START_in_importedNotation5168); if (state.failed) return retval; 
+				IMPORT_START379=(CommonToken)Match(input,IMPORT_START,Follow._IMPORT_START_in_importedNotation5174); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_IMPORT_START.Add(IMPORT_START379);
 
 				DebugLocation(555, 24);
-				PushFollow(Follow._importedTypeName_in_importedNotation5172);
+				PushFollow(Follow._importedTypeName_in_importedNotation5178);
 				type=importedTypeName();
 				PopFollow();
 				if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_importedTypeName.Add(type.Tree);
 				DebugLocation(555, 42);
-				TYPE_SEPERATOR380=(CommonToken)Match(input,TYPE_SEPERATOR,Follow._TYPE_SEPERATOR_in_importedNotation5174); if (state.failed) return retval; 
+				TYPE_SEPERATOR380=(CommonToken)Match(input,TYPE_SEPERATOR,Follow._TYPE_SEPERATOR_in_importedNotation5180); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_TYPE_SEPERATOR.Add(TYPE_SEPERATOR380);
 
 				DebugLocation(555, 62);
-				ident=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedNotation5178); if (state.failed) return retval; 
+				ident=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedNotation5184); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_Identifier.Add(ident);
 
 				DebugLocation(555, 78);
-				PushFollow(Follow._importedMethodArguments_in_importedNotation5182);
+				PushFollow(Follow._importedMethodArguments_in_importedNotation5188);
 				args=importedMethodArguments();
 				PopFollow();
 				if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_importedMethodArguments.Add(args.Tree);
 				DebugLocation(555, 103);
-				char_literal381=(CommonToken)Match(input,154,Follow._154_in_importedNotation5184); if (state.failed) return retval; 
+				char_literal381=(CommonToken)Match(input,154,Follow._154_in_importedNotation5190); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_154.Add(char_literal381);
 
 
@@ -21881,7 +21920,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:560:7: '(' ( ( SkipSpace )* importedTypeName ( ( SkipSpace )* ',' ( SkipSpace )* importedTypeName )* )? ( SkipSpace )* ')'
 			{
 			DebugLocation(560, 7);
-			char_literal382=(CommonToken)Match(input,136,Follow._136_in_importedMethodArguments5224); if (state.failed) return retval; 
+			char_literal382=(CommonToken)Match(input,136,Follow._136_in_importedMethodArguments5230); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_136.Add(char_literal382);
 
 			DebugLocation(560, 11);
@@ -21928,7 +21967,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						// JavaScript.g3:560:12: SkipSpace
 						{
 						DebugLocation(560, 12);
-						SkipSpace383=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_importedMethodArguments5227); if (state.failed) return retval; 
+						SkipSpace383=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_importedMethodArguments5233); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace383);
 
 
@@ -21946,7 +21985,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				} finally { DebugExitSubRule(246); }
 
 				DebugLocation(560, 23);
-				PushFollow(Follow._importedTypeName_in_importedMethodArguments5230);
+				PushFollow(Follow._importedTypeName_in_importedMethodArguments5236);
 				importedTypeName384=importedTypeName();
 				PopFollow();
 				if (state.failed) return retval;
@@ -21997,7 +22036,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 								// JavaScript.g3:560:41: SkipSpace
 								{
 								DebugLocation(560, 41);
-								SkipSpace385=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_importedMethodArguments5233); if (state.failed) return retval; 
+								SkipSpace385=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_importedMethodArguments5239); if (state.failed) return retval;
 								if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace385);
 
 
@@ -22015,7 +22054,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						} finally { DebugExitSubRule(247); }
 
 						DebugLocation(560, 52);
-						char_literal386=(CommonToken)Match(input,COMMA,Follow._COMMA_in_importedMethodArguments5236); if (state.failed) return retval; 
+						char_literal386=(CommonToken)Match(input,COMMA,Follow._COMMA_in_importedMethodArguments5242); if (state.failed) return retval;
 						if ( state.backtracking == 0 ) stream_COMMA.Add(char_literal386);
 
 						DebugLocation(560, 56);
@@ -22041,7 +22080,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 								// JavaScript.g3:560:56: SkipSpace
 								{
 								DebugLocation(560, 56);
-								SkipSpace387=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_importedMethodArguments5238); if (state.failed) return retval; 
+								SkipSpace387=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_importedMethodArguments5244); if (state.failed) return retval;
 								if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace387);
 
 
@@ -22059,7 +22098,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 						} finally { DebugExitSubRule(248); }
 
 						DebugLocation(560, 67);
-						PushFollow(Follow._importedTypeName_in_importedMethodArguments5241);
+						PushFollow(Follow._importedTypeName_in_importedMethodArguments5247);
 						importedTypeName388=importedTypeName();
 						PopFollow();
 						if (state.failed) return retval;
@@ -22108,7 +22147,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:560:88: SkipSpace
 					{
 					DebugLocation(560, 88);
-					SkipSpace389=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_importedMethodArguments5247); if (state.failed) return retval; 
+					SkipSpace389=(CommonToken)Match(input,SkipSpace,Follow._SkipSpace_in_importedMethodArguments5253); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_SkipSpace.Add(SkipSpace389);
 
 
@@ -22126,7 +22165,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(251); }
 
 			DebugLocation(560, 99);
-			char_literal390=(CommonToken)Match(input,137,Follow._137_in_importedMethodArguments5250); if (state.failed) return retval; 
+			char_literal390=(CommonToken)Match(input,137,Follow._137_in_importedMethodArguments5256); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_137.Add(char_literal390);
 
 
@@ -22284,21 +22323,21 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:565:7: '[' assem= importedTypeNamePart ']' type= importedTypeNamePart
 				{
 				DebugLocation(565, 7);
-				char_literal391=(CommonToken)Match(input,141,Follow._141_in_importedTypeName5284); if (state.failed) return retval; 
+				char_literal391=(CommonToken)Match(input,141,Follow._141_in_importedTypeName5290); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_141.Add(char_literal391);
 
 				DebugLocation(565, 16);
-				PushFollow(Follow._importedTypeNamePart_in_importedTypeName5288);
+				PushFollow(Follow._importedTypeNamePart_in_importedTypeName5294);
 				assem=importedTypeNamePart();
 				PopFollow();
 				if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_importedTypeNamePart.Add(assem.Tree);
 				DebugLocation(565, 38);
-				char_literal392=(CommonToken)Match(input,142,Follow._142_in_importedTypeName5290); if (state.failed) return retval; 
+				char_literal392=(CommonToken)Match(input,142,Follow._142_in_importedTypeName5296); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_142.Add(char_literal392);
 
 				DebugLocation(565, 46);
-				PushFollow(Follow._importedTypeNamePart_in_importedTypeName5294);
+				PushFollow(Follow._importedTypeNamePart_in_importedTypeName5300);
 				type=importedTypeNamePart();
 				PopFollow();
 				if (state.failed) return retval;
@@ -22350,7 +22389,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:566:7: Identifier
 				{
 				DebugLocation(566, 7);
-				Identifier393=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedTypeName5314); if (state.failed) return retval; 
+				Identifier393=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedTypeName5320); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_Identifier.Add(Identifier393);
 
 
@@ -22396,7 +22435,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:567:7: GenericSignature
 				{
 				DebugLocation(567, 7);
-				GenericSignature394=(CommonToken)Match(input,GenericSignature,Follow._GenericSignature_in_importedTypeName5330); if (state.failed) return retval; 
+				GenericSignature394=(CommonToken)Match(input,GenericSignature,Follow._GenericSignature_in_importedTypeName5336); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_GenericSignature.Add(GenericSignature394);
 
 
@@ -22510,7 +22549,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:571:7: Identifier ( '.' Identifier )*
 			{
 			DebugLocation(571, 7);
-			Identifier395=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedAssemblyNamePart5355); if (state.failed) return retval; 
+			Identifier395=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedAssemblyNamePart5361); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_Identifier.Add(Identifier395);
 
 			DebugLocation(571, 18);
@@ -22536,11 +22575,11 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:571:19: '.' Identifier
 					{
 					DebugLocation(571, 19);
-					char_literal396=(CommonToken)Match(input,138,Follow._138_in_importedAssemblyNamePart5358); if (state.failed) return retval; 
+					char_literal396=(CommonToken)Match(input,138,Follow._138_in_importedAssemblyNamePart5364); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_138.Add(char_literal396);
 
 					DebugLocation(571, 23);
-					Identifier397=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedAssemblyNamePart5360); if (state.failed) return retval; 
+					Identifier397=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedAssemblyNamePart5366); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_Identifier.Add(Identifier397);
 
 
@@ -22678,7 +22717,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:576:7: Identifier ( '.' Identifier )* ( '.' TypeNameIdentifier )?
 			{
 			DebugLocation(576, 7);
-			Identifier398=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedTypeNamePart5396); if (state.failed) return retval; 
+			Identifier398=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedTypeNamePart5402); if (state.failed) return retval;
 			if ( state.backtracking == 0 ) stream_Identifier.Add(Identifier398);
 
 			DebugLocation(576, 18);
@@ -22711,11 +22750,11 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:576:19: '.' Identifier
 					{
 					DebugLocation(576, 19);
-					char_literal399=(CommonToken)Match(input,138,Follow._138_in_importedTypeNamePart5399); if (state.failed) return retval; 
+					char_literal399=(CommonToken)Match(input,138,Follow._138_in_importedTypeNamePart5405); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_138.Add(char_literal399);
 
 					DebugLocation(576, 23);
-					Identifier400=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedTypeNamePart5401); if (state.failed) return retval; 
+					Identifier400=(CommonToken)Match(input,Identifier,Follow._Identifier_in_importedTypeNamePart5407); if (state.failed) return retval;
 					if ( state.backtracking == 0 ) stream_Identifier.Add(Identifier400);
 
 
@@ -22751,11 +22790,11 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:576:37: '.' TypeNameIdentifier
 				{
 				DebugLocation(576, 37);
-				char_literal401=(CommonToken)Match(input,138,Follow._138_in_importedTypeNamePart5406); if (state.failed) return retval; 
+				char_literal401=(CommonToken)Match(input,138,Follow._138_in_importedTypeNamePart5412); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_138.Add(char_literal401);
 
 				DebugLocation(576, 41);
-				TypeNameIdentifier402=(CommonToken)Match(input,TypeNameIdentifier,Follow._TypeNameIdentifier_in_importedTypeNamePart5408); if (state.failed) return retval; 
+				TypeNameIdentifier402=(CommonToken)Match(input,TypeNameIdentifier,Follow._TypeNameIdentifier_in_importedTypeNamePart5414); if (state.failed) return retval;
 				if ( state.backtracking == 0 ) stream_TypeNameIdentifier.Add(TypeNameIdentifier402);
 
 
@@ -23080,7 +23119,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:164:95: SkipSpace
 					{
 					DebugLocation(164, 95);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred61_JavaScript1204); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred61_JavaScript1210); if (state.failed) return;
 
 					}
 					break;
@@ -23096,7 +23135,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(269); }
 
 			DebugLocation(164, 106);
-			Match(input,146,Follow._146_in_synpred61_JavaScript1207); if (state.failed) return;
+			Match(input,146,Follow._146_in_synpred61_JavaScript1213); if (state.failed) return;
 			DebugLocation(164, 113);
 			// JavaScript.g3:164:113: ( SkipSpace )*
 			try { DebugEnterSubRule(270);
@@ -23120,7 +23159,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:164:113: SkipSpace
 					{
 					DebugLocation(164, 113);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred61_JavaScript1209); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred61_JavaScript1215); if (state.failed) return;
 
 					}
 					break;
@@ -23136,7 +23175,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(270); }
 
 			DebugLocation(164, 127);
-			PushFollow(Follow._statement_in_synpred61_JavaScript1214);
+			PushFollow(Follow._statement_in_synpred61_JavaScript1220);
 			els=statement();
 			PopFollow();
 			if (state.failed) return;
@@ -23169,7 +23208,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:171:7: forStatement
 			{
 			DebugLocation(171, 7);
-			PushFollow(Follow._forStatement_in_synpred64_JavaScript1273);
+			PushFollow(Follow._forStatement_in_synpred64_JavaScript1279);
 			forStatement();
 			PopFollow();
 			if (state.failed) return;
@@ -23202,7 +23241,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:186:28: SkipSpace
 			{
 			DebugLocation(186, 28);
-			Match(input,SkipSpace,Follow._SkipSpace_in_synpred74_JavaScript1431); if (state.failed) return;
+			Match(input,SkipSpace,Follow._SkipSpace_in_synpred74_JavaScript1437); if (state.failed) return;
 
 			}
 
@@ -23232,7 +23271,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:186:93: SkipSpace
 			{
 			DebugLocation(186, 93);
-			Match(input,SkipSpace,Follow._SkipSpace_in_synpred77_JavaScript1448); if (state.failed) return;
+			Match(input,SkipSpace,Follow._SkipSpace_in_synpred77_JavaScript1454); if (state.failed) return;
 
 			}
 
@@ -23262,7 +23301,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:186:148: SkipSpace
 			{
 			DebugLocation(186, 148);
-			Match(input,SkipSpace,Follow._SkipSpace_in_synpred80_JavaScript1465); if (state.failed) return;
+			Match(input,SkipSpace,Follow._SkipSpace_in_synpred80_JavaScript1471); if (state.failed) return;
 
 			}
 
@@ -23292,7 +23331,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:237:62: SkipSpace
 			{
 			DebugLocation(237, 53);
-			Match(input,SkipSpace,Follow._SkipSpace_in_synpred121_JavaScript1972); if (state.failed) return;
+			Match(input,SkipSpace,Follow._SkipSpace_in_synpred121_JavaScript1978); if (state.failed) return;
 
 			}
 
@@ -23322,7 +23361,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:241:42: SkipSpace
 			{
 			DebugLocation(241, 33);
-			Match(input,SkipSpace,Follow._SkipSpace_in_synpred124_JavaScript2002); if (state.failed) return;
+			Match(input,SkipSpace,Follow._SkipSpace_in_synpred124_JavaScript2008); if (state.failed) return;
 
 			}
 
@@ -23352,7 +23391,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:276:7: conditionalExpression
 			{
 			DebugLocation(276, 7);
-			PushFollow(Follow._conditionalExpression_in_synpred144_JavaScript2330);
+			PushFollow(Follow._conditionalExpression_in_synpred144_JavaScript2336);
 			conditionalExpression();
 			PopFollow();
 			if (state.failed) return;
@@ -23385,7 +23424,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:282:7: conditionalExpressionNoIn
 			{
 			DebugLocation(282, 7);
-			PushFollow(Follow._conditionalExpressionNoIn_in_synpred147_JavaScript2394);
+			PushFollow(Follow._conditionalExpressionNoIn_in_synpred147_JavaScript2400);
 			conditionalExpressionNoIn();
 			PopFollow();
 			if (state.failed) return;
@@ -23418,7 +23457,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:303:7: callExpression
 			{
 			DebugLocation(303, 7);
-			PushFollow(Follow._callExpression_in_synpred161_JavaScript2563);
+			PushFollow(Follow._callExpression_in_synpred161_JavaScript2569);
 			callExpression();
 			PopFollow();
 			if (state.failed) return;
@@ -23451,7 +23490,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:308:7: memberExpression
 			{
 			DebugLocation(308, 7);
-			PushFollow(Follow._memberExpression_in_synpred162_JavaScript2588);
+			PushFollow(Follow._memberExpression_in_synpred162_JavaScript2594);
 			memberExpression();
 			PopFollow();
 			if (state.failed) return;
@@ -23488,7 +23527,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:367:7: cond= logicalORExpression ( SkipSpace )* '?' ( SkipSpace )* tV= assignmentExpression ( SkipSpace )* ':' ( SkipSpace )* fV= assignmentExpression
 			{
 			DebugLocation(367, 11);
-			PushFollow(Follow._logicalORExpression_in_synpred191_JavaScript3108);
+			PushFollow(Follow._logicalORExpression_in_synpred191_JavaScript3114);
 			cond=logicalORExpression();
 			PopFollow();
 			if (state.failed) return;
@@ -23515,7 +23554,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:367:32: SkipSpace
 					{
 					DebugLocation(367, 32);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred191_JavaScript3110); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred191_JavaScript3116); if (state.failed) return;
 
 					}
 					break;
@@ -23531,7 +23570,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(292); }
 
 			DebugLocation(367, 43);
-			Match(input,140,Follow._140_in_synpred191_JavaScript3113); if (state.failed) return;
+			Match(input,140,Follow._140_in_synpred191_JavaScript3119); if (state.failed) return;
 			DebugLocation(367, 47);
 			// JavaScript.g3:367:47: ( SkipSpace )*
 			try { DebugEnterSubRule(293);
@@ -23555,7 +23594,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:367:47: SkipSpace
 					{
 					DebugLocation(367, 47);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred191_JavaScript3115); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred191_JavaScript3121); if (state.failed) return;
 
 					}
 					break;
@@ -23571,7 +23610,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(293); }
 
 			DebugLocation(367, 60);
-			PushFollow(Follow._assignmentExpression_in_synpred191_JavaScript3120);
+			PushFollow(Follow._assignmentExpression_in_synpred191_JavaScript3126);
 			tV=assignmentExpression();
 			PopFollow();
 			if (state.failed) return;
@@ -23598,7 +23637,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:367:82: SkipSpace
 					{
 					DebugLocation(367, 82);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred191_JavaScript3122); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred191_JavaScript3128); if (state.failed) return;
 
 					}
 					break;
@@ -23614,7 +23653,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(294); }
 
 			DebugLocation(367, 93);
-			Match(input,139,Follow._139_in_synpred191_JavaScript3125); if (state.failed) return;
+			Match(input,139,Follow._139_in_synpred191_JavaScript3131); if (state.failed) return;
 			DebugLocation(367, 97);
 			// JavaScript.g3:367:97: ( SkipSpace )*
 			try { DebugEnterSubRule(295);
@@ -23638,7 +23677,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:367:97: SkipSpace
 					{
 					DebugLocation(367, 97);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred191_JavaScript3127); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred191_JavaScript3133); if (state.failed) return;
 
 					}
 					break;
@@ -23654,7 +23693,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(295); }
 
 			DebugLocation(367, 110);
-			PushFollow(Follow._assignmentExpression_in_synpred191_JavaScript3132);
+			PushFollow(Follow._assignmentExpression_in_synpred191_JavaScript3138);
 			fV=assignmentExpression();
 			PopFollow();
 			if (state.failed) return;
@@ -23691,7 +23730,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:373:7: cond= logicalORExpressionNoIn ( SkipSpace )* '?' ( SkipSpace )* tV= assignmentExpressionNoIn ( SkipSpace )* ':' ( SkipSpace )* fV= assignmentExpressionNoIn
 			{
 			DebugLocation(373, 11);
-			PushFollow(Follow._logicalORExpressionNoIn_in_synpred196_JavaScript3182);
+			PushFollow(Follow._logicalORExpressionNoIn_in_synpred196_JavaScript3188);
 			cond=logicalORExpressionNoIn();
 			PopFollow();
 			if (state.failed) return;
@@ -23718,7 +23757,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:373:36: SkipSpace
 					{
 					DebugLocation(373, 36);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred196_JavaScript3184); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred196_JavaScript3190); if (state.failed) return;
 
 					}
 					break;
@@ -23734,7 +23773,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(296); }
 
 			DebugLocation(373, 47);
-			Match(input,140,Follow._140_in_synpred196_JavaScript3187); if (state.failed) return;
+			Match(input,140,Follow._140_in_synpred196_JavaScript3193); if (state.failed) return;
 			DebugLocation(373, 51);
 			// JavaScript.g3:373:51: ( SkipSpace )*
 			try { DebugEnterSubRule(297);
@@ -23758,7 +23797,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:373:51: SkipSpace
 					{
 					DebugLocation(373, 51);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred196_JavaScript3189); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred196_JavaScript3195); if (state.failed) return;
 
 					}
 					break;
@@ -23774,7 +23813,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(297); }
 
 			DebugLocation(373, 64);
-			PushFollow(Follow._assignmentExpressionNoIn_in_synpred196_JavaScript3194);
+			PushFollow(Follow._assignmentExpressionNoIn_in_synpred196_JavaScript3200);
 			tV=assignmentExpressionNoIn();
 			PopFollow();
 			if (state.failed) return;
@@ -23801,7 +23840,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:373:90: SkipSpace
 					{
 					DebugLocation(373, 90);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred196_JavaScript3196); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred196_JavaScript3202); if (state.failed) return;
 
 					}
 					break;
@@ -23817,7 +23856,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(298); }
 
 			DebugLocation(373, 101);
-			Match(input,139,Follow._139_in_synpred196_JavaScript3199); if (state.failed) return;
+			Match(input,139,Follow._139_in_synpred196_JavaScript3205); if (state.failed) return;
 			DebugLocation(373, 105);
 			// JavaScript.g3:373:105: ( SkipSpace )*
 			try { DebugEnterSubRule(299);
@@ -23841,7 +23880,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 					// JavaScript.g3:373:105: SkipSpace
 					{
 					DebugLocation(373, 105);
-					Match(input,SkipSpace,Follow._SkipSpace_in_synpred196_JavaScript3201); if (state.failed) return;
+					Match(input,SkipSpace,Follow._SkipSpace_in_synpred196_JavaScript3207); if (state.failed) return;
 
 					}
 					break;
@@ -23857,7 +23896,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			} finally { DebugExitSubRule(299); }
 
 			DebugLocation(373, 118);
-			PushFollow(Follow._assignmentExpressionNoIn_in_synpred196_JavaScript3206);
+			PushFollow(Follow._assignmentExpressionNoIn_in_synpred196_JavaScript3212);
 			fV=assignmentExpressionNoIn();
 			PopFollow();
 			if (state.failed) return;
@@ -23893,7 +23932,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:498:7: leftHandSideExpression (op1= PLUS_INC |op2= MINUS_INC )
 			{
 			DebugLocation(498, 7);
-			PushFollow(Follow._leftHandSideExpression_in_synpred277_JavaScript4667);
+			PushFollow(Follow._leftHandSideExpression_in_synpred277_JavaScript4673);
 			leftHandSideExpression();
 			PopFollow();
 			if (state.failed) return;
@@ -23928,7 +23967,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:498:31: op1= PLUS_INC
 				{
 				DebugLocation(498, 34);
-				op1=(CommonToken)Match(input,PLUS_INC,Follow._PLUS_INC_in_synpred277_JavaScript4672); if (state.failed) return;
+				op1=(CommonToken)Match(input,PLUS_INC,Follow._PLUS_INC_in_synpred277_JavaScript4678); if (state.failed) return;
 
 				}
 				break;
@@ -23937,7 +23976,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 				// JavaScript.g3:498:46: op2= MINUS_INC
 				{
 				DebugLocation(498, 49);
-				op2=(CommonToken)Match(input,MINUS_INC,Follow._MINUS_INC_in_synpred277_JavaScript4678); if (state.failed) return;
+				op2=(CommonToken)Match(input,MINUS_INC,Follow._MINUS_INC_in_synpred277_JavaScript4684); if (state.failed) return;
 
 				}
 				break;
@@ -23974,7 +24013,7 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 			// JavaScript.g3:516:11: SkipSpace
 			{
 			DebugLocation(516, 11);
-			Match(input,SkipSpace,Follow._SkipSpace_in_synpred286_JavaScript4818); if (state.failed) return;
+			Match(input,SkipSpace,Follow._SkipSpace_in_synpred286_JavaScript4824); if (state.failed) return;
 
 			}
 
@@ -28783,480 +28822,480 @@ public partial class JavaScriptParser : Antlr.Runtime.Parser
 		public static readonly BitSet _SEMI_in_emptyStatement1120 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _expression_in_expressionStatement1153 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
 		public static readonly BitSet _SkipSpace_in_expressionStatement1155 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SEMI_in_expressionStatement1159 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _149_in_ifStatement1177 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_ifStatement1179 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _136_in_ifStatement1182 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_ifStatement1184 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_ifStatement1189 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_ifStatement1191 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_ifStatement1194 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_ifStatement1196 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statement_in_ifStatement1201 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x40000UL});
-		public static readonly BitSet _SkipSpace_in_ifStatement1204 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x40000UL});
-		public static readonly BitSet _146_in_ifStatement1207 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_ifStatement1209 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statement_in_ifStatement1214 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _doWhileStatement_in_iterationStatement1257 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _whileStatement_in_iterationStatement1265 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _forStatement_in_iterationStatement1273 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _forInStatement_in_iterationStatement1281 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _145_in_doWhileStatement1298 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_doWhileStatement1300 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statement_in_doWhileStatement1305 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800000UL});
-		public static readonly BitSet _SkipSpace_in_doWhileStatement1307 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800000UL});
-		public static readonly BitSet _151_in_doWhileStatement1310 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_doWhileStatement1312 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _136_in_doWhileStatement1315 = new BitSet(new ulong[]{0x8080020044081000UL,0x4180080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_doWhileStatement1319 = new BitSet(new ulong[]{0x0UL,0x0UL,0x200UL});
-		public static readonly BitSet _137_in_doWhileStatement1321 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SkipSpace_in_doWhileStatement1323 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SEMI_in_doWhileStatement1326 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _151_in_whileStatement1363 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_whileStatement1365 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _136_in_whileStatement1368 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_whileStatement1370 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_whileStatement1375 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_whileStatement1377 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_whileStatement1380 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_whileStatement1382 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statement_in_whileStatement1387 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _147_in_forStatement1424 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_forStatement1426 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _136_in_forStatement1429 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0180054C8280UL,0x2102130UL});
-		public static readonly BitSet _SkipSpace_in_forStatement1431 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0180054C8280UL,0x2102130UL});
-		public static readonly BitSet _forStatementInitialiserPart_in_forStatement1437 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SkipSpace_in_forStatement1441 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SEMI_in_forStatement1446 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0180054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_forStatement1448 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0180054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_forStatement1454 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SkipSpace_in_forStatement1458 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SEMI_in_forStatement1463 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102320UL});
-		public static readonly BitSet _SkipSpace_in_forStatement1465 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102320UL});
-		public static readonly BitSet _expression_in_forStatement1471 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_forStatement1475 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_forStatement1478 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_forStatement1480 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statement_in_forStatement1485 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _expressionNoIn_in_forStatementInitialiserPart1538 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _VAR_in_forStatementInitialiserPart1546 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_forStatementInitialiserPart1549 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _variableDeclarationListNoIn_in_forStatementInitialiserPart1553 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _147_in_forInStatement1570 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_forInStatement1572 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _136_in_forInStatement1575 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102110UL});
-		public static readonly BitSet _SkipSpace_in_forInStatement1577 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102110UL});
-		public static readonly BitSet _forInStatementInitialiserPart_in_forInStatement1580 = new BitSet(new ulong[]{0x100000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_forInStatement1582 = new BitSet(new ulong[]{0x100000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _IN_in_forInStatement1585 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_forInStatement1587 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_forInStatement1590 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_forInStatement1592 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_forInStatement1595 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_forInStatement1597 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statement_in_forInStatement1600 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _leftHandSideExpression_in_forInStatementInitialiserPart1637 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _VAR_in_forInStatementInitialiserPart1645 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_forInStatementInitialiserPart1647 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _variableDeclarationNoIn_in_forInStatementInitialiserPart1651 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _CONTINUE_in_continueStatement1668 = new BitSet(new ulong[]{0x8000000000000000UL,0x4010000000000UL});
-		public static readonly BitSet _Identifier_in_continueStatement1671 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SkipSpace_in_continueStatement1674 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SEMI_in_continueStatement1678 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _BREAK_in_breakStatement1696 = new BitSet(new ulong[]{0x8000000000000000UL,0x4010000000000UL});
-		public static readonly BitSet _Identifier_in_breakStatement1699 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SkipSpace_in_breakStatement1702 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SEMI_in_breakStatement1706 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _RETURN_in_returnStatement1724 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_returnStatement1726 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_returnStatement1731 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SkipSpace_in_returnStatement1733 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SEMI_in_returnStatement1736 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _RETURN_in_returnStatement1761 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SkipSpace_in_returnStatement1763 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SEMI_in_returnStatement1766 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _152_in_withStatement1797 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_withStatement1799 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _136_in_withStatement1803 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_withStatement1805 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_withStatement1809 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_withStatement1811 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_withStatement1815 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_withStatement1817 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statement_in_withStatement1821 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _Identifier_in_labelledStatement1838 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _SkipSpace_in_labelledStatement1840 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _139_in_labelledStatement1844 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_labelledStatement1846 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statement_in_labelledStatement1850 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _150_in_switchStatement1867 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_switchStatement1869 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _136_in_switchStatement1873 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_switchStatement1875 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_switchStatement1879 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_switchStatement1881 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_switchStatement1885 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
-		public static readonly BitSet _SkipSpace_in_switchStatement1887 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
-		public static readonly BitSet _caseBlock_in_switchStatement1891 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _153_in_caseBlock1908 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4018000UL});
-		public static readonly BitSet _SkipSpace_in_caseBlock1911 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x8000UL});
-		public static readonly BitSet _caseClause_in_caseBlock1915 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4018000UL});
-		public static readonly BitSet _SkipSpace_in_caseBlock1920 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x10000UL});
-		public static readonly BitSet _defaultClause_in_caseBlock1924 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4008000UL});
-		public static readonly BitSet _SkipSpace_in_caseBlock1927 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x8000UL});
-		public static readonly BitSet _caseClause_in_caseBlock1931 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4008000UL});
-		public static readonly BitSet _SkipSpace_in_caseBlock1937 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000000UL});
-		public static readonly BitSet _154_in_caseBlock1941 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _143_in_caseClause1958 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_caseClause1960 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_caseClause1964 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _SkipSpace_in_caseClause1966 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _139_in_caseClause1970 = new BitSet(new ulong[]{0x80800200448C1002UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_caseClause1972 = new BitSet(new ulong[]{0x80800200448C1002UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statementList_in_caseClause1976 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _144_in_defaultClause1994 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _SkipSpace_in_defaultClause1996 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _139_in_defaultClause2000 = new BitSet(new ulong[]{0x80800200448C1002UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_defaultClause2002 = new BitSet(new ulong[]{0x80800200448C1002UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statementList_in_defaultClause2006 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _THROW_in_throwStatement2024 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_throwStatement2026 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_throwStatement2029 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SkipSpace_in_throwStatement2031 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
-		public static readonly BitSet _SEMI_in_throwStatement2034 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _TRY_in_tryStatement2067 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
-		public static readonly BitSet _SkipSpace_in_tryStatement2069 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
-		public static readonly BitSet _statementBlock_in_tryStatement2074 = new BitSet(new ulong[]{0x40000100000UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_tryStatement2076 = new BitSet(new ulong[]{0x40000100000UL,0x4000000000000UL});
-		public static readonly BitSet _finallyClause_in_tryStatement2082 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _catchClause_in_tryStatement2088 = new BitSet(new ulong[]{0x40000000002UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_tryStatement2091 = new BitSet(new ulong[]{0x40000000000UL,0x4000000000000UL});
-		public static readonly BitSet _finallyClause_in_tryStatement2096 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _CATCH_in_catchClause2141 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_catchClause2143 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _136_in_catchClause2146 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_catchClause2148 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _Identifier_in_catchClause2153 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_catchClause2155 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_catchClause2158 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
-		public static readonly BitSet _SkipSpace_in_catchClause2160 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
-		public static readonly BitSet _statementBlock_in_catchClause2165 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _FINALLY_in_finallyClause2202 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
-		public static readonly BitSet _SkipSpace_in_finallyClause2204 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
-		public static readonly BitSet _statementBlock_in_finallyClause2209 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _assignmentExpression_in_expression2244 = new BitSet(new ulong[]{0x200002UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_expression2247 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
-		public static readonly BitSet _COMMA_in_expression2250 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_expression2252 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_expression2255 = new BitSet(new ulong[]{0x200002UL,0x4000000000000UL});
-		public static readonly BitSet _assignmentExpressionNoIn_in_expressionNoIn2287 = new BitSet(new ulong[]{0x200002UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_expressionNoIn2290 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
-		public static readonly BitSet _COMMA_in_expressionNoIn2293 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_expressionNoIn2295 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpressionNoIn_in_expressionNoIn2298 = new BitSet(new ulong[]{0x200002UL,0x4000000000000UL});
-		public static readonly BitSet _conditionalExpression_in_assignmentExpression2330 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _leftHandSideExpression_in_assignmentExpression2340 = new BitSet(new ulong[]{0x10014900UL,0x4004140002002900UL});
-		public static readonly BitSet _SkipSpace_in_assignmentExpression2342 = new BitSet(new ulong[]{0x10014900UL,0x4004140002002900UL});
-		public static readonly BitSet _assignmentOperator_in_assignmentExpression2347 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_assignmentExpression2349 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_assignmentExpression2354 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _conditionalExpressionNoIn_in_assignmentExpressionNoIn2394 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _leftHandSideExpression_in_assignmentExpressionNoIn2404 = new BitSet(new ulong[]{0x10014900UL,0x4004140002002900UL});
-		public static readonly BitSet _SkipSpace_in_assignmentExpressionNoIn2406 = new BitSet(new ulong[]{0x10014900UL,0x4004140002002900UL});
-		public static readonly BitSet _assignmentOperator_in_assignmentExpressionNoIn2411 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_assignmentExpressionNoIn2413 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpressionNoIn_in_assignmentExpressionNoIn2418 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _set_in_assignmentOperator2456 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _callExpression_in_leftHandSideExpression2563 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _newExpression_in_leftHandSideExpression2571 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _memberExpression_in_newExpression2588 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _NEW_in_newExpression2596 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102100UL});
-		public static readonly BitSet _SkipSpace_in_newExpression2598 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102100UL});
-		public static readonly BitSet _newExpression_in_newExpression2602 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _memberExpressionLHS_in_memberExpression2622 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x2400UL});
-		public static readonly BitSet _SkipSpace_in_memberExpression2639 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2400UL});
-		public static readonly BitSet _memberExpressionSuffix_in_memberExpression2644 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x2400UL});
-		public static readonly BitSet _primaryExpression_in_memberExpressionLHS2676 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _functionExpression_in_memberExpressionLHS2684 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _newObjectExpression_in_memberExpressionLHS2692 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _NEW_in_newObjectExpression2709 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102100UL});
-		public static readonly BitSet _SkipSpace_in_newObjectExpression2711 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102100UL});
-		public static readonly BitSet _memberExpression_in_newObjectExpression2716 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_newObjectExpression2718 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _arguments_in_newObjectExpression2723 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _indexSuffix_in_memberExpressionSuffix2760 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _propertyReferenceSuffix_in_memberExpressionSuffix2768 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _methodCallExpression_in_callExpression2788 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x2500UL});
-		public static readonly BitSet _SkipSpace_in_callExpression2805 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2500UL});
-		public static readonly BitSet _callExpressionSuffix_in_callExpression2810 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x2500UL});
-		public static readonly BitSet _memberExpression_in_methodCallExpression2846 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _SkipSpace_in_methodCallExpression2848 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
-		public static readonly BitSet _arguments_in_methodCallExpression2853 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _arguments_in_callExpressionSuffix2890 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _indexSuffix_in_callExpressionSuffix2898 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _propertyReferenceSuffix_in_callExpressionSuffix2906 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _136_in_arguments2923 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102320UL});
-		public static readonly BitSet _SkipSpace_in_arguments2926 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_arguments2929 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_arguments2932 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
-		public static readonly BitSet _COMMA_in_arguments2935 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_arguments2937 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_arguments2940 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_arguments2946 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_arguments2949 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _141_in_indexSuffix2983 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_indexSuffix2985 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_indexSuffix2990 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000UL});
-		public static readonly BitSet _SkipSpace_in_indexSuffix2992 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000UL});
-		public static readonly BitSet _142_in_indexSuffix2995 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _138_in_propertyReferenceSuffix3033 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_propertyReferenceSuffix3035 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _Identifier_in_propertyReferenceSuffix3040 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _138_in_propertyReferenceSuffix3065 = new BitSet(new ulong[]{0x80000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_propertyReferenceSuffix3067 = new BitSet(new ulong[]{0x80000000000000UL,0x4000000000000UL});
-		public static readonly BitSet _importedNotation_in_propertyReferenceSuffix3072 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _logicalORExpression_in_conditionalExpression3108 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
-		public static readonly BitSet _SkipSpace_in_conditionalExpression3110 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
-		public static readonly BitSet _140_in_conditionalExpression3113 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_conditionalExpression3115 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_conditionalExpression3120 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _SkipSpace_in_conditionalExpression3122 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _139_in_conditionalExpression3125 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_conditionalExpression3127 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_conditionalExpression3132 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _logicalORExpression_in_conditionalExpression3163 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _logicalORExpressionNoIn_in_conditionalExpressionNoIn3182 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
-		public static readonly BitSet _SkipSpace_in_conditionalExpressionNoIn3184 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
-		public static readonly BitSet _140_in_conditionalExpressionNoIn3187 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_conditionalExpressionNoIn3189 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpressionNoIn_in_conditionalExpressionNoIn3194 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _SkipSpace_in_conditionalExpressionNoIn3196 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _139_in_conditionalExpressionNoIn3199 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_conditionalExpressionNoIn3201 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpressionNoIn_in_conditionalExpressionNoIn3206 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _logicalORExpressionNoIn_in_conditionalExpressionNoIn3237 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _logicalANDExpression_in_logicalORExpression3257 = new BitSet(new ulong[]{0x2UL,0x4000000800000UL});
-		public static readonly BitSet _SkipSpace_in_logicalORExpression3274 = new BitSet(new ulong[]{0x0UL,0x4000000800000UL});
-		public static readonly BitSet _OR_in_logicalORExpression3279 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_logicalORExpression3281 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _logicalANDExpression_in_logicalORExpression3286 = new BitSet(new ulong[]{0x2UL,0x4000000800000UL});
-		public static readonly BitSet _logicalANDExpressionNoIn_in_logicalORExpressionNoIn3324 = new BitSet(new ulong[]{0x2UL,0x4000000800000UL});
-		public static readonly BitSet _SkipSpace_in_logicalORExpressionNoIn3341 = new BitSet(new ulong[]{0x0UL,0x4000000800000UL});
-		public static readonly BitSet _OR_in_logicalORExpressionNoIn3346 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_logicalORExpressionNoIn3348 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _logicalANDExpressionNoIn_in_logicalORExpressionNoIn3353 = new BitSet(new ulong[]{0x2UL,0x4000000800000UL});
-		public static readonly BitSet _bitwiseORExpression_in_logicalANDExpression3391 = new BitSet(new ulong[]{0x22UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_logicalANDExpression3408 = new BitSet(new ulong[]{0x20UL,0x4000000000000UL});
-		public static readonly BitSet _AND_in_logicalANDExpression3413 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_logicalANDExpression3415 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _bitwiseORExpression_in_logicalANDExpression3420 = new BitSet(new ulong[]{0x22UL,0x4000000000000UL});
-		public static readonly BitSet _bitwiseORExpressionNoIn_in_logicalANDExpressionNoIn3458 = new BitSet(new ulong[]{0x22UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_logicalANDExpressionNoIn3475 = new BitSet(new ulong[]{0x20UL,0x4000000000000UL});
-		public static readonly BitSet _AND_in_logicalANDExpressionNoIn3480 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_logicalANDExpressionNoIn3482 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _bitwiseORExpressionNoIn_in_logicalANDExpressionNoIn3487 = new BitSet(new ulong[]{0x22UL,0x4000000000000UL});
-		public static readonly BitSet _bitwiseXORExpression_in_bitwiseORExpression3525 = new BitSet(new ulong[]{0x2002UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseORExpression3542 = new BitSet(new ulong[]{0x2000UL,0x4000000000000UL});
-		public static readonly BitSet _BIT_OR_in_bitwiseORExpression3547 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseORExpression3549 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _bitwiseXORExpression_in_bitwiseORExpression3554 = new BitSet(new ulong[]{0x2002UL,0x4000000000000UL});
-		public static readonly BitSet _bitwiseXORExpressionNoIn_in_bitwiseORExpressionNoIn3592 = new BitSet(new ulong[]{0x2002UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseORExpressionNoIn3609 = new BitSet(new ulong[]{0x2000UL,0x4000000000000UL});
-		public static readonly BitSet _BIT_OR_in_bitwiseORExpressionNoIn3614 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseORExpressionNoIn3616 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _bitwiseXORExpressionNoIn_in_bitwiseORExpressionNoIn3621 = new BitSet(new ulong[]{0x2002UL,0x4000000000000UL});
-		public static readonly BitSet _bitwiseANDExpression_in_bitwiseXORExpression3659 = new BitSet(new ulong[]{0x8002UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseXORExpression3676 = new BitSet(new ulong[]{0x8000UL,0x4000000000000UL});
-		public static readonly BitSet _BIT_XOR_in_bitwiseXORExpression3681 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseXORExpression3683 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _bitwiseANDExpression_in_bitwiseXORExpression3688 = new BitSet(new ulong[]{0x8002UL,0x4000000000000UL});
-		public static readonly BitSet _bitwiseANDExpressionNoIn_in_bitwiseXORExpressionNoIn3726 = new BitSet(new ulong[]{0x8002UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseXORExpressionNoIn3743 = new BitSet(new ulong[]{0x8000UL,0x4000000000000UL});
-		public static readonly BitSet _BIT_XOR_in_bitwiseXORExpressionNoIn3748 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseXORExpressionNoIn3750 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _bitwiseANDExpressionNoIn_in_bitwiseXORExpressionNoIn3755 = new BitSet(new ulong[]{0x8002UL,0x4000000000000UL});
-		public static readonly BitSet _equalityExpression_in_bitwiseANDExpression3793 = new BitSet(new ulong[]{0x402UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseANDExpression3810 = new BitSet(new ulong[]{0x400UL,0x4000000000000UL});
-		public static readonly BitSet _BIT_AND_in_bitwiseANDExpression3815 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseANDExpression3817 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _equalityExpression_in_bitwiseANDExpression3822 = new BitSet(new ulong[]{0x402UL,0x4000000000000UL});
-		public static readonly BitSet _equalityExpressionNoIn_in_bitwiseANDExpressionNoIn3860 = new BitSet(new ulong[]{0x402UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseANDExpressionNoIn3877 = new BitSet(new ulong[]{0x400UL,0x4000000000000UL});
-		public static readonly BitSet _BIT_AND_in_bitwiseANDExpressionNoIn3882 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_bitwiseANDExpressionNoIn3884 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _equalityExpressionNoIn_in_bitwiseANDExpressionNoIn3889 = new BitSet(new ulong[]{0x402UL,0x4000000000000UL});
-		public static readonly BitSet _relationalExpression_in_equalityExpression3927 = new BitSet(new ulong[]{0x1000000002UL,0x4000240004000UL});
-		public static readonly BitSet _SkipSpace_in_equalityExpression3944 = new BitSet(new ulong[]{0x1000000000UL,0x4000240004000UL});
-		public static readonly BitSet _equalityOperator_in_equalityExpression3949 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_equalityExpression3951 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _relationalExpression_in_equalityExpression3956 = new BitSet(new ulong[]{0x1000000002UL,0x4000240004000UL});
-		public static readonly BitSet _relationalExpressionNoIn_in_equalityExpressionNoIn3994 = new BitSet(new ulong[]{0x1000000002UL,0x4000240004000UL});
-		public static readonly BitSet _SkipSpace_in_equalityExpressionNoIn4011 = new BitSet(new ulong[]{0x1000000000UL,0x4000240004000UL});
-		public static readonly BitSet _equalityOperator_in_equalityExpressionNoIn4016 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_equalityExpressionNoIn4018 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _relationalExpressionNoIn_in_equalityExpressionNoIn4023 = new BitSet(new ulong[]{0x1000000002UL,0x4000240004000UL});
-		public static readonly BitSet _set_in_equalityOperator4056 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _shiftExpression_in_relationalExpression4090 = new BitSet(new ulong[]{0x4101800000000002UL,0x400000000000CUL});
-		public static readonly BitSet _SkipSpace_in_relationalExpression4107 = new BitSet(new ulong[]{0x4101800000000000UL,0x400000000000CUL});
-		public static readonly BitSet _relationalOperator_in_relationalExpression4112 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_relationalExpression4114 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _shiftExpression_in_relationalExpression4119 = new BitSet(new ulong[]{0x4101800000000002UL,0x400000000000CUL});
-		public static readonly BitSet _shiftExpression_in_relationalExpressionNoIn4157 = new BitSet(new ulong[]{0x4001800000000002UL,0x400000000000CUL});
-		public static readonly BitSet _SkipSpace_in_relationalExpressionNoIn4174 = new BitSet(new ulong[]{0x4001800000000000UL,0x400000000000CUL});
-		public static readonly BitSet _relationalOperatorNoIn_in_relationalExpressionNoIn4179 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_relationalExpressionNoIn4181 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _shiftExpression_in_relationalExpressionNoIn4186 = new BitSet(new ulong[]{0x4001800000000002UL,0x400000000000CUL});
-		public static readonly BitSet _set_in_relationalOperator4219 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _set_in_relationalOperatorNoIn4256 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _additiveExpression_in_shiftExpression4294 = new BitSet(new ulong[]{0x2UL,0x20040A0000000000UL});
-		public static readonly BitSet _SkipSpace_in_shiftExpression4311 = new BitSet(new ulong[]{0x0UL,0x20040A0000000000UL});
-		public static readonly BitSet _shiftOperator_in_shiftExpression4316 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_shiftExpression4318 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _additiveExpression_in_shiftExpression4323 = new BitSet(new ulong[]{0x2UL,0x20040A0000000000UL});
-		public static readonly BitSet _set_in_shiftOperator4356 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _multiplicativeExpression_in_additiveExpression4386 = new BitSet(new ulong[]{0x2UL,0x4000001000080UL});
-		public static readonly BitSet _SkipSpace_in_additiveExpression4403 = new BitSet(new ulong[]{0x0UL,0x4000001000080UL});
-		public static readonly BitSet _additiveOperator_in_additiveExpression4408 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_additiveExpression4410 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _multiplicativeExpression_in_additiveExpression4415 = new BitSet(new ulong[]{0x2UL,0x4000001000080UL});
-		public static readonly BitSet _set_in_additiveOperator4448 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _unaryExpression_in_multiplicativeExpression4474 = new BitSet(new ulong[]{0x8000002UL,0x4000000001400UL});
-		public static readonly BitSet _SkipSpace_in_multiplicativeExpression4491 = new BitSet(new ulong[]{0x8000000UL,0x4000000001400UL});
-		public static readonly BitSet _multiplicativeOperator_in_multiplicativeExpression4496 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_multiplicativeExpression4498 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _unaryExpression_in_multiplicativeExpression4503 = new BitSet(new ulong[]{0x8000002UL,0x4000000001400UL});
-		public static readonly BitSet _set_in_multiplicativeOperator4536 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _postfixExpression_in_unaryExpression4563 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _prefixOperator_in_unaryExpression4573 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_unaryExpression4575 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _unaryExpression_in_unaryExpression4578 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _set_in_prefixOperator4612 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _leftHandSideExpression_in_postfixExpression4667 = new BitSet(new ulong[]{0x0UL,0x4000200UL});
-		public static readonly BitSet _PLUS_INC_in_postfixExpression4672 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _MINUS_INC_in_postfixExpression4678 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _leftHandSideExpression_in_postfixExpression4711 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _THIS_in_primaryExpression4728 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _Identifier_in_primaryExpression4736 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _importedNotation_in_primaryExpression4744 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _literal_in_primaryExpression4752 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _arrayLiteral_in_primaryExpression4760 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _objectLiteral_in_primaryExpression4768 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _136_in_primaryExpression4776 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_primaryExpression4778 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _expression_in_primaryExpression4781 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_primaryExpression4783 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_primaryExpression4786 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _141_in_arrayLiteral4816 = new BitSet(new ulong[]{0x8080020044281000UL,0x41C0080054C8280UL,0x2106120UL});
-		public static readonly BitSet _SkipSpace_in_arrayLiteral4818 = new BitSet(new ulong[]{0x8080020044281000UL,0x41C0080054C8280UL,0x2106120UL});
-		public static readonly BitSet _assignmentExpression_in_arrayLiteral4821 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x4000UL});
-		public static readonly BitSet _SkipSpace_in_arrayLiteral4825 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
-		public static readonly BitSet _COMMA_in_arrayLiteral4828 = new BitSet(new ulong[]{0x8080020044281000UL,0x41C0080054C8280UL,0x2106120UL});
-		public static readonly BitSet _SkipSpace_in_arrayLiteral4831 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_arrayLiteral4834 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x4000UL});
-		public static readonly BitSet _SkipSpace_in_arrayLiteral4840 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000UL});
-		public static readonly BitSet _142_in_arrayLiteral4843 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _153_in_objectLiteral4878 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
-		public static readonly BitSet _SkipSpace_in_objectLiteral4880 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
-		public static readonly BitSet _propertyNameAndValue_in_objectLiteral4883 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x4000000UL});
-		public static readonly BitSet _SkipSpace_in_objectLiteral4886 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
-		public static readonly BitSet _COMMA_in_objectLiteral4889 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
-		public static readonly BitSet _SkipSpace_in_objectLiteral4891 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
-		public static readonly BitSet _propertyNameAndValue_in_objectLiteral4894 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x4000000UL});
-		public static readonly BitSet _SkipSpace_in_objectLiteral4898 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000000UL});
-		public static readonly BitSet _154_in_objectLiteral4901 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _153_in_objectLiteral4926 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000000UL});
-		public static readonly BitSet _SkipSpace_in_objectLiteral4928 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000000UL});
-		public static readonly BitSet _154_in_objectLiteral4931 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _propertyNameAndValue_in_propertyInitializers4954 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
-		public static readonly BitSet _SkipSpace_in_propertyInitializers4957 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
-		public static readonly BitSet _COMMA_in_propertyInitializers4960 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
-		public static readonly BitSet _propertyInitializers_in_propertyInitializers4962 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _propertyName_in_propertyNameAndValue4982 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _SkipSpace_in_propertyNameAndValue4984 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _139_in_propertyNameAndValue4987 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_propertyNameAndValue4989 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_propertyNameAndValue4994 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _set_in_propertyName5021 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _set_in_literal5055 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _IMPORT_START_in_importedNotation5114 = new BitSet(new ulong[]{0x8002000000000000UL,0x0UL,0x2000UL});
-		public static readonly BitSet _importedTypeName_in_importedNotation5117 = new BitSet(new ulong[]{0x0UL,0x0UL,0x4000000UL});
-		public static readonly BitSet _154_in_importedNotation5119 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _IMPORT_START_in_importedNotation5128 = new BitSet(new ulong[]{0x8002000000000000UL,0x0UL,0x2000UL});
-		public static readonly BitSet _importedTypeName_in_importedNotation5132 = new BitSet(new ulong[]{0x0UL,0x800000000000000UL});
-		public static readonly BitSet _TYPE_SEPERATOR_in_importedNotation5134 = new BitSet(new ulong[]{0x8000000000000000UL});
-		public static readonly BitSet _Identifier_in_importedNotation5138 = new BitSet(new ulong[]{0x0UL,0x0UL,0x4000000UL});
-		public static readonly BitSet _154_in_importedNotation5140 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _IMPORT_START_in_importedNotation5168 = new BitSet(new ulong[]{0x8002000000000000UL,0x0UL,0x2000UL});
-		public static readonly BitSet _importedTypeName_in_importedNotation5172 = new BitSet(new ulong[]{0x0UL,0x800000000000000UL});
-		public static readonly BitSet _TYPE_SEPERATOR_in_importedNotation5174 = new BitSet(new ulong[]{0x8000000000000000UL});
-		public static readonly BitSet _Identifier_in_importedNotation5178 = new BitSet(new ulong[]{0x0UL,0x0UL,0x100UL});
-		public static readonly BitSet _importedMethodArguments_in_importedNotation5182 = new BitSet(new ulong[]{0x0UL,0x0UL,0x4000000UL});
-		public static readonly BitSet _154_in_importedNotation5184 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _136_in_importedMethodArguments5224 = new BitSet(new ulong[]{0x8002000000000000UL,0x4000000000000UL,0x2200UL});
-		public static readonly BitSet _SkipSpace_in_importedMethodArguments5227 = new BitSet(new ulong[]{0x8002000000000000UL,0x4000000000000UL,0x2000UL});
-		public static readonly BitSet _importedTypeName_in_importedMethodArguments5230 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_importedMethodArguments5233 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
-		public static readonly BitSet _COMMA_in_importedMethodArguments5236 = new BitSet(new ulong[]{0x8002000000000000UL,0x4000000000000UL,0x2000UL});
-		public static readonly BitSet _SkipSpace_in_importedMethodArguments5238 = new BitSet(new ulong[]{0x8002000000000000UL,0x4000000000000UL,0x2000UL});
-		public static readonly BitSet _importedTypeName_in_importedMethodArguments5241 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _SkipSpace_in_importedMethodArguments5247 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
-		public static readonly BitSet _137_in_importedMethodArguments5250 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _141_in_importedTypeName5284 = new BitSet(new ulong[]{0x8000000000000000UL});
-		public static readonly BitSet _importedTypeNamePart_in_importedTypeName5288 = new BitSet(new ulong[]{0x0UL,0x0UL,0x4000UL});
-		public static readonly BitSet _142_in_importedTypeName5290 = new BitSet(new ulong[]{0x8000000000000000UL});
-		public static readonly BitSet _importedTypeNamePart_in_importedTypeName5294 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _Identifier_in_importedTypeName5314 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _GenericSignature_in_importedTypeName5330 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _Identifier_in_importedAssemblyNamePart5355 = new BitSet(new ulong[]{0x2UL,0x0UL,0x400UL});
-		public static readonly BitSet _138_in_importedAssemblyNamePart5358 = new BitSet(new ulong[]{0x8000000000000000UL});
-		public static readonly BitSet _Identifier_in_importedAssemblyNamePart5360 = new BitSet(new ulong[]{0x2UL,0x0UL,0x400UL});
-		public static readonly BitSet _Identifier_in_importedTypeNamePart5396 = new BitSet(new ulong[]{0x2UL,0x0UL,0x400UL});
-		public static readonly BitSet _138_in_importedTypeNamePart5399 = new BitSet(new ulong[]{0x8000000000000000UL});
-		public static readonly BitSet _Identifier_in_importedTypeNamePart5401 = new BitSet(new ulong[]{0x2UL,0x0UL,0x400UL});
-		public static readonly BitSet _138_in_importedTypeNamePart5406 = new BitSet(new ulong[]{0x0UL,0x1000000000000000UL});
-		public static readonly BitSet _TypeNameIdentifier_in_importedTypeNamePart5408 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SEMI_in_expressionStatement1158 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _149_in_ifStatement1183 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_ifStatement1185 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _136_in_ifStatement1188 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_ifStatement1190 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_ifStatement1195 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_ifStatement1197 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_ifStatement1200 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_ifStatement1202 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statement_in_ifStatement1207 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x40000UL});
+		public static readonly BitSet _SkipSpace_in_ifStatement1210 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x40000UL});
+		public static readonly BitSet _146_in_ifStatement1213 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_ifStatement1215 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statement_in_ifStatement1220 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _doWhileStatement_in_iterationStatement1263 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _whileStatement_in_iterationStatement1271 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _forStatement_in_iterationStatement1279 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _forInStatement_in_iterationStatement1287 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _145_in_doWhileStatement1304 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_doWhileStatement1306 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statement_in_doWhileStatement1311 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800000UL});
+		public static readonly BitSet _SkipSpace_in_doWhileStatement1313 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800000UL});
+		public static readonly BitSet _151_in_doWhileStatement1316 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_doWhileStatement1318 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _136_in_doWhileStatement1321 = new BitSet(new ulong[]{0x8080020044081000UL,0x4180080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_doWhileStatement1325 = new BitSet(new ulong[]{0x0UL,0x0UL,0x200UL});
+		public static readonly BitSet _137_in_doWhileStatement1327 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SkipSpace_in_doWhileStatement1329 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SEMI_in_doWhileStatement1332 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _151_in_whileStatement1369 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_whileStatement1371 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _136_in_whileStatement1374 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_whileStatement1376 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_whileStatement1381 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_whileStatement1383 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_whileStatement1386 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_whileStatement1388 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statement_in_whileStatement1393 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _147_in_forStatement1430 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_forStatement1432 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _136_in_forStatement1435 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0180054C8280UL,0x2102130UL});
+		public static readonly BitSet _SkipSpace_in_forStatement1437 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0180054C8280UL,0x2102130UL});
+		public static readonly BitSet _forStatementInitialiserPart_in_forStatement1443 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SkipSpace_in_forStatement1447 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SEMI_in_forStatement1452 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0180054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_forStatement1454 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0180054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_forStatement1460 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SkipSpace_in_forStatement1464 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SEMI_in_forStatement1469 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102320UL});
+		public static readonly BitSet _SkipSpace_in_forStatement1471 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102320UL});
+		public static readonly BitSet _expression_in_forStatement1477 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_forStatement1481 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_forStatement1484 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_forStatement1486 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statement_in_forStatement1491 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _expressionNoIn_in_forStatementInitialiserPart1544 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _VAR_in_forStatementInitialiserPart1552 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_forStatementInitialiserPart1555 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _variableDeclarationListNoIn_in_forStatementInitialiserPart1559 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _147_in_forInStatement1576 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_forInStatement1578 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _136_in_forInStatement1581 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102110UL});
+		public static readonly BitSet _SkipSpace_in_forInStatement1583 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102110UL});
+		public static readonly BitSet _forInStatementInitialiserPart_in_forInStatement1586 = new BitSet(new ulong[]{0x100000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_forInStatement1588 = new BitSet(new ulong[]{0x100000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _IN_in_forInStatement1591 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_forInStatement1593 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_forInStatement1596 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_forInStatement1598 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_forInStatement1601 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_forInStatement1603 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statement_in_forInStatement1606 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _leftHandSideExpression_in_forInStatementInitialiserPart1643 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _VAR_in_forInStatementInitialiserPart1651 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_forInStatementInitialiserPart1653 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _variableDeclarationNoIn_in_forInStatementInitialiserPart1657 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _CONTINUE_in_continueStatement1674 = new BitSet(new ulong[]{0x8000000000000000UL,0x4010000000000UL});
+		public static readonly BitSet _Identifier_in_continueStatement1677 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SkipSpace_in_continueStatement1680 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SEMI_in_continueStatement1684 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _BREAK_in_breakStatement1702 = new BitSet(new ulong[]{0x8000000000000000UL,0x4010000000000UL});
+		public static readonly BitSet _Identifier_in_breakStatement1705 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SkipSpace_in_breakStatement1708 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SEMI_in_breakStatement1712 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _RETURN_in_returnStatement1730 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_returnStatement1732 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_returnStatement1737 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SkipSpace_in_returnStatement1739 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SEMI_in_returnStatement1742 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _RETURN_in_returnStatement1767 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SkipSpace_in_returnStatement1769 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SEMI_in_returnStatement1772 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _152_in_withStatement1803 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_withStatement1805 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _136_in_withStatement1809 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_withStatement1811 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_withStatement1815 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_withStatement1817 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_withStatement1821 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_withStatement1823 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statement_in_withStatement1827 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _Identifier_in_labelledStatement1844 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _SkipSpace_in_labelledStatement1846 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _139_in_labelledStatement1850 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_labelledStatement1852 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statement_in_labelledStatement1856 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _150_in_switchStatement1873 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_switchStatement1875 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _136_in_switchStatement1879 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_switchStatement1881 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_switchStatement1885 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_switchStatement1887 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_switchStatement1891 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
+		public static readonly BitSet _SkipSpace_in_switchStatement1893 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
+		public static readonly BitSet _caseBlock_in_switchStatement1897 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _153_in_caseBlock1914 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4018000UL});
+		public static readonly BitSet _SkipSpace_in_caseBlock1917 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x8000UL});
+		public static readonly BitSet _caseClause_in_caseBlock1921 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4018000UL});
+		public static readonly BitSet _SkipSpace_in_caseBlock1926 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x10000UL});
+		public static readonly BitSet _defaultClause_in_caseBlock1930 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4008000UL});
+		public static readonly BitSet _SkipSpace_in_caseBlock1933 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x8000UL});
+		public static readonly BitSet _caseClause_in_caseBlock1937 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4008000UL});
+		public static readonly BitSet _SkipSpace_in_caseBlock1943 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000000UL});
+		public static readonly BitSet _154_in_caseBlock1947 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _143_in_caseClause1964 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_caseClause1966 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_caseClause1970 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _SkipSpace_in_caseClause1972 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _139_in_caseClause1976 = new BitSet(new ulong[]{0x80800200448C1002UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_caseClause1978 = new BitSet(new ulong[]{0x80800200448C1002UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statementList_in_caseClause1982 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _144_in_defaultClause2000 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _SkipSpace_in_defaultClause2002 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _139_in_defaultClause2006 = new BitSet(new ulong[]{0x80800200448C1002UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_defaultClause2008 = new BitSet(new ulong[]{0x80800200448C1002UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statementList_in_defaultClause2012 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _THROW_in_throwStatement2030 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_throwStatement2032 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_throwStatement2035 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SkipSpace_in_throwStatement2037 = new BitSet(new ulong[]{0x0UL,0x4010000000000UL});
+		public static readonly BitSet _SEMI_in_throwStatement2040 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _TRY_in_tryStatement2073 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
+		public static readonly BitSet _SkipSpace_in_tryStatement2075 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
+		public static readonly BitSet _statementBlock_in_tryStatement2080 = new BitSet(new ulong[]{0x40000100000UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_tryStatement2082 = new BitSet(new ulong[]{0x40000100000UL,0x4000000000000UL});
+		public static readonly BitSet _finallyClause_in_tryStatement2088 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _catchClause_in_tryStatement2094 = new BitSet(new ulong[]{0x40000000002UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_tryStatement2097 = new BitSet(new ulong[]{0x40000000000UL,0x4000000000000UL});
+		public static readonly BitSet _finallyClause_in_tryStatement2102 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _CATCH_in_catchClause2147 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_catchClause2149 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _136_in_catchClause2152 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_catchClause2154 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _Identifier_in_catchClause2159 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_catchClause2161 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_catchClause2164 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
+		public static readonly BitSet _SkipSpace_in_catchClause2166 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
+		public static readonly BitSet _statementBlock_in_catchClause2171 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _FINALLY_in_finallyClause2208 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
+		public static readonly BitSet _SkipSpace_in_finallyClause2210 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2000000UL});
+		public static readonly BitSet _statementBlock_in_finallyClause2215 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _assignmentExpression_in_expression2250 = new BitSet(new ulong[]{0x200002UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_expression2253 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
+		public static readonly BitSet _COMMA_in_expression2256 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_expression2258 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_expression2261 = new BitSet(new ulong[]{0x200002UL,0x4000000000000UL});
+		public static readonly BitSet _assignmentExpressionNoIn_in_expressionNoIn2293 = new BitSet(new ulong[]{0x200002UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_expressionNoIn2296 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
+		public static readonly BitSet _COMMA_in_expressionNoIn2299 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_expressionNoIn2301 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpressionNoIn_in_expressionNoIn2304 = new BitSet(new ulong[]{0x200002UL,0x4000000000000UL});
+		public static readonly BitSet _conditionalExpression_in_assignmentExpression2336 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _leftHandSideExpression_in_assignmentExpression2346 = new BitSet(new ulong[]{0x10014900UL,0x4004140002002900UL});
+		public static readonly BitSet _SkipSpace_in_assignmentExpression2348 = new BitSet(new ulong[]{0x10014900UL,0x4004140002002900UL});
+		public static readonly BitSet _assignmentOperator_in_assignmentExpression2353 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_assignmentExpression2355 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_assignmentExpression2360 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _conditionalExpressionNoIn_in_assignmentExpressionNoIn2400 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _leftHandSideExpression_in_assignmentExpressionNoIn2410 = new BitSet(new ulong[]{0x10014900UL,0x4004140002002900UL});
+		public static readonly BitSet _SkipSpace_in_assignmentExpressionNoIn2412 = new BitSet(new ulong[]{0x10014900UL,0x4004140002002900UL});
+		public static readonly BitSet _assignmentOperator_in_assignmentExpressionNoIn2417 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_assignmentExpressionNoIn2419 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpressionNoIn_in_assignmentExpressionNoIn2424 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _set_in_assignmentOperator2462 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _callExpression_in_leftHandSideExpression2569 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _newExpression_in_leftHandSideExpression2577 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _memberExpression_in_newExpression2594 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _NEW_in_newExpression2602 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102100UL});
+		public static readonly BitSet _SkipSpace_in_newExpression2604 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102100UL});
+		public static readonly BitSet _newExpression_in_newExpression2608 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _memberExpressionLHS_in_memberExpression2628 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x2400UL});
+		public static readonly BitSet _SkipSpace_in_memberExpression2645 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2400UL});
+		public static readonly BitSet _memberExpressionSuffix_in_memberExpression2650 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x2400UL});
+		public static readonly BitSet _primaryExpression_in_memberExpressionLHS2682 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _functionExpression_in_memberExpressionLHS2690 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _newObjectExpression_in_memberExpressionLHS2698 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _NEW_in_newObjectExpression2715 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102100UL});
+		public static readonly BitSet _SkipSpace_in_newObjectExpression2717 = new BitSet(new ulong[]{0x8080020000080000UL,0x1C008000488000UL,0x2102100UL});
+		public static readonly BitSet _memberExpression_in_newObjectExpression2722 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_newObjectExpression2724 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _arguments_in_newObjectExpression2729 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _indexSuffix_in_memberExpressionSuffix2766 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _propertyReferenceSuffix_in_memberExpressionSuffix2774 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _methodCallExpression_in_callExpression2794 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x2500UL});
+		public static readonly BitSet _SkipSpace_in_callExpression2811 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x2500UL});
+		public static readonly BitSet _callExpressionSuffix_in_callExpression2816 = new BitSet(new ulong[]{0x2UL,0x4000000000000UL,0x2500UL});
+		public static readonly BitSet _memberExpression_in_methodCallExpression2852 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _SkipSpace_in_methodCallExpression2854 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x100UL});
+		public static readonly BitSet _arguments_in_methodCallExpression2859 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _arguments_in_callExpressionSuffix2896 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _indexSuffix_in_callExpressionSuffix2904 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _propertyReferenceSuffix_in_callExpressionSuffix2912 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _136_in_arguments2929 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102320UL});
+		public static readonly BitSet _SkipSpace_in_arguments2932 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_arguments2935 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_arguments2938 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
+		public static readonly BitSet _COMMA_in_arguments2941 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_arguments2943 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_arguments2946 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_arguments2952 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_arguments2955 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _141_in_indexSuffix2989 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_indexSuffix2991 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_indexSuffix2996 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000UL});
+		public static readonly BitSet _SkipSpace_in_indexSuffix2998 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000UL});
+		public static readonly BitSet _142_in_indexSuffix3001 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _138_in_propertyReferenceSuffix3039 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_propertyReferenceSuffix3041 = new BitSet(new ulong[]{0x8000000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _Identifier_in_propertyReferenceSuffix3046 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _138_in_propertyReferenceSuffix3071 = new BitSet(new ulong[]{0x80000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_propertyReferenceSuffix3073 = new BitSet(new ulong[]{0x80000000000000UL,0x4000000000000UL});
+		public static readonly BitSet _importedNotation_in_propertyReferenceSuffix3078 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _logicalORExpression_in_conditionalExpression3114 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
+		public static readonly BitSet _SkipSpace_in_conditionalExpression3116 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
+		public static readonly BitSet _140_in_conditionalExpression3119 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_conditionalExpression3121 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_conditionalExpression3126 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _SkipSpace_in_conditionalExpression3128 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _139_in_conditionalExpression3131 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_conditionalExpression3133 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_conditionalExpression3138 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _logicalORExpression_in_conditionalExpression3169 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _logicalORExpressionNoIn_in_conditionalExpressionNoIn3188 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
+		public static readonly BitSet _SkipSpace_in_conditionalExpressionNoIn3190 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
+		public static readonly BitSet _140_in_conditionalExpressionNoIn3193 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_conditionalExpressionNoIn3195 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpressionNoIn_in_conditionalExpressionNoIn3200 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _SkipSpace_in_conditionalExpressionNoIn3202 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _139_in_conditionalExpressionNoIn3205 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_conditionalExpressionNoIn3207 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpressionNoIn_in_conditionalExpressionNoIn3212 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _logicalORExpressionNoIn_in_conditionalExpressionNoIn3243 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _logicalANDExpression_in_logicalORExpression3263 = new BitSet(new ulong[]{0x2UL,0x4000000800000UL});
+		public static readonly BitSet _SkipSpace_in_logicalORExpression3280 = new BitSet(new ulong[]{0x0UL,0x4000000800000UL});
+		public static readonly BitSet _OR_in_logicalORExpression3285 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_logicalORExpression3287 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _logicalANDExpression_in_logicalORExpression3292 = new BitSet(new ulong[]{0x2UL,0x4000000800000UL});
+		public static readonly BitSet _logicalANDExpressionNoIn_in_logicalORExpressionNoIn3330 = new BitSet(new ulong[]{0x2UL,0x4000000800000UL});
+		public static readonly BitSet _SkipSpace_in_logicalORExpressionNoIn3347 = new BitSet(new ulong[]{0x0UL,0x4000000800000UL});
+		public static readonly BitSet _OR_in_logicalORExpressionNoIn3352 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_logicalORExpressionNoIn3354 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _logicalANDExpressionNoIn_in_logicalORExpressionNoIn3359 = new BitSet(new ulong[]{0x2UL,0x4000000800000UL});
+		public static readonly BitSet _bitwiseORExpression_in_logicalANDExpression3397 = new BitSet(new ulong[]{0x22UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_logicalANDExpression3414 = new BitSet(new ulong[]{0x20UL,0x4000000000000UL});
+		public static readonly BitSet _AND_in_logicalANDExpression3419 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_logicalANDExpression3421 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _bitwiseORExpression_in_logicalANDExpression3426 = new BitSet(new ulong[]{0x22UL,0x4000000000000UL});
+		public static readonly BitSet _bitwiseORExpressionNoIn_in_logicalANDExpressionNoIn3464 = new BitSet(new ulong[]{0x22UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_logicalANDExpressionNoIn3481 = new BitSet(new ulong[]{0x20UL,0x4000000000000UL});
+		public static readonly BitSet _AND_in_logicalANDExpressionNoIn3486 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_logicalANDExpressionNoIn3488 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _bitwiseORExpressionNoIn_in_logicalANDExpressionNoIn3493 = new BitSet(new ulong[]{0x22UL,0x4000000000000UL});
+		public static readonly BitSet _bitwiseXORExpression_in_bitwiseORExpression3531 = new BitSet(new ulong[]{0x2002UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseORExpression3548 = new BitSet(new ulong[]{0x2000UL,0x4000000000000UL});
+		public static readonly BitSet _BIT_OR_in_bitwiseORExpression3553 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseORExpression3555 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _bitwiseXORExpression_in_bitwiseORExpression3560 = new BitSet(new ulong[]{0x2002UL,0x4000000000000UL});
+		public static readonly BitSet _bitwiseXORExpressionNoIn_in_bitwiseORExpressionNoIn3598 = new BitSet(new ulong[]{0x2002UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseORExpressionNoIn3615 = new BitSet(new ulong[]{0x2000UL,0x4000000000000UL});
+		public static readonly BitSet _BIT_OR_in_bitwiseORExpressionNoIn3620 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseORExpressionNoIn3622 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _bitwiseXORExpressionNoIn_in_bitwiseORExpressionNoIn3627 = new BitSet(new ulong[]{0x2002UL,0x4000000000000UL});
+		public static readonly BitSet _bitwiseANDExpression_in_bitwiseXORExpression3665 = new BitSet(new ulong[]{0x8002UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseXORExpression3682 = new BitSet(new ulong[]{0x8000UL,0x4000000000000UL});
+		public static readonly BitSet _BIT_XOR_in_bitwiseXORExpression3687 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseXORExpression3689 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _bitwiseANDExpression_in_bitwiseXORExpression3694 = new BitSet(new ulong[]{0x8002UL,0x4000000000000UL});
+		public static readonly BitSet _bitwiseANDExpressionNoIn_in_bitwiseXORExpressionNoIn3732 = new BitSet(new ulong[]{0x8002UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseXORExpressionNoIn3749 = new BitSet(new ulong[]{0x8000UL,0x4000000000000UL});
+		public static readonly BitSet _BIT_XOR_in_bitwiseXORExpressionNoIn3754 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseXORExpressionNoIn3756 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _bitwiseANDExpressionNoIn_in_bitwiseXORExpressionNoIn3761 = new BitSet(new ulong[]{0x8002UL,0x4000000000000UL});
+		public static readonly BitSet _equalityExpression_in_bitwiseANDExpression3799 = new BitSet(new ulong[]{0x402UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseANDExpression3816 = new BitSet(new ulong[]{0x400UL,0x4000000000000UL});
+		public static readonly BitSet _BIT_AND_in_bitwiseANDExpression3821 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseANDExpression3823 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _equalityExpression_in_bitwiseANDExpression3828 = new BitSet(new ulong[]{0x402UL,0x4000000000000UL});
+		public static readonly BitSet _equalityExpressionNoIn_in_bitwiseANDExpressionNoIn3866 = new BitSet(new ulong[]{0x402UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseANDExpressionNoIn3883 = new BitSet(new ulong[]{0x400UL,0x4000000000000UL});
+		public static readonly BitSet _BIT_AND_in_bitwiseANDExpressionNoIn3888 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_bitwiseANDExpressionNoIn3890 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _equalityExpressionNoIn_in_bitwiseANDExpressionNoIn3895 = new BitSet(new ulong[]{0x402UL,0x4000000000000UL});
+		public static readonly BitSet _relationalExpression_in_equalityExpression3933 = new BitSet(new ulong[]{0x1000000002UL,0x4000240004000UL});
+		public static readonly BitSet _SkipSpace_in_equalityExpression3950 = new BitSet(new ulong[]{0x1000000000UL,0x4000240004000UL});
+		public static readonly BitSet _equalityOperator_in_equalityExpression3955 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_equalityExpression3957 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _relationalExpression_in_equalityExpression3962 = new BitSet(new ulong[]{0x1000000002UL,0x4000240004000UL});
+		public static readonly BitSet _relationalExpressionNoIn_in_equalityExpressionNoIn4000 = new BitSet(new ulong[]{0x1000000002UL,0x4000240004000UL});
+		public static readonly BitSet _SkipSpace_in_equalityExpressionNoIn4017 = new BitSet(new ulong[]{0x1000000000UL,0x4000240004000UL});
+		public static readonly BitSet _equalityOperator_in_equalityExpressionNoIn4022 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_equalityExpressionNoIn4024 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _relationalExpressionNoIn_in_equalityExpressionNoIn4029 = new BitSet(new ulong[]{0x1000000002UL,0x4000240004000UL});
+		public static readonly BitSet _set_in_equalityOperator4062 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _shiftExpression_in_relationalExpression4096 = new BitSet(new ulong[]{0x4101800000000002UL,0x400000000000CUL});
+		public static readonly BitSet _SkipSpace_in_relationalExpression4113 = new BitSet(new ulong[]{0x4101800000000000UL,0x400000000000CUL});
+		public static readonly BitSet _relationalOperator_in_relationalExpression4118 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_relationalExpression4120 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _shiftExpression_in_relationalExpression4125 = new BitSet(new ulong[]{0x4101800000000002UL,0x400000000000CUL});
+		public static readonly BitSet _shiftExpression_in_relationalExpressionNoIn4163 = new BitSet(new ulong[]{0x4001800000000002UL,0x400000000000CUL});
+		public static readonly BitSet _SkipSpace_in_relationalExpressionNoIn4180 = new BitSet(new ulong[]{0x4001800000000000UL,0x400000000000CUL});
+		public static readonly BitSet _relationalOperatorNoIn_in_relationalExpressionNoIn4185 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_relationalExpressionNoIn4187 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _shiftExpression_in_relationalExpressionNoIn4192 = new BitSet(new ulong[]{0x4001800000000002UL,0x400000000000CUL});
+		public static readonly BitSet _set_in_relationalOperator4225 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _set_in_relationalOperatorNoIn4262 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _additiveExpression_in_shiftExpression4300 = new BitSet(new ulong[]{0x2UL,0x20040A0000000000UL});
+		public static readonly BitSet _SkipSpace_in_shiftExpression4317 = new BitSet(new ulong[]{0x0UL,0x20040A0000000000UL});
+		public static readonly BitSet _shiftOperator_in_shiftExpression4322 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_shiftExpression4324 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _additiveExpression_in_shiftExpression4329 = new BitSet(new ulong[]{0x2UL,0x20040A0000000000UL});
+		public static readonly BitSet _set_in_shiftOperator4362 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _multiplicativeExpression_in_additiveExpression4392 = new BitSet(new ulong[]{0x2UL,0x4000001000080UL});
+		public static readonly BitSet _SkipSpace_in_additiveExpression4409 = new BitSet(new ulong[]{0x0UL,0x4000001000080UL});
+		public static readonly BitSet _additiveOperator_in_additiveExpression4414 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_additiveExpression4416 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _multiplicativeExpression_in_additiveExpression4421 = new BitSet(new ulong[]{0x2UL,0x4000001000080UL});
+		public static readonly BitSet _set_in_additiveOperator4454 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _unaryExpression_in_multiplicativeExpression4480 = new BitSet(new ulong[]{0x8000002UL,0x4000000001400UL});
+		public static readonly BitSet _SkipSpace_in_multiplicativeExpression4497 = new BitSet(new ulong[]{0x8000000UL,0x4000000001400UL});
+		public static readonly BitSet _multiplicativeOperator_in_multiplicativeExpression4502 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_multiplicativeExpression4504 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _unaryExpression_in_multiplicativeExpression4509 = new BitSet(new ulong[]{0x8000002UL,0x4000000001400UL});
+		public static readonly BitSet _set_in_multiplicativeOperator4542 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _postfixExpression_in_unaryExpression4569 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _prefixOperator_in_unaryExpression4579 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_unaryExpression4581 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _unaryExpression_in_unaryExpression4584 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _set_in_prefixOperator4618 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _leftHandSideExpression_in_postfixExpression4673 = new BitSet(new ulong[]{0x0UL,0x4000200UL});
+		public static readonly BitSet _PLUS_INC_in_postfixExpression4678 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _MINUS_INC_in_postfixExpression4684 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _leftHandSideExpression_in_postfixExpression4717 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _THIS_in_primaryExpression4734 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _Identifier_in_primaryExpression4742 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _importedNotation_in_primaryExpression4750 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _literal_in_primaryExpression4758 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _arrayLiteral_in_primaryExpression4766 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _objectLiteral_in_primaryExpression4774 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _136_in_primaryExpression4782 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_primaryExpression4784 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _expression_in_primaryExpression4787 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_primaryExpression4789 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_primaryExpression4792 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _141_in_arrayLiteral4822 = new BitSet(new ulong[]{0x8080020044281000UL,0x41C0080054C8280UL,0x2106120UL});
+		public static readonly BitSet _SkipSpace_in_arrayLiteral4824 = new BitSet(new ulong[]{0x8080020044281000UL,0x41C0080054C8280UL,0x2106120UL});
+		public static readonly BitSet _assignmentExpression_in_arrayLiteral4827 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x4000UL});
+		public static readonly BitSet _SkipSpace_in_arrayLiteral4831 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
+		public static readonly BitSet _COMMA_in_arrayLiteral4834 = new BitSet(new ulong[]{0x8080020044281000UL,0x41C0080054C8280UL,0x2106120UL});
+		public static readonly BitSet _SkipSpace_in_arrayLiteral4837 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_arrayLiteral4840 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x4000UL});
+		public static readonly BitSet _SkipSpace_in_arrayLiteral4846 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000UL});
+		public static readonly BitSet _142_in_arrayLiteral4849 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _153_in_objectLiteral4884 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
+		public static readonly BitSet _SkipSpace_in_objectLiteral4886 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
+		public static readonly BitSet _propertyNameAndValue_in_objectLiteral4889 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x4000000UL});
+		public static readonly BitSet _SkipSpace_in_objectLiteral4892 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
+		public static readonly BitSet _COMMA_in_objectLiteral4895 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
+		public static readonly BitSet _SkipSpace_in_objectLiteral4897 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
+		public static readonly BitSet _propertyNameAndValue_in_objectLiteral4900 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x4000000UL});
+		public static readonly BitSet _SkipSpace_in_objectLiteral4904 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000000UL});
+		public static readonly BitSet _154_in_objectLiteral4907 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _153_in_objectLiteral4932 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000000UL});
+		public static readonly BitSet _SkipSpace_in_objectLiteral4934 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x4000000UL});
+		public static readonly BitSet _154_in_objectLiteral4937 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _propertyNameAndValue_in_propertyInitializers4960 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
+		public static readonly BitSet _SkipSpace_in_propertyInitializers4963 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
+		public static readonly BitSet _COMMA_in_propertyInitializers4966 = new BitSet(new ulong[]{0x8000000000000000UL,0xC000000400000UL});
+		public static readonly BitSet _propertyInitializers_in_propertyInitializers4968 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _propertyName_in_propertyNameAndValue4988 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _SkipSpace_in_propertyNameAndValue4990 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _139_in_propertyNameAndValue4993 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_propertyNameAndValue4995 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_propertyNameAndValue5000 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _set_in_propertyName5027 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _set_in_literal5061 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _IMPORT_START_in_importedNotation5120 = new BitSet(new ulong[]{0x8002000000000000UL,0x0UL,0x2000UL});
+		public static readonly BitSet _importedTypeName_in_importedNotation5123 = new BitSet(new ulong[]{0x0UL,0x0UL,0x4000000UL});
+		public static readonly BitSet _154_in_importedNotation5125 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _IMPORT_START_in_importedNotation5134 = new BitSet(new ulong[]{0x8002000000000000UL,0x0UL,0x2000UL});
+		public static readonly BitSet _importedTypeName_in_importedNotation5138 = new BitSet(new ulong[]{0x0UL,0x800000000000000UL});
+		public static readonly BitSet _TYPE_SEPERATOR_in_importedNotation5140 = new BitSet(new ulong[]{0x8000000000000000UL});
+		public static readonly BitSet _Identifier_in_importedNotation5144 = new BitSet(new ulong[]{0x0UL,0x0UL,0x4000000UL});
+		public static readonly BitSet _154_in_importedNotation5146 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _IMPORT_START_in_importedNotation5174 = new BitSet(new ulong[]{0x8002000000000000UL,0x0UL,0x2000UL});
+		public static readonly BitSet _importedTypeName_in_importedNotation5178 = new BitSet(new ulong[]{0x0UL,0x800000000000000UL});
+		public static readonly BitSet _TYPE_SEPERATOR_in_importedNotation5180 = new BitSet(new ulong[]{0x8000000000000000UL});
+		public static readonly BitSet _Identifier_in_importedNotation5184 = new BitSet(new ulong[]{0x0UL,0x0UL,0x100UL});
+		public static readonly BitSet _importedMethodArguments_in_importedNotation5188 = new BitSet(new ulong[]{0x0UL,0x0UL,0x4000000UL});
+		public static readonly BitSet _154_in_importedNotation5190 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _136_in_importedMethodArguments5230 = new BitSet(new ulong[]{0x8002000000000000UL,0x4000000000000UL,0x2200UL});
+		public static readonly BitSet _SkipSpace_in_importedMethodArguments5233 = new BitSet(new ulong[]{0x8002000000000000UL,0x4000000000000UL,0x2000UL});
+		public static readonly BitSet _importedTypeName_in_importedMethodArguments5236 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_importedMethodArguments5239 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL});
+		public static readonly BitSet _COMMA_in_importedMethodArguments5242 = new BitSet(new ulong[]{0x8002000000000000UL,0x4000000000000UL,0x2000UL});
+		public static readonly BitSet _SkipSpace_in_importedMethodArguments5244 = new BitSet(new ulong[]{0x8002000000000000UL,0x4000000000000UL,0x2000UL});
+		public static readonly BitSet _importedTypeName_in_importedMethodArguments5247 = new BitSet(new ulong[]{0x200000UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _SkipSpace_in_importedMethodArguments5253 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x200UL});
+		public static readonly BitSet _137_in_importedMethodArguments5256 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _141_in_importedTypeName5290 = new BitSet(new ulong[]{0x8000000000000000UL});
+		public static readonly BitSet _importedTypeNamePart_in_importedTypeName5294 = new BitSet(new ulong[]{0x0UL,0x0UL,0x4000UL});
+		public static readonly BitSet _142_in_importedTypeName5296 = new BitSet(new ulong[]{0x8000000000000000UL});
+		public static readonly BitSet _importedTypeNamePart_in_importedTypeName5300 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _Identifier_in_importedTypeName5320 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _GenericSignature_in_importedTypeName5336 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _Identifier_in_importedAssemblyNamePart5361 = new BitSet(new ulong[]{0x2UL,0x0UL,0x400UL});
+		public static readonly BitSet _138_in_importedAssemblyNamePart5364 = new BitSet(new ulong[]{0x8000000000000000UL});
+		public static readonly BitSet _Identifier_in_importedAssemblyNamePart5366 = new BitSet(new ulong[]{0x2UL,0x0UL,0x400UL});
+		public static readonly BitSet _Identifier_in_importedTypeNamePart5402 = new BitSet(new ulong[]{0x2UL,0x0UL,0x400UL});
+		public static readonly BitSet _138_in_importedTypeNamePart5405 = new BitSet(new ulong[]{0x8000000000000000UL});
+		public static readonly BitSet _Identifier_in_importedTypeNamePart5407 = new BitSet(new ulong[]{0x2UL,0x0UL,0x400UL});
+		public static readonly BitSet _138_in_importedTypeNamePart5412 = new BitSet(new ulong[]{0x0UL,0x1000000000000000UL});
+		public static readonly BitSet _TypeNameIdentifier_in_importedTypeNamePart5414 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _functionDeclaration_in_synpred5_JavaScript421 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _SkipSpace_in_synpred9_JavaScript510 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _statementBlock_in_synpred22_JavaScript682 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _expressionStatement_in_synpred25_JavaScript706 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _labelledStatement_in_synpred32_JavaScript762 = new BitSet(new ulong[]{0x2UL});
 		public static readonly BitSet _SkipSpace_in_synpred35_JavaScript805 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _SkipSpace_in_synpred61_JavaScript1204 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x40000UL});
-		public static readonly BitSet _146_in_synpred61_JavaScript1207 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _SkipSpace_in_synpred61_JavaScript1209 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
-		public static readonly BitSet _statement_in_synpred61_JavaScript1214 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _forStatement_in_synpred64_JavaScript1273 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _SkipSpace_in_synpred74_JavaScript1431 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _SkipSpace_in_synpred77_JavaScript1448 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _SkipSpace_in_synpred80_JavaScript1465 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _SkipSpace_in_synpred121_JavaScript1972 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _SkipSpace_in_synpred124_JavaScript2002 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _conditionalExpression_in_synpred144_JavaScript2330 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _conditionalExpressionNoIn_in_synpred147_JavaScript2394 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _callExpression_in_synpred161_JavaScript2563 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _memberExpression_in_synpred162_JavaScript2588 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _logicalORExpression_in_synpred191_JavaScript3108 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
-		public static readonly BitSet _SkipSpace_in_synpred191_JavaScript3110 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
-		public static readonly BitSet _140_in_synpred191_JavaScript3113 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_synpred191_JavaScript3115 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_synpred191_JavaScript3120 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _SkipSpace_in_synpred191_JavaScript3122 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _139_in_synpred191_JavaScript3125 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_synpred191_JavaScript3127 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpression_in_synpred191_JavaScript3132 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _logicalORExpressionNoIn_in_synpred196_JavaScript3182 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
-		public static readonly BitSet _SkipSpace_in_synpred196_JavaScript3184 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
-		public static readonly BitSet _140_in_synpred196_JavaScript3187 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_synpred196_JavaScript3189 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpressionNoIn_in_synpred196_JavaScript3194 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _SkipSpace_in_synpred196_JavaScript3196 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
-		public static readonly BitSet _139_in_synpred196_JavaScript3199 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _SkipSpace_in_synpred196_JavaScript3201 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
-		public static readonly BitSet _assignmentExpressionNoIn_in_synpred196_JavaScript3206 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _leftHandSideExpression_in_synpred277_JavaScript4667 = new BitSet(new ulong[]{0x0UL,0x4000200UL});
-		public static readonly BitSet _PLUS_INC_in_synpred277_JavaScript4672 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _MINUS_INC_in_synpred277_JavaScript4678 = new BitSet(new ulong[]{0x2UL});
-		public static readonly BitSet _SkipSpace_in_synpred286_JavaScript4818 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SkipSpace_in_synpred61_JavaScript1210 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x40000UL});
+		public static readonly BitSet _146_in_synpred61_JavaScript1213 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _SkipSpace_in_synpred61_JavaScript1215 = new BitSet(new ulong[]{0x80800200448C1000UL,0x4BC0180854C8280UL,0x3FA2130UL});
+		public static readonly BitSet _statement_in_synpred61_JavaScript1220 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _forStatement_in_synpred64_JavaScript1279 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SkipSpace_in_synpred74_JavaScript1437 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SkipSpace_in_synpred77_JavaScript1454 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SkipSpace_in_synpred80_JavaScript1471 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SkipSpace_in_synpred121_JavaScript1978 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SkipSpace_in_synpred124_JavaScript2008 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _conditionalExpression_in_synpred144_JavaScript2336 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _conditionalExpressionNoIn_in_synpred147_JavaScript2400 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _callExpression_in_synpred161_JavaScript2569 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _memberExpression_in_synpred162_JavaScript2594 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _logicalORExpression_in_synpred191_JavaScript3114 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
+		public static readonly BitSet _SkipSpace_in_synpred191_JavaScript3116 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
+		public static readonly BitSet _140_in_synpred191_JavaScript3119 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_synpred191_JavaScript3121 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_synpred191_JavaScript3126 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _SkipSpace_in_synpred191_JavaScript3128 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _139_in_synpred191_JavaScript3131 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_synpred191_JavaScript3133 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpression_in_synpred191_JavaScript3138 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _logicalORExpressionNoIn_in_synpred196_JavaScript3188 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
+		public static readonly BitSet _SkipSpace_in_synpred196_JavaScript3190 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x1000UL});
+		public static readonly BitSet _140_in_synpred196_JavaScript3193 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_synpred196_JavaScript3195 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpressionNoIn_in_synpred196_JavaScript3200 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _SkipSpace_in_synpred196_JavaScript3202 = new BitSet(new ulong[]{0x0UL,0x4000000000000UL,0x800UL});
+		public static readonly BitSet _139_in_synpred196_JavaScript3205 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _SkipSpace_in_synpred196_JavaScript3207 = new BitSet(new ulong[]{0x8080020044081000UL,0x41C0080054C8280UL,0x2102120UL});
+		public static readonly BitSet _assignmentExpressionNoIn_in_synpred196_JavaScript3212 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _leftHandSideExpression_in_synpred277_JavaScript4673 = new BitSet(new ulong[]{0x0UL,0x4000200UL});
+		public static readonly BitSet _PLUS_INC_in_synpred277_JavaScript4678 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _MINUS_INC_in_synpred277_JavaScript4684 = new BitSet(new ulong[]{0x2UL});
+		public static readonly BitSet _SkipSpace_in_synpred286_JavaScript4824 = new BitSet(new ulong[]{0x2UL});
 
 	}
 	#endregion Follow sets

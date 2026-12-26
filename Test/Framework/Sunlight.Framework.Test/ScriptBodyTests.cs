@@ -6,6 +6,7 @@
 
 namespace Sunlight.Framework.Test
 {
+    using System;
     using System.Runtime.CompilerServices;
     using SunlightUnit;
 
@@ -57,6 +58,74 @@ namespace Sunlight.Framework.Test
         {
             assert.Equal(SumOfThree(1), 6, "1+2+3");
             assert.Equal(Join3(Make3("x", "y", "z")), "x|y|z", "#142: returned literal keeps the middle property");
+            assert.Equal(QuotedKeys("v", "w"), "v|w", "#269: a quoted key is read back by its value");
+        }
+
+        [Script(@"var o = { 'a-b': x, ""c/d"": y }; return o['a-b'] + '|' + o['c/d'];")]
+        private static extern string QuotedKeys(string x, string y);
+
+        [Script(@"return 010;")]
+        private static extern double LegacyOctal();
+
+        [Test]
+        public static void LegacyOctalKeepsItsValue(Assert assert)
+        {
+            assert.StrictEqual(LegacyOctal(), 8.0, "#262: 010 is octal 8, as the browser reads it");
+        }
+
+        // Each body below is sloppy unless the source starts it with a genuine 'use strict'.
+        // A plain call's this is the global object in sloppy code and undefined in strict code.
+        [Script(@"'use\040strict'; return 01000000000000000000000;")]
+        private static extern double OctalPastLongAfterEscapedString();
+
+        [Script(@"('use strict'); return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterParenthesizedString();
+
+        [Script(@"'use\x20strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterEscapedString();
+
+        [Script(@"; 'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterEmptyStatement();
+
+        [Script(@"{ 'use strict'; } return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterBlock();
+
+        [Script(@"'a', 'b'; 'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterCommaExpression();
+
+        [Script(@"'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterDirective();
+
+        [Script(@"'other'; 'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterOrdinaryPrefix();
+
+        [Script(@"'use\x20strict'; 'use strict'; return typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterEscapedPrefixAndDirective();
+
+        [Script(@"return (function () { 'other'; 'use\x20strict'; 'use strict'; var x = 1; return x === 1 && typeof (function () { return this; })() === 'undefined'; })();")]
+        private static extern bool StrictInsideFunctionAfterPrefixesWithUsedLocal();
+
+        [Script(@"'use strict'; var y = 1; return y === 1 && typeof (function () { return this; })() === 'undefined';")]
+        private static extern bool StrictAfterDirectiveWithVar();
+
+        [Script(@"return (function () { 'use strict'; var x = 1; return typeof (function () { return this; })() === 'undefined'; })();")]
+        private static extern bool StrictInsideFunctionWithDirective();
+
+        [Test]
+        public static void OnlyAGenuineDirectiveMakesABodyStrict(Assert assert)
+        {
+            assert.StrictEqual(OctalPastLongAfterEscapedString(), Math.Pow(2, 63), "#262: 01000000000000000000000 is 2^63 after an escaped 'use strict'");
+            assert.StrictEqual(StrictAfterParenthesizedString(), false, "('use strict') is not a directive");
+            assert.StrictEqual(StrictAfterEscapedString(), false, "'use\\x20strict' is not a directive");
+            assert.StrictEqual(StrictAfterEmptyStatement(), false, "a 'use strict' after ';' is not a directive");
+            assert.StrictEqual(StrictAfterBlock(), false, "a 'use strict' in a block is not a directive");
+            assert.StrictEqual(StrictAfterCommaExpression(), false, "a comma-expression statement ends the directive prologue");
+            assert.StrictEqual(StrictAfterDirective(), true, "a genuine 'use strict' makes the body strict");
+            assert.StrictEqual(StrictAfterOrdinaryPrefix(), true, "an ordinary string before 'use strict' stays in the directive prologue");
+            assert.StrictEqual(StrictAfterEscapedPrefixAndDirective(), true, "an escaped lookalike stays non-strict while the later genuine directive takes effect");
+            assert.StrictEqual(StrictInsideFunctionAfterPrefixesWithUsedLocal(), true, "an inline function writes its whole prologue before a hoisted used local");
+            assert.StrictEqual(StrictAfterDirectiveWithVar(), true, "a genuine 'use strict' before a var makes the body strict");
+            assert.StrictEqual(StrictInsideFunctionWithDirective(), true, "a genuine 'use strict' makes its function strict");
         }
 
         [Script(@"return { a: x, b: y, c: z };")]

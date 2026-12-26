@@ -310,7 +310,9 @@
             => new ExpressionStatement(
                 expressionStatement.Location,
                 expressionStatement.Scope,
-                self.DispatchExpression(expressionStatement.Expression));
+                self.DispatchExpression(expressionStatement.Expression),
+                expressionStatement.IsDirective,
+                expressionStatement.IsInDirectivePrologue);
 
         public static Statement VisitForInLoopExt(this ITransformerVisitor self, ForInLoop forLoop)
             => new ForInLoop(
