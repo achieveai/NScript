@@ -268,14 +268,15 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                             GateTargetInfo gateInfo = (GateTargetInfo)desc.TargetInfos[i];
                             if (!object.IsNullOrUndefined(gateInfo))
                             {
-                                // GateOpen already names the destination when an earlier swap
-                                // failed. A retained element with no rendered side identifies the
-                                // old branch whose teardown/catch cleanup still needs to finish.
+                                // A retained element with no rendered side identifies an earlier
+                                // transition whose teardown/catch cleanup still needs to finish.
+                                // GateOpen only names the last requested destination; CleanupSides
+                                // survives repeated failures and identifies the actual retained side.
                                 bool retryFailedCleanup =
                                     !object.IsNullOrUndefined(state.GateElements[i])
                                     && state.GateRenderedSides[i] == 0;
                                 int closedSide = retryFailedCleanup
-                                    ? (wasOpen ? invertedRef : i)
+                                    ? (state.GateCleanupSides[i] == 1 ? i : invertedRef)
                                     : (wasOpen ? i : invertedRef);
                                 try
                                 {
@@ -871,6 +872,17 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         private static void TearDownGateBranch(
             GraphDescriptor desc, GraphState state, GateTargetInfo gateInfo, int gateIdx, bool wasOpen)
         {
+            // Capture the actual side before RenderedSides is cleared. On retry, preserve the
+            // original cleanup side even when one or more intervening requests changed GateOpen.
+            int cleanupSide = state.GateCleanupSides[gateIdx];
+            if (cleanupSide != 1 && cleanupSide != 2)
+            {
+                cleanupSide = state.GateRenderedSides[gateIdx];
+                if (cleanupSide != 1 && cleanupSide != 2) cleanupSide = wasOpen ? 1 : 2;
+                state.GateCleanupSides[gateIdx] = cleanupSide;
+            }
+            wasOpen = cleanupSide == 1;
+
             // No side counts as rendered from here on, even if a step below throws.
             state.GateRenderedSides[gateIdx] = 0;
             // Chains first: a sub-control that notifies a shared leaf while disposing must not
@@ -2893,6 +2905,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             if (!object.IsNullOrUndefined(root)) root.Remove();
             state.GateElements[gateNodeIdx] = null;
             if (!object.IsNullOrUndefined(state.GateRenderedSides)) state.GateRenderedSides[gateNodeIdx] = 0;
+            if (!object.IsNullOrUndefined(state.GateCleanupSides)) state.GateCleanupSides[gateNodeIdx] = 0;
 
             if (object.IsNullOrUndefined(state.GateExtraElements)) return;
             NativeArray<Element> extras = (NativeArray<Element>)state.GateExtraElements[gateNodeIdx];

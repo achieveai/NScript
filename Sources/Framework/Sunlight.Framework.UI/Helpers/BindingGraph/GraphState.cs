@@ -82,6 +82,13 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         public NativeArray<int> GateRenderedSides;
 
         /// <summary>
+        /// Side of each gate whose teardown has started but whose branch has not yet been removed:
+        /// 1 for @if, 2 for @else, 0 when no cleanup is retained. Unlike GateOpen, this continues
+        /// to identify the actual retained branch across any number of failed requested transitions.
+        /// </summary>
+        public NativeArray<int> GateCleanupSides;
+
+        /// <summary>
         /// All top-level nodes of the active branch per Gate node, when the
         /// branch template has more than one (e.g. a void root element followed
         /// by its event marker span). Null when the branch is a single element.
@@ -181,6 +188,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             {
                 this.GateElements = new NativeArray(n);
                 this.GateRenderedSides = new NativeArray<int>(n);
+                this.GateCleanupSides = new NativeArray<int>(n);
                 this.GateExtraElements = new NativeArray(n);
                 this.GateOpen = new NativeArray<bool>(n);
                 // All gates start open (true). Gate.Evaluate during initial push

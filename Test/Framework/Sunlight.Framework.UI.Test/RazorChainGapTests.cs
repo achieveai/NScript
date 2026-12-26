@@ -1737,6 +1737,69 @@ namespace Sunlight.Framework.UI.Test
         }
 
         [Test]
+        public static void TestFailedGateCloseAndReopenRetryRetainedSideOnThirdClose(Assert assert)
+        {
+            GraphFlushCoordinator.BatchingEnabled = false;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            GraphFlushCoordinator.Reset();
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var host = new ChainTransientHost();
+                host.Mid = firstMid;
+                host.Show = true;
+                var control = new UISkinableElement(Window.Instance.Document.CreateElement("div"));
+                var root = Mount(control, host, RazorChainGapTemplates.RazorChainIfTransient);
+                assert.Equal("a", root.QuerySelector(".lbl").TextContent, "The gate renders initially");
+                assert.Equal(1, first.LiveListeners, "The original leaf is subscribed at mount");
+
+                firstMid.ThrowInnerRemovalOnce = true;
+                bool closeThrew = false;
+                try { host.Show = false; }
+                catch (Exception) { closeThrew = true; }
+                assert.IsTrue(closeThrew, "The first close reports the one-shot remover failure");
+                assert.Equal(1, firstMid.InnerRemovalAttempts, "The first close reaches the remover once");
+                assert.Equal(1, first.LiveListeners, "The failed close retains the original leaf listener");
+
+                firstMid.ThrowInnerRemovalOnce = true;
+                bool reopenThrew = false;
+                try { host.Show = true; }
+                catch (Exception) { reopenThrew = true; }
+                assert.IsTrue(reopenThrew, "The failed reopen also reports the one-shot remover failure");
+                assert.Equal(2, firstMid.InnerRemovalAttempts, "The failed reopen retries the retained side once");
+                assert.Equal(1, first.LiveListeners, "The failed reopen still retains the original leaf listener");
+
+                firstMid.ThrowInnerRemoval = false;
+                firstMid.ThrowInnerRemovalOnce = false;
+                host.Show = false;
+                assert.Equal(3, firstMid.InnerRemovalAttempts,
+                    "The third close retries the actual retained @if side, not the last requested side");
+                assert.Equal(0, first.LiveListeners,
+                    "The recovered third close leaves zero original-leaf listeners");
+                assert.Equal(0, root.QuerySelectorAll(".lbl").Length,
+                    "The recovered third close leaves no gate branch rendered");
+
+                first.Label = "closed";
+                host.Show = true;
+                assert.Equal("closed", root.QuerySelector(".lbl").TextContent,
+                    "A normal reopen after recovery renders the current leaf value");
+                assert.Equal(1, first.LiveListeners,
+                    "A normal reopen after recovery subscribes the current leaf exactly once");
+                first.Label = "live";
+                assert.Equal("live", root.QuerySelector(".lbl").TextContent,
+                    "The normally reopened branch remains live");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+            }
+        }
+
+        [Test]
         public static void TestDetachedRootRepairPreservesUnchangedMiddle(Assert assert)
         {
             GraphFlushCoordinator.BatchingEnabled = false;
