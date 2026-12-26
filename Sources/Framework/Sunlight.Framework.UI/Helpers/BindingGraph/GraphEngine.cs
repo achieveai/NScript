@@ -265,7 +265,33 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                             GateTargetInfo gateInfo = (GateTargetInfo)desc.TargetInfos[i];
                             if (!object.IsNullOrUndefined(gateInfo))
                             {
-                                GraphEngine.TearDownGateBranch(desc, state, gateInfo, i, wasOpen);
+                                try
+                                {
+                                    GraphEngine.TearDownGateBranch(desc, state, gateInfo, i, wasOpen);
+                                }
+                                catch (Exception teardownError)
+                                {
+                                    // The failed transition still retires the old side's cached
+                                    // values: a later render creates fresh DOM, whose required writes
+                                    // must not be skipped as unchanged. Reset nested gates as well,
+                                    // but keep the original teardown failure as the reported error.
+                                    int closedSide = wasOpen ? i : -(i + 2);
+                                    int newSide = gateIsOpen ? i : -(i + 2);
+                                    try
+                                    {
+                                        GraphEngine.ApplyGateClosure(desc, state, closedSide);
+                                    }
+                                    catch (Exception)
+                                    {
+                                        // ApplyGateClosure attempts every node; the teardown error
+                                        // already reports this failed transition to the caller.
+                                    }
+                                    finally
+                                    {
+                                        GraphEngine.MarkGatedConsumersDirty(desc, state, newSide);
+                                    }
+                                    throw teardownError;
+                                }
 
                                 // Insert new branch template.
                                 object templateObj = gateIsOpen
@@ -2393,17 +2419,29 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         }
 
         /// <summary>
-        /// True when the entry's node is ungated, or its @if (or @else) side is the one rendered.
-        /// Reads the rendered side, not <c>GateOpen</c>: gates start open before their first
-        /// evaluation, and a teardown that throws leaves the gate switched with no branch rendered.
+        /// True when every enclosing @if/@else side that contains the entry's node is rendered.
+        /// Reads rendered sides, not <c>GateOpen</c>: gates start open before their first evaluation,
+        /// and a teardown that throws can close an outer side before a nested side has been reset.
         /// </summary>
         private static bool IsChainBranchLive(GraphDescriptor desc, GraphState state, SubscriptionEntry entry)
         {
             int gateRef = desc.GateIndices[entry.NodeIdx];
             if (gateRef == -1) return true;
-            int gate = gateRef >= 0 ? gateRef : -(gateRef + 2);
             if (object.IsNullOrUndefined(state.GateRenderedSides)) return false;
-            return state.GateRenderedSides[gate] == (gateRef >= 0 ? 1 : 2);
+
+            while (gateRef != -1)
+            {
+                int gate = gateRef >= 0 ? gateRef : -(gateRef + 2);
+                if (state.GateRenderedSides[gate] != (gateRef >= 0 ? 1 : 2)) return false;
+
+                int parentRef = desc.GateIndices[gate];
+                // Some descriptors identify a gate controller with its own index. That is not
+                // an enclosing gate and must not make this ancestry walk loop on itself.
+                if (parentRef == gate) return true;
+                gateRef = parentRef;
+            }
+
+            return true;
         }
 
         /// <summary>

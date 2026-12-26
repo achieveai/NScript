@@ -135,6 +135,7 @@
     <EmbeddedResource Include="RazorTemplates\RazorChainItemsNullable.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainTransient.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainIfTransient.skin.cshtml" />
+    <EmbeddedResource Include="RazorTemplates\RazorChainIfTransientNested.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainStaleSender.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainRefreshRows.skin.cshtml" />
     <EmbeddedResource Include="RazorTemplates\RazorChainDeepRows.skin.cshtml" />
