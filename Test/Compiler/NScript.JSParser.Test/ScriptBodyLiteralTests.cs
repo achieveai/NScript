@@ -121,6 +121,14 @@ namespace NScript.JSParser.Test
                 "\"a\", \"b\";\r\n(\"use strict\");\r\nreturn 1;");
         }
 
+        [TestMethod]
+        public void Parse_CommaExpressionWithLeadingFunction_PreservesExpressionContext()
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(
+                @"(function noop() {}), 1; return 7;",
+                "(function noop() { }, 1);\r\nreturn 7;");
+        }
+
         // An escaped lookalike belongs to the prologue but is not a Use Strict Directive.
         // Keep it bare and escaped: parentheses would end the prologue, while decoding it to
         // "use strict" would activate strict mode.

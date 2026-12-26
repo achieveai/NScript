@@ -167,7 +167,7 @@ namespace NScript.JST
                 {
                     stringLiteral.Write(writer, isNonStrictDirective: !this.IsDirective);
                 }
-                else if (ExpressionStatement.StartsWithObjectLiteral(this.Expression)
+                else if (ExpressionStatement.StartsWithObjectLiteralOrFunction(this.Expression)
                     || (this.Expression is StringLiteralExpression
                         && !this.IsDirective
                         && !this.IsInDirectivePrologue))
@@ -185,14 +185,18 @@ namespace NScript.JST
         }
 
         /// <summary>
-        /// Whether the expression's leftmost operand is an object literal. Parentheses the writer
-        /// adds on the way down are ignored: a statement wrapped once more is still valid.
+        /// Whether the expression's leftmost operand is an object or function literal. Both
+        /// require expression context at statement start; otherwise '{' starts a block and
+        /// 'function' starts a declaration. Parentheses the writer adds on the way down are
+        /// ignored: a statement wrapped once more is still valid.
         /// </summary>
         /// <param name="expression">The expression.</param>
-        /// <returns>true if the statement could start with an object literal's '{'.</returns>
-        private static bool StartsWithObjectLiteral(Expression expression)
+        /// <returns>true if the statement needs parentheses for its first token.</returns>
+        private static bool StartsWithObjectLiteralOrFunction(Expression expression)
         {
-            while (expression != null && !(expression is InlineObjectInitializer))
+            while (expression != null
+                && !(expression is InlineObjectInitializer)
+                && !(expression is FunctionExpression))
             {
                 expression = ExpressionStatement.LeftmostChild(expression);
             }

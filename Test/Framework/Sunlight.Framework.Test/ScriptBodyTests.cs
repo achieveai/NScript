@@ -128,6 +128,15 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(StrictInsideFunctionWithDirective(), true, "a genuine 'use strict' makes its function strict");
         }
 
+        [Script(@"(function noop() {}), 1; return 7;")]
+        private static extern int CommaExpressionStartingWithFunction();
+
+        [Test]
+        public static void CommaExpressionKeepsLeadingFunctionInExpressionContext(Assert assert)
+        {
+            assert.StrictEqual(CommaExpressionStartingWithFunction(), 7, "a comma statement keeps a leading function in expression context");
+        }
+
         [Script(@"return { a: x, b: y, c: z };")]
         private static extern object Make3(string x, string y, string z);
 
