@@ -2341,11 +2341,24 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             }
         }
 
+        /// <summary>
+        /// A retained callback may read owners only while its graph and branch are live. In
+        /// particular, failed row retirement and gate teardown must not be reversed by an old leaf.
+        /// </summary>
+        private static bool CanReadChainOwners(GraphState state, SubscriptionEntry entry)
+        {
+            return !state.Suspended && !state.Disposed
+                && GraphEngine.IsChainBranchLive(state.Descriptor, state, entry);
+        }
+
         /// <summary>Reconciles one retained chain from its first detached, stale, or missing hop.</summary>
         private static bool ResumeChainWiring(
             GraphState state, SubscriptionEntry entry, int entryIndex,
             NativeArray<ChainListenerHandle> handles)
         {
+            if (!GraphEngine.CanReadChainOwners(state, entry)) return false;
+
+            bool changed = false;
             for (int k = 0; k < entry.PathSegments.Length; k++)
             {
                 if (handles.Length <= k)
@@ -2354,18 +2367,29 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     return true;
                 }
 
-                if (handles[k].ListenerDetached
-                    || GraphEngine.GetChainOwner(state, entry, k) != handles[k].Owner)
+                ChainListenerHandle handle = handles[k];
+                if (GraphEngine.GetChainOwner(state, entry, k) != handle.Owner)
                 {
+                    // The first mismatch is the only place where suffix trimming starts. A
+                    // detached mismatched handle is skipped by removal; live suffix hops are not.
                     GraphEngine.UnwireChainFrom(handles, k);
                     GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
                     return true;
                 }
 
-                if (object.IsNullOrUndefined(handles[k].Owner)) break;
+                if (handle.ListenerDetached && !object.IsNullOrUndefined(handle.Observable))
+                {
+                    // The owner is unchanged: restore exactly this callback, then keep scanning.
+                    // Do not remove a valid suffix merely because an earlier hop was detached.
+                    handle.Observable.AddPropertyChangedListener(handle.PropertyName, handle.Callback);
+                    handle.ListenerDetached = false;
+                    changed = true;
+                }
+
+                if (object.IsNullOrUndefined(handle.Owner)) break;
             }
 
-            return false;
+            return changed;
         }
 
         /// <summary>
@@ -2584,7 +2608,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         {
             return delegate(INotifyPropertyChanged sender, string propName)
             {
-                if (state.Suspended) return;
+                if (!GraphEngine.CanReadChainOwners(state, entry)) return;
                 // A notification already being dispatched still reaches a chain unwired meanwhile
                 // (its branch closed): rewiring it would read the closed branch's getters.
                 if (object.IsNullOrUndefined(state.ChainListeners)

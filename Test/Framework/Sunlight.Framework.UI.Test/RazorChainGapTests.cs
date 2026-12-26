@@ -315,6 +315,53 @@ namespace Sunlight.Framework.UI.Test
         [AutoFire] public ObservableCollection<ChainTransientHost> Rows { get; set; }
     }
 
+    /// <summary>Observable deep-middle used to retain a detached non-root handle.</summary>
+    public class ChainDeepMid : INotifyPropertyChanged
+    {
+        private Action<INotifyPropertyChanged, string> nextHandlers;
+        private ChainTransientMid next;
+
+        public int NextRemovalAttempts { get; set; }
+        public int LiveNextListeners { get; set; }
+        public ChainTransientMid Next
+        {
+            get { return next; }
+            set
+            {
+                if (next == value) return;
+                next = value;
+                if (nextHandlers != null) nextHandlers(this, "Next");
+            }
+        }
+
+        public void SetNext(ChainTransientMid value) { next = value; }
+
+        public void AddPropertyChangedListener(string propertyName, Action<INotifyPropertyChanged, string> callback)
+        {
+            if (propertyName != "Next") return;
+            LiveNextListeners++;
+            nextHandlers = (Action<INotifyPropertyChanged, string>)Delegate.Combine(nextHandlers, callback);
+        }
+
+        public void RemovePropertyChangedListener(string propertyName, Action<INotifyPropertyChanged, string> callback)
+        {
+            if (propertyName != "Next") return;
+            NextRemovalAttempts++;
+            nextHandlers = (Action<INotifyPropertyChanged, string>)Delegate.Remove(nextHandlers, callback);
+            LiveNextListeners--;
+        }
+    }
+
+    public class ChainDeepHost : ObservableObject
+    {
+        [AutoFire] public ChainDeepMid Root { get; set; }
+    }
+
+    public class ChainDeepRowList : ObservableObject
+    {
+        [AutoFire] public ObservableCollection<ChainDeepHost> Rows { get; set; }
+    }
+
     /// <summary>Skin registration for the #283 fixture.</summary>
     public class RazorChainGapTemplates
     {
@@ -428,6 +475,12 @@ namespace Sunlight.Framework.UI.Test
 
         [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainRefreshRows.skin.cshtml")]
         public static Skin RazorChainRefreshRows
+        {
+            get { return null; }
+        }
+
+        [Skin("Sunlight.Framework.UI.Test.RazorTemplates.RazorChainDeepRows.skin.cshtml")]
+        public static Skin RazorChainDeepRows
         {
             get { return null; }
         }
@@ -1240,6 +1293,270 @@ namespace Sunlight.Framework.UI.Test
                 third.Label = "d";
                 assert.Equal("d", root.QuerySelector(".lbl").TextContent,
                     "The replacement leaf remains live without a remount or manual flush");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+            }
+        }
+
+        [Test]
+        public static void TestFailedRowRemovalDoesNotResurrectDisposedChain(Assert assert)
+        {
+            GraphFlushCoordinator.BatchingEnabled = false;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            GraphFlushCoordinator.Reset();
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var relay = new ChainPlainRelay();
+                relay.State = firstMid;
+                var row = new ChainTransientHost();
+                row.Relay = relay;
+                var list = new ChainTransientRowList();
+                list.Rows = new ObservableCollection<ChainTransientHost>();
+                list.Rows.Add(row);
+                var control = new UISkinableElement(Window.Instance.Document.CreateElement("div"));
+                Mount(control, list, RazorChainGapTemplates.RazorChainRefreshRows);
+
+                var second = NewState("b");
+                var secondMid = new ChainTransientMid();
+                secondMid.SetInner(second);
+                relay.State = secondMid;
+                firstMid.ThrowInnerRemovalOnce = true;
+                bool removalThrew = false;
+                try { list.Rows.RemoveAt(0); }
+                catch (Exception) { removalThrew = true; }
+                assert.IsTrue(removalThrew, "The one-shot middle remover fails row retirement");
+                assert.Equal(0, list.Rows.Count, "The row is removed from the collection");
+                assert.Equal(1, firstMid.InnerRemovalAttempts, "Row retirement reaches the failing remover");
+                assert.Equal(1, first.LiveListeners, "The failed teardown leaves the old leaf attached");
+                int readsAfterTeardown = firstMid.InnerReads;
+
+                first.Label = "stale";
+                assert.Equal(readsAfterTeardown, firstMid.InnerReads,
+                    "The disposed-row callback returns before reading chain owners");
+                assert.Equal(1, firstMid.InnerRemovalAttempts,
+                    "The disposed-row callback does not retry middle removal");
+                assert.Equal(0, second.LiveListeners,
+                    "A disposed row's old-leaf callback cannot attach the silently introduced leaf");
+                assert.Equal(1, first.LiveListeners,
+                    "The disposed-row callback does not trim or rebuild the retained suffix");
+
+                var third = NewState("c");
+                var thirdMid = new ChainTransientMid();
+                thirdMid.SetInner(third);
+                var thirdRelay = new ChainPlainRelay();
+                thirdRelay.State = thirdMid;
+                row.Relay = thirdRelay;
+                assert.Equal(0, third.LiveListeners,
+                    "A normal Relay setter is silent because the disposed row's root stays detached");
+                second.Label = "ignored";
+                third.Label = "also ignored";
+                assert.Equal(0, second.LiveListeners, "The retired row never subscribes the second leaf");
+                assert.Equal(0, third.LiveListeners, "The retired row never subscribes the replacement leaf");
+                assert.Equal(readsAfterTeardown, firstMid.InnerReads,
+                    "Later normal setters still cannot read or recover the disposed row");
+                assert.Equal(1, firstMid.InnerRemovalAttempts,
+                    "Later normal setters do not retry the retired row's failed remover");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+            }
+        }
+
+        [Test]
+        public static void TestFailedGateCloseDoesNotResurrectClosedChain(Assert assert)
+        {
+            GraphFlushCoordinator.BatchingEnabled = false;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            GraphFlushCoordinator.Reset();
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var host = new ChainTransientHost();
+                host.Mid = firstMid;
+                host.Show = true;
+                var control = new UISkinableElement(Window.Instance.Document.CreateElement("div"));
+                var root = Mount(control, host, RazorChainGapTemplates.RazorChainIfTransient);
+                assert.Equal("a", root.QuerySelector(".lbl").TextContent, "The gate renders initially");
+
+                var second = NewState("b");
+                firstMid.SetInner(second);
+                firstMid.ThrowInnerRemovalOnce = true;
+                bool closeThrew = false;
+                try { host.Show = false; }
+                catch (Exception) { closeThrew = true; }
+                assert.IsTrue(closeThrew, "The one-shot middle remover fails gate teardown");
+                assert.Equal(1, firstMid.InnerRemovalAttempts, "Gate teardown reaches the failing remover");
+                assert.Equal(1, first.LiveListeners, "The failed gate teardown leaves the old leaf attached");
+                int readsAfterTeardown = firstMid.InnerReads;
+
+                first.Label = "stale";
+                assert.Equal(readsAfterTeardown, firstMid.InnerReads,
+                    "The closed-gate callback returns before reading chain owners");
+                assert.Equal(1, firstMid.InnerRemovalAttempts,
+                    "The closed-gate callback does not retry middle removal");
+                assert.Equal(0, second.LiveListeners,
+                    "A closed gate's old-leaf callback cannot attach its current leaf");
+                assert.Equal(1, first.LiveListeners,
+                    "The closed-gate callback does not trim or rebuild the retained suffix");
+
+                var third = NewState("c");
+                var thirdMid = new ChainTransientMid();
+                thirdMid.SetInner(third);
+                host.Mid = thirdMid;
+                assert.Equal(0, third.LiveListeners,
+                    "A normal Mid setter is silent because the closed gate's root stays detached");
+                second.Label = "ignored";
+                third.Label = "also ignored";
+                assert.Equal(0, second.LiveListeners, "The closed branch never subscribes the second leaf");
+                assert.Equal(0, third.LiveListeners, "The closed branch never subscribes the replacement leaf");
+                assert.Equal(readsAfterTeardown, firstMid.InnerReads,
+                    "Later normal setters still cannot read or recover the closed branch");
+                assert.Equal(1, firstMid.InnerRemovalAttempts,
+                    "Later normal setters do not retry the closed branch's failed remover");
+
+                host.Show = true;
+                assert.Equal("also ignored", root.QuerySelector(".lbl").TextContent,
+                    "An intentional reopen renders the current value after the failed close");
+                assert.Equal(2, firstMid.InnerRemovalAttempts,
+                    "Reopen retries and completes the one-shot middle removal");
+                assert.Equal(0, first.LiveListeners, "Reopen releases the old leaf during full rewire");
+                assert.Equal(1, third.LiveListeners, "Reopen subscribes the current leaf exactly once");
+                third.Label = "live again";
+                assert.Equal("live again", root.QuerySelector(".lbl").TextContent,
+                    "The intentionally reopened branch is live again");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+            }
+        }
+
+        [Test]
+        public static void TestDetachedRootRepairPreservesUnchangedMiddle(Assert assert)
+        {
+            GraphFlushCoordinator.BatchingEnabled = false;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            GraphFlushCoordinator.Reset();
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var relay = new ChainPlainRelay();
+                relay.State = firstMid;
+                var row = new ChainTransientHost();
+                row.Relay = relay;
+                var list = new ChainTransientRowList();
+                list.Rows = new ObservableCollection<ChainTransientHost>();
+                list.Rows.Add(row);
+                var control = new UISkinableElement(Window.Instance.Document.CreateElement("div"));
+                var root = Mount(control, list, RazorChainGapTemplates.RazorChainRefreshRows);
+
+                control.Deactivate();
+                var second = NewState("b");
+                firstMid.SetInner(second);
+                firstMid.ThrowInnerRemoval = true;
+                bool refreshThrew = false;
+                try { control.Activate(); }
+                catch (Exception) { refreshThrew = true; }
+                assert.IsTrue(refreshThrew, "The persistent middle remover fails the retained-row refresh");
+                assert.Equal(1, firstMid.InnerRemovalAttempts, "The refresh makes one middle removal attempt");
+
+                first.Label = "stale";
+                assert.Equal("b", root.QuerySelector(".lbl").TextContent,
+                    "The old-leaf callback renders the current replacement value");
+                assert.Equal(1, firstMid.InnerRemovalAttempts,
+                    "Repair re-adds the detached root without retrying the unchanged live middle");
+                assert.Equal(0, first.LiveListeners, "Only the stale leaf is detached");
+                assert.Equal(1, second.LiveListeners, "The replacement leaf is subscribed exactly once");
+
+                second.Label = "c";
+                assert.Equal("c", root.QuerySelector(".lbl").TextContent,
+                    "The replacement leaf remains live after detached-root repair");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+            }
+        }
+
+        [Test]
+        public static void TestDetachedNonRootMismatchRebuildsWithoutReattachingOldMiddle(Assert assert)
+        {
+            GraphFlushCoordinator.BatchingEnabled = false;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            GraphFlushCoordinator.Reset();
+            try
+            {
+                var first = NewState("a");
+                var oldTail = new ChainTransientMid();
+                oldTail.SetInner(first);
+                var oldMiddle = new ChainDeepMid();
+                oldMiddle.SetNext(oldTail);
+                var row = new ChainDeepHost();
+                row.Root = oldMiddle;
+                var list = new ChainDeepRowList();
+                list.Rows = new ObservableCollection<ChainDeepHost>();
+                list.Rows.Add(row);
+                var control = new UISkinableElement(Window.Instance.Document.CreateElement("div"));
+                var root = Mount(control, list, RazorChainGapTemplates.RazorChainDeepRows);
+                assert.Equal("a", root.QuerySelector(".lbl").TextContent, "The deep retained row renders initially");
+                assert.Equal(1, oldMiddle.LiveNextListeners, "The non-root middle starts subscribed");
+
+                control.Deactivate();
+                var second = NewState("b");
+                var replacementTail = new ChainTransientMid();
+                replacementTail.SetInner(second);
+                var replacementMiddle = new ChainDeepMid();
+                replacementMiddle.SetNext(replacementTail);
+                row.Root = replacementMiddle;
+                oldTail.ThrowInnerRemovalOnce = true;
+                bool refreshThrew = false;
+                try { control.Activate(); }
+                catch (Exception) { refreshThrew = true; }
+                assert.IsTrue(refreshThrew, "A later remover fails after the non-root middle detached");
+                assert.Equal(1, oldMiddle.NextRemovalAttempts,
+                    "The non-root middle was successfully detached before the later failure");
+                assert.Equal(0, oldMiddle.LiveNextListeners,
+                    "The failed refresh leaves the non-root middle detached");
+                assert.Equal(1, oldTail.InnerRemovalAttempts, "The following middle fails once");
+                assert.Equal(1, first.LiveListeners, "The old leaf survives to trigger recovery");
+
+                first.Label = "stale";
+                assert.Equal("b", root.QuerySelector(".lbl").TextContent,
+                    "The mismatched detached middle rebuilds from the current root");
+                assert.Equal(1, oldMiddle.NextRemovalAttempts,
+                    "Recovery does not remove the already-detached old middle twice");
+                assert.Equal(0, oldMiddle.LiveNextListeners,
+                    "Recovery does not reattach the mismatched old middle");
+                assert.Equal(0, replacementMiddle.NextRemovalAttempts,
+                    "The current middle is wired without an unnecessary removal");
+                assert.Equal(1, replacementMiddle.LiveNextListeners,
+                    "The current middle is subscribed exactly once");
+                assert.Equal(2, oldTail.InnerRemovalAttempts,
+                    "The later one-shot remover is retried once during suffix recovery");
+                assert.Equal(0, first.LiveListeners, "The stale leaf is detached");
+                assert.Equal(1, second.LiveListeners, "The replacement leaf is subscribed exactly once");
+
+                second.Label = "c";
+                assert.Equal("c", root.QuerySelector(".lbl").TextContent,
+                    "The replacement leaf remains live after the deep mismatch recovery");
             }
             finally
             {
