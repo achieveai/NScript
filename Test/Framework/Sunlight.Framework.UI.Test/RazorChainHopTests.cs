@@ -112,11 +112,14 @@ namespace Sunlight.Framework.UI.Test
 
         private ChainHolder other;
 
+        public int OtherReads;
+
         /// <summary>Second gated chain's hop; throws unless Inner is set.</summary>
         public ChainHolder Other
         {
             get
             {
+                this.OtherReads++;
                 if (!this.Inner) throw new Exception("Other read while its branch is closed");
                 return this.other;
             }
@@ -1111,6 +1114,71 @@ namespace Sunlight.Framework.UI.Test
             assert.Equal("<missing>", Text(control.Element, ".other"), "The @else side was never rendered");
             assert.Equal(0, other.LiveListeners, "The retry does not wire the unrendered @else chain");
             assert.Equal(0, label.LiveListeners, "The closed @if chain stays unwired");
+        }
+
+        [Test]
+        public static void TestFailedCloseDoesNotDirtyUnrenderedElse(Assert assert)
+        {
+            var first = NewTwoGateHost(NewState("one"), NewState("uno"), "dispose-boom-chain");
+            var control = MountControl(first, RazorChainHopTemplates.RazorChainHopDisposeThrowGate);
+            assert.Equal("one", Text(control.Element, ".gated"), "The @if side renders at mount");
+
+            var label = NewState("two");
+            var other = NewState("dos");
+            var second = NewTwoGateHost(label, other, "two");
+            second.Show = false;
+            second.Inner = false;
+            int throwsLeft = FuDisposeThrowControl.DisposeThrowsLeft;
+            FuDisposeThrowControl.DisposeThrowsLeft = 1;
+            string closeError = null;
+            try
+            {
+                control.DataContext = second;
+            }
+            catch (Exception ex)
+            {
+                closeError = ex.Message;
+            }
+            finally
+            {
+                // The next swap retries the failed side's Dispose; let that retry recover.
+                FuDisposeThrowControl.DisposeThrowsLeft = 0;
+            }
+            assert.IsTrue(closeError != null && closeError.IndexOf("dispose boom") >= 0,
+                "The @if teardown fails before the @else side is inserted");
+            int readsAfterFailedClose = second.OtherReads;
+
+            string notificationError = null;
+            try
+            {
+                second.RaiseBoom();
+            }
+            catch (Exception ex)
+            {
+                notificationError = ex.Message;
+            }
+            assert.Equal(null, notificationError,
+                "An independent notification does not throw by reading the unrendered @else getter");
+            assert.Equal(readsAfterFailedClose, second.OtherReads,
+                "The failed close leaves zero @else reads for an independent notification");
+            assert.Equal("<missing>", Text(control.Element, ".other"),
+                "The failed close still has no rendered @else branch");
+            assert.Equal(0, other.LiveListeners,
+                "The independent notification does not wire the unrendered @else chain");
+
+            second.Inner = true;
+            second.Show = true;
+            second.Show = false;
+            assert.Equal("dos", Text(control.Element, ".other"),
+                "A later successful transition renders the @else side");
+            assert.Equal(1, other.LiveListeners,
+                "The successfully rendered @else side wires its current leaf exactly once");
+            assert.Equal(0, label.LiveListeners,
+                "The successfully rendered @else side leaves the @if leaf detached");
+            other.Label = "tres";
+            assert.Equal("tres", Text(control.Element, ".other"),
+                "The successfully recovered @else side remains live");
+            FuDisposeThrowControl.DisposeThrowsLeft = throwsLeft;
         }
 
         [Test]

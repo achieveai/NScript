@@ -1363,15 +1363,15 @@ namespace Sunlight.Framework.UI.Test
                 thirdMid.SetInner(third);
                 var thirdRelay = new ChainPlainRelay();
                 thirdRelay.State = thirdMid;
+                int readsBeforeReplacement = thirdMid.InnerReads;
                 row.Relay = thirdRelay;
-                int readsAfterReplacement = thirdMid.InnerReads;
                 assert.Equal(0, third.LiveListeners,
                     "A normal Relay setter is silent because the disposed row's root stays detached");
                 second.Label = "ignored";
                 third.Label = "also ignored";
                 assert.Equal(0, second.LiveListeners, "The retired row never subscribes the second leaf");
                 assert.Equal(0, third.LiveListeners, "The retired row never subscribes the replacement leaf");
-                assert.Equal(readsAfterReplacement, thirdMid.InnerReads,
+                assert.Equal(readsBeforeReplacement, thirdMid.InnerReads,
                     "Later normal setters still cannot read the disposed row's current middle hop");
                 assert.Equal(1, firstMid.InnerRemovalAttempts,
                     "Later normal setters do not retry the retired row's failed remover");
@@ -1426,15 +1426,15 @@ namespace Sunlight.Framework.UI.Test
                 var third = NewState("c");
                 var thirdMid = new ChainTransientMid();
                 thirdMid.SetInner(third);
+                int readsBeforeReplacement = thirdMid.InnerReads;
                 host.Mid = thirdMid;
-                int readsAfterReplacement = thirdMid.InnerReads;
                 assert.Equal(0, third.LiveListeners,
                     "A normal Mid setter is silent because the closed gate's root stays detached");
                 second.Label = "ignored";
                 third.Label = "also ignored";
                 assert.Equal(0, second.LiveListeners, "The closed branch never subscribes the second leaf");
                 assert.Equal(0, third.LiveListeners, "The closed branch never subscribes the replacement leaf");
-                assert.Equal(readsAfterReplacement, thirdMid.InnerReads,
+                assert.Equal(readsBeforeReplacement, thirdMid.InnerReads,
                     "Later normal setters still cannot read the closed branch's current middle hop");
                 assert.Equal(1, firstMid.InnerRemovalAttempts,
                     "Later normal setters do not retry the closed branch's failed remover");
@@ -1501,15 +1501,15 @@ namespace Sunlight.Framework.UI.Test
                 var third = NewState("c");
                 var thirdMid = new ChainTransientMid();
                 thirdMid.SetInner(third);
+                int readsBeforeReplacement = thirdMid.InnerReads;
                 host.Mid = thirdMid;
-                int readsAfterReplacement = thirdMid.InnerReads;
                 assert.Equal(0, third.LiveListeners,
                     "The nested failed close leaves the root detached, so a normal Mid setter is silent");
                 second.Label = "ignored";
                 third.Label = "also ignored";
                 assert.Equal(0, second.LiveListeners, "The closed outer branch never subscribes the second leaf");
                 assert.Equal(0, third.LiveListeners, "The closed outer branch never subscribes the replacement leaf");
-                assert.Equal(readsAfterReplacement, thirdMid.InnerReads,
+                assert.Equal(readsBeforeReplacement, thirdMid.InnerReads,
                     "Later setters still cannot read the nested branch's current middle hop");
                 assert.Equal(attemptsAfterClose, firstMid.InnerRemovalAttempts,
                     "Later setters do not retry the nested branch's failed remover");
@@ -1540,6 +1540,71 @@ namespace Sunlight.Framework.UI.Test
                 third.Label = "f";
                 assert.Equal("f", root.QuerySelector(".lbl").TextContent,
                     "The successfully reopened nested branch remains live");
+            }
+            finally
+            {
+                GraphFlushCoordinator.BatchingEnabled = false;
+                GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+                GraphFlushCoordinator.Reset();
+            }
+        }
+
+        [Test]
+        public static void TestNestedGateReopenRetriesDoubleFailedCleanup(Assert assert)
+        {
+            GraphFlushCoordinator.BatchingEnabled = false;
+            GraphFlushCoordinator.Mode = GraphFlushMode.Microtask;
+            GraphFlushCoordinator.Reset();
+            try
+            {
+                var first = NewState("a");
+                var firstMid = new ChainTransientMid();
+                firstMid.SetInner(first);
+                var host = new ChainTransientHost();
+                host.Mid = firstMid;
+                host.Show = true;
+                host.Flag = true;
+                var control = new UISkinableElement(Window.Instance.Document.CreateElement("div"));
+                var root = Mount(control, host, RazorChainGapTemplates.RazorChainIfTransientNested);
+                assert.Equal("a", root.QuerySelector(".lbl").TextContent, "Both nested gates render initially");
+
+                // The first throw aborts the outer close; the second aborts the catch's
+                // ApplyGateClosure while it is resetting the nested side.
+                firstMid.ThrowInnerRemoval = true;
+                firstMid.ThrowInnerRemovalOnce = true;
+                bool closeThrew = false;
+                try { host.Show = false; }
+                catch (Exception) { closeThrew = true; }
+                assert.IsTrue(closeThrew, "The failed outer close still reports the remover error");
+                assert.Equal(2, firstMid.InnerRemovalAttempts,
+                    "Both the original nested teardown and its catch cleanup fail");
+
+                firstMid.ThrowInnerRemoval = false;
+                host.Show = true;
+                var labels = root.QuerySelectorAll(".lbl");
+                assert.Equal(1, labels.Length,
+                    "The next swap retries the failed side's cleanup and renders one nested branch");
+                var label = root.QuerySelector(".lbl");
+                assert.Equal("a", label == null ? "<missing>" : label.TextContent,
+                    "The recovered nested branch renders its current text");
+                assert.Equal(3, firstMid.InnerRemovalAttempts,
+                    "The next swap retries the failed remover exactly once before rewiring");
+                assert.Equal(1, first.LiveListeners,
+                    "The recovered nested branch has exactly one live leaf listener");
+                first.Label = "b";
+                label = root.QuerySelector(".lbl");
+                assert.Equal("b", label == null ? "<missing>" : label.TextContent,
+                    "The recovered nested branch responds to live edits without another toggle");
+
+                host.Show = false;
+                host.Show = true;
+                assert.Equal(1, root.QuerySelectorAll(".lbl").Length,
+                    "A later successful close and reopen still renders one nested branch");
+                label = root.QuerySelector(".lbl");
+                assert.Equal("b", label == null ? "<missing>" : label.TextContent,
+                    "The later successful reopen preserves the current text");
+                assert.Equal(1, first.LiveListeners,
+                    "The later successful reopen does not duplicate the leaf listener");
             }
             finally
             {

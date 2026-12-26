@@ -213,15 +213,17 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                         continue;
                     }
 
-                    // Skip gated nodes whose gate is closed (or inverted gate that is open).
+                    // Skip gated nodes until their actual branch is rendered. Logical GateOpen
+                    // changes before a swap and remains changed when teardown throws; using it here
+                    // would admit dirty nodes from a side that was never inserted.
                     // A gate node must never skip itself — it is the controller, not a gated child.
                     int gateIdx = desc.GateIndices[i];
-                    if (gateIdx >= 0 && gateIdx != i && !state.GateOpen[gateIdx])
+                    if (gateIdx >= 0 && gateIdx != i && state.GateRenderedSides[gateIdx] != 1)
                     {
                         state.Dirty[i] = false;
                         continue;
                     }
-                    if (gateIdx <= -2 && state.GateOpen[-(gateIdx + 2)])
+                    if (gateIdx <= -2 && state.GateRenderedSides[-(gateIdx + 2)] != 2)
                     {
                         state.Dirty[i] = false;
                         continue;
@@ -260,14 +262,32 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                             && object.IsNullOrUndefined(state.GateElements[i]);
 
                         // DOM swap: remove old branch, insert new branch.
+                        int invertedRef = -(i + 2);
                         if (gateIsOpen != wasOpen || firstRender)
                         {
                             GateTargetInfo gateInfo = (GateTargetInfo)desc.TargetInfos[i];
                             if (!object.IsNullOrUndefined(gateInfo))
                             {
+                                // GateOpen already names the destination when an earlier swap
+                                // failed. A retained element with no rendered side identifies the
+                                // old branch whose teardown/catch cleanup still needs to finish.
+                                bool retryFailedCleanup =
+                                    !object.IsNullOrUndefined(state.GateElements[i])
+                                    && state.GateRenderedSides[i] == 0;
+                                int closedSide = retryFailedCleanup
+                                    ? (wasOpen ? invertedRef : i)
+                                    : (wasOpen ? i : invertedRef);
                                 try
                                 {
-                                    GraphEngine.TearDownGateBranch(desc, state, gateInfo, i, wasOpen);
+                                    GraphEngine.TearDownGateBranch(
+                                        desc, state, gateInfo, i, closedSide == i);
+                                    if (retryFailedCleanup)
+                                    {
+                                        // Reset nested gate state and cached values only after their
+                                        // retained teardown has succeeded; the destination is still
+                                        // clean until its branch is inserted and marked below.
+                                        GraphEngine.ApplyGateClosure(desc, state, closedSide);
+                                    }
                                 }
                                 catch (Exception teardownError)
                                 {
@@ -275,8 +295,6 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                                     // values: a later render creates fresh DOM, whose required writes
                                     // must not be skipped as unchanged. Reset nested gates as well,
                                     // but keep the original teardown failure as the reported error.
-                                    int closedSide = wasOpen ? i : -(i + 2);
-                                    int newSide = gateIsOpen ? i : -(i + 2);
                                     try
                                     {
                                         GraphEngine.ApplyGateClosure(desc, state, closedSide);
@@ -285,10 +303,6 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                                     {
                                         // ApplyGateClosure attempts every node; the teardown error
                                         // already reports this failed transition to the caller.
-                                    }
-                                    finally
-                                    {
-                                        GraphEngine.MarkGatedConsumersDirty(desc, state, newSide);
                                     }
                                     throw teardownError;
                                 }
@@ -316,8 +330,6 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                                 }
                             }
                         }
-
-                        int invertedRef = -(i + 2);
 
                         if (!gateIsOpen && wasOpen)
                         {
