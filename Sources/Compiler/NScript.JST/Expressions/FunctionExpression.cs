@@ -255,6 +255,16 @@ namespace NScript.JST
                 .Write(Symbols.BracketOpenCurly)
                 .EnterScope();
 
+            // The complete string-literal prologue comes first: a hoisted var line or
+            // parentheses around any prefix would end it before a later 'use strict'.
+            int directiveCount = 0;
+            while (directiveCount < this.Statements.Count
+                && this.Statements[directiveCount] is ExpressionStatement statement
+                && (statement.IsDirective || statement.IsInDirectivePrologue))
+            {
+                writer.Write(this.Statements[directiveCount++]);
+            }
+
             if (this.innerScope.UsedLocalIdentifiers.Count > 0)
             {
                 int realIdentifiers = 0;
@@ -286,9 +296,9 @@ namespace NScript.JST
                 }
             }
 
-            foreach (Statement statement in this.Statements)
+            for (int statementIndex = directiveCount; statementIndex < this.Statements.Count; statementIndex++)
             {
-                writer.Write(statement);
+                writer.Write(this.Statements[statementIndex]);
             }
 
             writer.ExitScope().Write(Symbols.BracketCloseCurly);

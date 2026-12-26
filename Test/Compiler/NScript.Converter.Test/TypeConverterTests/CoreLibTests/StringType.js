@@ -94,13 +94,12 @@ function String__Equals(s1, s2, ignoreCase) {
 }
 function String__Format(format, values) {
   return format.replace(String__get_FormatHelperRegex(), function(str, m) {
-    var index, value; {
-      index = parseInt(m.substr(1));
-      value = values.get_item(index);
-      if (!value)
-        return "";
-      return value.toString();
-    }
+    var index, value;
+    index = parseInt(m.substr(1));
+    value = values.get_item(index);
+    if (!value)
+      return "";
+    return value.toString();
   });
 }
 function String__Formata(format, value) {

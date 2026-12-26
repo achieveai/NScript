@@ -99,7 +99,7 @@ function Type__VariantMatch(target, source) {
 }
 function Type__InterfaceDispatcher(prefix, count) {
   return function() {
-      return this[Type__FindInterfaceSlot(this, prefix, arguments[count] || null)].apply(this, arguments);
+    return this[Type__FindInterfaceSlot(this, prefix, arguments[count] || null)].apply(this, arguments);
   };
 }
 function Type__FindInterfaceSlot(instance, prefix, iface) {
@@ -288,7 +288,7 @@ function Type__GetDefaultConstructor(type) {
     return type.defaultConstructor;
   else
     return function() {
-        return null;
+      return null;
     };
 }
 function Type__GetDefaultValueStatic(type) {

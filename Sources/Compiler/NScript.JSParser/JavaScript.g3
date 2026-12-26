@@ -157,7 +157,7 @@ emptyStatement
     ;
 
 expressionStatement
-    : expression SkipSpace!* SEMI!
+    : expression SkipSpace* SEMI -> ^(EXPR expression)
     ;
 
 ifStatement

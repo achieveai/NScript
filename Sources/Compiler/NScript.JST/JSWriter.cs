@@ -326,12 +326,25 @@ namespace NScript.JST
         /// <returns>Self</returns>
         public JSWriter WriteStr(string strToken)
         {
+            return this.WriteStr(strToken, false);
+        }
+
+        /// <summary>
+        /// Writes the STR.
+        /// </summary>
+        /// <param name="strToken">The STR token.</param>
+        /// <param name="isNonStrictDirective">Whether this is a non-strict prologue string.</param>
+        /// <returns>Self</returns>
+        public JSWriter WriteStr(string strToken, bool isNonStrictDirective)
+        {
             this.tokens.AddLast(
                 new LinkedListNode<TokenBase>(
                     new GenericStrToken(
                         this.GetTopLocation(),
                         strToken,
-                        TokenType.StrToken)));
+                        TokenType.StrToken,
+                        null,
+                        isNonStrictDirective)));
 
             return this;
         }
@@ -1209,7 +1222,18 @@ namespace NScript.JST
             switch (token.Type)
             {
                 case TokenType.StrToken:
-                    return string.Format("\"{0}\"", Utils.ToJSString(token.String));
+                {
+                    string value = Utils.ToJSString(token.String);
+                    if (token.IsNonStrictDirective && token.String == "use strict")
+                    {
+                        // A directive's value is not enough to activate strict mode: its source
+                        // must be the exact, unescaped spelling. Keep an escaped lookalike safe
+                        // without parentheses, which would end the containing prologue (#262).
+                        value = "use\\x20strict";
+                    }
+
+                    return string.Format("\"{0}\"", value);
+                }
                 case TokenType.NumToken:
                 case TokenType.IdentifierToken:
                     return token.String;
