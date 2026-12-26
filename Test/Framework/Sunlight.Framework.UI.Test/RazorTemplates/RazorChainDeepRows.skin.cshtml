@@ -1,0 +1,3 @@
+@model Sunlight.Framework.UI.Test.ChainDeepRowList
+
+<div>@foreach (var row in Model.Rows) { <span class="lbl">@row.Root.Next.Inner.Label</span> }</div>

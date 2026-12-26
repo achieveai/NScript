@@ -65,16 +65,49 @@ namespace NScript.RazorSkin.CodeGen
             foreach (var node in syntax.DescendantNodesAndSelf().OfType<ExpressionSyntax>())
             {
                 // Only the outermost node of a chain: skip `Model` in `Model.Flag`
-                // and the `Flag` name part itself.
+                // and the `Flag` name part itself, and every part of `Model.A?.B`.
                 if (node.Parent is MemberAccessExpressionSyntax parent
                     && parent.Kind() == SyntaxKind.SimpleMemberAccessExpression)
                     continue;
+                if (Converter.IsInsideConditionalAccess(node))
+                    continue;
 
                 var segments = new List<string>();
-                if (Converter.TryFlatten(node, segments))
+                if (Converter.TryFlatten(node, segments)
+                    || Converter.TryFlattenConditional(node, segments, new List<int>()))
                     paths.Add(segments);
             }
             return paths;
+        }
+
+        /// <summary>
+        /// True when every read rooted at <paramref name="rootName"/> starts with root <c>?.</c>.
+        /// This deliberately rejects other null-safe shapes: it is the narrow proof the graph needs
+        /// before invoking a mixed Control/Model getter with a null Model.
+        /// </summary>
+        internal static bool AreRootReadsNullConditional(string csharpExpression, string rootName)
+        {
+            if (string.IsNullOrWhiteSpace(csharpExpression)) return false;
+            var syntax = SyntaxFactory.ParseExpression(csharpExpression);
+            if (syntax.ContainsDiagnostics) return false;
+
+            bool found = false;
+            foreach (var identifier in syntax.DescendantNodesAndSelf().OfType<IdentifierNameSyntax>()
+                .Where(node => node.Identifier.ValueText == rootName))
+            {
+                // A property named Model in another path is not a Model source read.
+                if (identifier.Parent is MemberAccessExpressionSyntax member
+                    && member.Name == identifier) continue;
+
+                found = true;
+                Microsoft.CodeAnalysis.SyntaxNode current = identifier;
+                while (current.Parent is ParenthesizedExpressionSyntax parenthesized)
+                    current = parenthesized;
+                if (!(current.Parent is ConditionalAccessExpressionSyntax conditional)
+                    || conditional.Expression != current) return false;
+            }
+
+            return found;
         }
 
         /// <summary>
@@ -205,6 +238,9 @@ namespace NScript.RazorSkin.CodeGen
                     case InvocationExpressionSyntax invocation:
                         return VisitInvocation(invocation);
 
+                    case ConditionalAccessExpressionSyntax conditionalAccess:
+                        return VisitConditionalAccess(conditionalAccess);
+
                     case IdentifierNameSyntax _:
                     case MemberAccessExpressionSyntax _:
                         return VisitPath(node);
@@ -242,7 +278,65 @@ namespace NScript.RazorSkin.CodeGen
                         throw Fail("operator '" + binary.OperatorToken.Text + "' is not supported");
                 }
 
+                if (IsRelational(op))
+                    return VisitRelational(binary, op);
+
                 return new BinaryExpression(null, _scope, op, Visit(binary.Left), Visit(binary.Right));
+            }
+
+            private static bool IsRelational(BinaryOperator op)
+                => op == BinaryOperator.LessThan || op == BinaryOperator.LessThanOrEqual
+                    || op == BinaryOperator.GreaterThan || op == BinaryOperator.GreaterThanOrEqual;
+
+            /// <summary>
+            /// C# relational operators on a nullable are false when an operand is null; JavaScript
+            /// coerces null to 0, so <c>null &lt;= 0</c> is true. Capture every non-literal operand
+            /// once, in C# left-to-right order, before either null test. The comma sequence is the
+            /// relational operand's replacement, so an enclosing <c>&amp;&amp;</c> or <c>||</c>
+            /// still decides whether the comparison is reached at all.
+            /// </summary>
+            private Expression VisitRelational(BinaryExpressionSyntax binary, BinaryOperator op)
+            {
+                var left = Visit(binary.Left);
+                var right = Visit(binary.Right);
+                Expression capture = null;
+                Expression guard = null;
+
+                left = CaptureNullable(binary.Left, left, ref capture, ref guard);
+                right = CaptureNullable(binary.Right, right, ref capture, ref guard);
+
+                Expression comparison = new BinaryExpression(null, _scope, op, left, right);
+                Expression result = guard == null
+                    ? comparison
+                    : new BinaryExpression(null, _scope, BinaryOperator.LogicalAnd, guard, comparison);
+                return capture == null
+                    ? result
+                    : new BinaryExpression(null, _scope, BinaryOperator.Comma, capture, result);
+            }
+
+            private Expression CaptureNullable(
+                ExpressionSyntax operand, Expression value, ref Expression capture, ref Expression guard)
+            {
+                while (operand is ParenthesizedExpressionSyntax parenthesized)
+                    operand = parenthesized.Expression;
+                if (operand is PrefixUnaryExpressionSyntax negated
+                    && negated.Kind() == SyntaxKind.UnaryMinusExpression)
+                    operand = negated.Operand;
+                if (operand is LiteralExpressionSyntax) return value;
+
+                var temp = SimpleIdentifier.CreateScopeIdentifier(_scope, "nc" + _coalesceTemp++, true);
+                var assignment = new BinaryExpression(null, _scope, BinaryOperator.Assignment,
+                    new IdentifierExpression(temp, _scope), value);
+                capture = capture == null
+                    ? assignment
+                    : new BinaryExpression(null, _scope, BinaryOperator.Comma, capture, assignment);
+
+                var test = new BinaryExpression(null, _scope, BinaryOperator.NotEquals,
+                    new IdentifierExpression(temp, _scope), new NullLiteralExpression(_scope));
+                guard = guard == null
+                    ? test
+                    : new BinaryExpression(null, _scope, BinaryOperator.LogicalAnd, guard, test);
+                return new IdentifierExpression(temp, _scope);
             }
 
             /// <summary>
@@ -339,6 +433,98 @@ namespace NScript.RazorSkin.CodeGen
                     throw Fail("'" + invocation + "' cannot be resolved to an instance method on "
                         + "Model, Control or the loop variable");
                 return resolved;
+            }
+
+            /// <summary>
+            /// Lowers <c>Model.A?.B</c>. The resolver reads every property after the first hop null-safe
+            /// and once, as <c>(h = Model.A) == null ? null : h.B</c>, so a <c>?.</c> after the first
+            /// hop needs no check of its own: a second read of its prefix could see a different value
+            /// from a computed getter. A <c>?.</c> on the root (<c>Model?.A</c>) is checked here:
+            /// the root is a getter argument, so reading it twice is stable.
+            /// </summary>
+            private Expression VisitConditionalAccess(ConditionalAccessExpressionSyntax node)
+            {
+                var segments = new List<string>();
+                var nullChecks = new List<int>();
+                if (!TryFlattenConditional(node, segments, nullChecks))
+                    throw Fail("'" + node + "' is not a simple member path");
+
+                Expression result = ResolveSegments(segments, node);
+                if (nullChecks.Contains(1))
+                {
+                    var root = ResolveSegments(segments.Take(1).ToList(), node);
+                    result = new ConditionalOperatorExpression(null, _scope,
+                        new BinaryExpression(null, _scope, BinaryOperator.Equals,
+                            root, new NullLiteralExpression(_scope)),
+                        new NullLiteralExpression(_scope),
+                        result);
+                }
+
+                return result;
+            }
+
+            private Expression ResolveSegments(List<string> segments, ExpressionSyntax node)
+            {
+                var resolved = _resolvePath(segments);
+                if (resolved == null)
+                    throw Fail("'" + node + "' cannot be resolved (supported: Model, Control or the loop "
+                        + "variable, an instance property path on any of them, Root.Property, or a static Type.Member)");
+                return resolved;
+            }
+
+            /// <summary>
+            /// Flattens a member path that uses <c>?.</c> (<c>Model.A?.B.C?.D</c>) into its names,
+            /// and records in <paramref name="nullChecks"/> how many names precede each <c>?.</c>.
+            /// </summary>
+            internal static bool TryFlattenConditional(
+                ExpressionSyntax node, List<string> segments, List<int> nullChecks)
+            {
+                switch (node)
+                {
+                    case ConditionalAccessExpressionSyntax conditional:
+                        if (!TryFlattenConditional(conditional.Expression, segments, nullChecks)) return false;
+                        nullChecks.Add(segments.Count);
+                        return TryFlattenBound(conditional.WhenNotNull, segments, nullChecks);
+                    default:
+                        return TryFlatten(node, segments);
+                }
+            }
+
+            /// <summary>The part after a <c>?.</c>: it starts with a member binding (<c>.B</c>).</summary>
+            private static bool TryFlattenBound(
+                ExpressionSyntax node, List<string> segments, List<int> nullChecks)
+            {
+                switch (node)
+                {
+                    case MemberBindingExpressionSyntax binding when binding.Name is IdentifierNameSyntax name:
+                        segments.Add(name.Identifier.ValueText);
+                        return true;
+                    case MemberAccessExpressionSyntax member
+                        when member.Kind() == SyntaxKind.SimpleMemberAccessExpression
+                            && member.Name is IdentifierNameSyntax name:
+                        if (!TryFlattenBound(member.Expression, segments, nullChecks)) return false;
+                        segments.Add(name.Identifier.ValueText);
+                        return true;
+                    case ConditionalAccessExpressionSyntax conditional:
+                        if (!TryFlattenBound(conditional.Expression, segments, nullChecks)) return false;
+                        nullChecks.Add(segments.Count);
+                        return TryFlattenBound(conditional.WhenNotNull, segments, nullChecks);
+                    default:
+                        return false;
+                }
+            }
+
+            /// <summary>Whether <paramref name="node"/> is a part of a larger <c>?.</c> path.</summary>
+            internal static bool IsInsideConditionalAccess(ExpressionSyntax node)
+            {
+                for (var parent = node.Parent; parent is ExpressionSyntax; parent = parent.Parent)
+                {
+                    if (parent is ConditionalAccessExpressionSyntax) return true;
+                    if (!(parent is MemberAccessExpressionSyntax || parent is MemberBindingExpressionSyntax))
+                        return false;
+                }
+
+                return false;
             }
 
             private Expression VisitPath(ExpressionSyntax node)

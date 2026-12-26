@@ -36,6 +36,12 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         public NativeArray<NativeArray<ChainListenerHandle>> ChainListeners;
 
         /// <summary>
+        /// Per-subscription flag for a chain whose owner scan, listener removal, or suffix wiring
+        /// failed. Its retained handles must be reconciled after a flush settles.
+        /// </summary>
+        public NativeArray<bool> ChainRewirePending;
+
+        /// <summary>
         /// Set when a chain inside an @if was left unwired because its gate had not been
         /// evaluated for the current sources; the end of the evaluation pass wires it.
         /// </summary>
@@ -74,6 +80,13 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// that throws does not leave a half-switched gate looking rendered to chain wiring.
         /// </summary>
         public NativeArray<int> GateRenderedSides;
+
+        /// <summary>
+        /// Side of each gate whose teardown has started but whose branch has not yet been removed:
+        /// 1 for @if, 2 for @else, 0 when no cleanup is retained. Unlike GateOpen, this continues
+        /// to identify the actual retained branch across any number of failed requested transitions.
+        /// </summary>
+        public NativeArray<int> GateCleanupSides;
 
         /// <summary>
         /// All top-level nodes of the active branch per Gate node, when the
@@ -175,6 +188,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             {
                 this.GateElements = new NativeArray(n);
                 this.GateRenderedSides = new NativeArray<int>(n);
+                this.GateCleanupSides = new NativeArray<int>(n);
                 this.GateExtraElements = new NativeArray(n);
                 this.GateOpen = new NativeArray<bool>(n);
                 // All gates start open (true). Gate.Evaluate during initial push
@@ -228,7 +242,19 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
     /// </summary>
     public class ChainListenerHandle
     {
+        /// <summary>The object that owned this hop when it was wired; null past a null hop.</summary>
+        public object Owner;
+
+        /// <summary>The owner, when it is observable and has the listener attached.</summary>
         public INotifyPropertyChanged Observable;
+
+        /// <summary>
+        /// Set after a full unwire successfully removes this listener. If a later hop throws, the
+        /// retained handle distinguishes this detached observable hop from plain hops, which stay
+        /// false, and from still-subscribed hops. Resume wires it again even when its owner is unchanged.
+        /// </summary>
+        public bool ListenerDetached;
+
         public string PropertyName;
         public Action<INotifyPropertyChanged, string> Callback;
     }

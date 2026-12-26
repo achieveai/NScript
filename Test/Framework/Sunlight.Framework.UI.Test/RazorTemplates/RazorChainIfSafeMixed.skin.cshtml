@@ -1,0 +1,4 @@
+@model Sunlight.Framework.UI.Test.ChainMixedModel
+@control Sunlight.Framework.UI.Test.ChainMixedView
+
+<div>@if (Control.Child?.Flag == true || Model?.Enabled == true) { <b class="on">on</b> }</div>

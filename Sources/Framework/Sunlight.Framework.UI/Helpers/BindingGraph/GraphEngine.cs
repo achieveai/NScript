@@ -213,15 +213,17 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                         continue;
                     }
 
-                    // Skip gated nodes whose gate is closed (or inverted gate that is open).
+                    // Skip gated nodes until their actual branch is rendered. Logical GateOpen
+                    // changes before a swap and remains changed when teardown throws; using it here
+                    // would admit dirty nodes from a side that was never inserted.
                     // A gate node must never skip itself — it is the controller, not a gated child.
                     int gateIdx = desc.GateIndices[i];
-                    if (gateIdx >= 0 && gateIdx != i && !state.GateOpen[gateIdx])
+                    if (gateIdx >= 0 && gateIdx != i && state.GateRenderedSides[gateIdx] != 1)
                     {
                         state.Dirty[i] = false;
                         continue;
                     }
-                    if (gateIdx <= -2 && state.GateOpen[-(gateIdx + 2)])
+                    if (gateIdx <= -2 && state.GateRenderedSides[-(gateIdx + 2)] != 2)
                     {
                         state.Dirty[i] = false;
                         continue;
@@ -260,12 +262,51 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                             && object.IsNullOrUndefined(state.GateElements[i]);
 
                         // DOM swap: remove old branch, insert new branch.
+                        int invertedRef = -(i + 2);
                         if (gateIsOpen != wasOpen || firstRender)
                         {
                             GateTargetInfo gateInfo = (GateTargetInfo)desc.TargetInfos[i];
                             if (!object.IsNullOrUndefined(gateInfo))
                             {
-                                GraphEngine.TearDownGateBranch(desc, state, gateInfo, i, wasOpen);
+                                // A retained element with no rendered side identifies an earlier
+                                // transition whose teardown/catch cleanup still needs to finish.
+                                // GateOpen only names the last requested destination; CleanupSides
+                                // survives repeated failures and identifies the actual retained side.
+                                bool retryFailedCleanup =
+                                    !object.IsNullOrUndefined(state.GateElements[i])
+                                    && state.GateRenderedSides[i] == 0;
+                                int closedSide = retryFailedCleanup
+                                    ? (state.GateCleanupSides[i] == 1 ? i : invertedRef)
+                                    : (wasOpen ? i : invertedRef);
+                                try
+                                {
+                                    GraphEngine.TearDownGateBranch(
+                                        desc, state, gateInfo, i, closedSide == i);
+                                    if (retryFailedCleanup)
+                                    {
+                                        // Reset nested gate state and cached values only after their
+                                        // retained teardown has succeeded; the destination is still
+                                        // clean until its branch is inserted and marked below.
+                                        GraphEngine.ApplyGateClosure(desc, state, closedSide);
+                                    }
+                                }
+                                catch (Exception teardownError)
+                                {
+                                    // The failed transition still retires the old side's cached
+                                    // values: a later render creates fresh DOM, whose required writes
+                                    // must not be skipped as unchanged. Reset nested gates as well,
+                                    // but keep the original teardown failure as the reported error.
+                                    try
+                                    {
+                                        GraphEngine.ApplyGateClosure(desc, state, closedSide);
+                                    }
+                                    catch (Exception)
+                                    {
+                                        // ApplyGateClosure attempts every node; the teardown error
+                                        // already reports this failed transition to the caller.
+                                    }
+                                    throw teardownError;
+                                }
 
                                 // Insert new branch template.
                                 object templateObj = gateIsOpen
@@ -290,8 +331,6 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                                 }
                             }
                         }
-
-                        int invertedRef = -(i + 2);
 
                         if (!gateIsOpen && wasOpen)
                         {
@@ -833,6 +872,17 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         private static void TearDownGateBranch(
             GraphDescriptor desc, GraphState state, GateTargetInfo gateInfo, int gateIdx, bool wasOpen)
         {
+            // Capture the actual side before RenderedSides is cleared. On retry, preserve the
+            // original cleanup side even when one or more intervening requests changed GateOpen.
+            int cleanupSide = state.GateCleanupSides[gateIdx];
+            if (cleanupSide != 1 && cleanupSide != 2)
+            {
+                cleanupSide = state.GateRenderedSides[gateIdx];
+                if (cleanupSide != 1 && cleanupSide != 2) cleanupSide = wasOpen ? 1 : 2;
+                state.GateCleanupSides[gateIdx] = cleanupSide;
+            }
+            wasOpen = cleanupSide == 1;
+
             // No side counts as rendered from here on, even if a step below throws.
             state.GateRenderedSides[gateIdx] = 0;
             // Chains first: a sub-control that notifies a shared leaf while disposing must not
@@ -1078,6 +1128,9 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             itemContext[2] = item;
             childState.Sources[GraphSourceSlot.DataContext] = itemContext;
 
+            // Getters read the control from the template parent slot: @Control.X in a row (#283).
+            childState.Sources[GraphSourceSlot.TemplateParent] = itemContext[1];
+
             // A row that throws while it builds (a sub-control refusing its content, a
             // setter) is retired before the error goes on, so nothing it wired stays live.
             // The build error wins over one from the retire.
@@ -1131,6 +1184,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     GraphEngine.UnwireChildSubscriptions(child.Descriptor, child);
                 itemContext[0] = state.Sources[GraphSourceSlot.DataContext];
                 itemContext[1] = state.Sources[GraphSourceSlot.TemplateParent];
+                child.Sources[GraphSourceSlot.TemplateParent] = itemContext[1];
                 child.Suspended = false;
                 child.Flushing = true;
                 try
@@ -2264,8 +2318,11 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             GraphDescriptor desc, GraphState state, SubscriptionEntry entry, int entryIndex)
         {
             if (object.IsNullOrUndefined(state.ChainListeners))
+            {
                 state.ChainListeners =
                     new NativeArray<NativeArray<ChainListenerHandle>>(desc.Subscriptions.Length);
+                state.ChainRewirePending = new NativeArray<bool>(desc.Subscriptions.Length);
+            }
             if (desc.GateIndices[entry.NodeIdx] == -1)
                 GraphEngine.WireChainedSubscription(state, entry, entryIndex);
             else
@@ -2273,11 +2330,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         }
 
         /// <summary>
-        /// Wires the deferred gated chains whose branch is rendered. Runs once Flush has settled,
-        /// so every gate reflects the current sources; a closed branch wires its chains when it renders.
-        /// Each node is marked dirty: its chain was deaf since it was evaluated, so a setter run
-        /// meanwhile (a sub-control binding) may have changed the leaf. The caller's Flush re-reads it.
-        /// Returns whether any chain was wired.
+        /// Wires deferred gated chains and resumes chains whose last owner scan or listener cleanup
+        /// failed. Runs once Flush has settled, so every gate reflects the current sources. A changed
+        /// or newly completed chain marks its node dirty: it was deaf while earlier writes ran.
+        /// Returns whether any chain was wired or changed.
         /// </summary>
         private static bool WirePendingGatedChains(GraphDescriptor desc, GraphState state)
         {
@@ -2291,29 +2347,125 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             {
                 SubscriptionEntry entry = (SubscriptionEntry)subscriptions[i];
                 if (object.IsNullOrUndefined(entry) || !GraphEngine.IsChainedEntry(entry)
-                    || desc.GateIndices[entry.NodeIdx] == -1
-                    || !object.IsNullOrUndefined(state.ChainListeners[i])
                     || !GraphEngine.IsChainBranchLive(desc, state, entry)) continue;
-                GraphEngine.WireChainedSubscription(state, entry, i);
-                state.Dirty[entry.NodeIdx] = true;
-                wired = true;
+
+                if (GraphEngine.WireOrResumeChain(state, entry, i)) wired = true;
             }
 
             return wired;
         }
 
+        /// <summary>Wires a missing chain or reconciles one explicitly marked for recovery.</summary>
+        private static bool WireOrResumeChain(GraphState state, SubscriptionEntry entry, int entryIndex)
+        {
+            NativeArray<ChainListenerHandle> handles = state.ChainListeners[entryIndex];
+            bool resume = !object.IsNullOrUndefined(state.ChainRewirePending)
+                && state.ChainRewirePending[entryIndex];
+            if (!object.IsNullOrUndefined(handles) && !resume) return false;
+            if (resume) state.ChainRewirePending[entryIndex] = false;
+
+            try
+            {
+                bool changed;
+                if (object.IsNullOrUndefined(handles))
+                {
+                    GraphEngine.WireChainedSubscription(state, entry, entryIndex);
+                    changed = true;
+                }
+                else
+                {
+                    changed = GraphEngine.ResumeChainWiring(state, entry, entryIndex, handles);
+                }
+
+                if (changed) state.Dirty[entry.NodeIdx] = true;
+                return changed;
+            }
+            catch (Exception)
+            {
+                // Removal is retried before its retained handle is dropped; a throwing getter
+                // leaves the verified prefix in place. A later flush or owner change can resume.
+                if (!object.IsNullOrUndefined(state.ChainRewirePending))
+                    state.ChainRewirePending[entryIndex] = true;
+                state.ChainWirePending = true;
+                throw;
+            }
+        }
+
         /// <summary>
-        /// True when the entry's node is ungated, or its @if (or @else) side is the one rendered.
-        /// Reads the rendered side, not <c>GateOpen</c>: gates start open before their first
-        /// evaluation, and a teardown that throws leaves the gate switched with no branch rendered.
+        /// A retained callback may read owners only while its graph and branch are live. In
+        /// particular, failed row retirement and gate teardown must not be reversed by an old leaf.
+        /// </summary>
+        private static bool CanReadChainOwners(GraphState state, SubscriptionEntry entry)
+        {
+            return !state.Suspended && !state.Disposed
+                && GraphEngine.IsChainBranchLive(state.Descriptor, state, entry);
+        }
+
+        /// <summary>Reconciles one retained chain from its first detached, stale, or missing hop.</summary>
+        private static bool ResumeChainWiring(
+            GraphState state, SubscriptionEntry entry, int entryIndex,
+            NativeArray<ChainListenerHandle> handles)
+        {
+            if (!GraphEngine.CanReadChainOwners(state, entry)) return false;
+
+            bool changed = false;
+            for (int k = 0; k < entry.PathSegments.Length; k++)
+            {
+                if (handles.Length <= k)
+                {
+                    GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
+                    return true;
+                }
+
+                ChainListenerHandle handle = handles[k];
+                if (GraphEngine.GetChainOwner(state, entry, k) != handle.Owner)
+                {
+                    // The first mismatch is the only place where suffix trimming starts. A
+                    // detached mismatched handle is skipped by removal; live suffix hops are not.
+                    GraphEngine.UnwireChainFrom(handles, k);
+                    GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
+                    return true;
+                }
+
+                if (handle.ListenerDetached && !object.IsNullOrUndefined(handle.Observable))
+                {
+                    // The owner is unchanged: restore exactly this callback, then keep scanning.
+                    // Do not remove a valid suffix merely because an earlier hop was detached.
+                    handle.Observable.AddPropertyChangedListener(handle.PropertyName, handle.Callback);
+                    handle.ListenerDetached = false;
+                    changed = true;
+                }
+
+                if (object.IsNullOrUndefined(handle.Owner)) break;
+            }
+
+            return changed;
+        }
+
+        /// <summary>
+        /// True when every enclosing @if/@else side that contains the entry's node is rendered.
+        /// Reads rendered sides, not <c>GateOpen</c>: gates start open before their first evaluation,
+        /// and a teardown that throws can close an outer side before a nested side has been reset.
         /// </summary>
         private static bool IsChainBranchLive(GraphDescriptor desc, GraphState state, SubscriptionEntry entry)
         {
             int gateRef = desc.GateIndices[entry.NodeIdx];
             if (gateRef == -1) return true;
-            int gate = gateRef >= 0 ? gateRef : -(gateRef + 2);
             if (object.IsNullOrUndefined(state.GateRenderedSides)) return false;
-            return state.GateRenderedSides[gate] == (gateRef >= 0 ? 1 : 2);
+
+            while (gateRef != -1)
+            {
+                int gate = gateRef >= 0 ? gateRef : -(gateRef + 2);
+                if (state.GateRenderedSides[gate] != (gateRef >= 0 ? 1 : 2)) return false;
+
+                int parentRef = desc.GateIndices[gate];
+                // Some descriptors identify a gate controller with its own index. That is not
+                // an enclosing gate and must not make this ancestry walk loop on itself.
+                if (parentRef == gate) return true;
+                gateRef = parentRef;
+            }
+
+            return true;
         }
 
         /// <summary>
@@ -2336,7 +2488,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
                     || desc.GateIndices[entry.NodeIdx] != gateRef) continue;
                 GraphEngine.UnwireChainedSubscription(state, i);
                 if (GraphEngine.IsChainBranchLive(desc, state, entry))
-                    GraphEngine.WireChainedSubscription(state, entry, i);
+                    GraphEngine.WireOrResumeChain(state, entry, i);
             }
         }
 
@@ -2389,66 +2541,93 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// <summary>
         /// Wires PropertyChanged listeners for every hop of a chained property path. Entry
         /// <c>ChainParentGetters[k]</c> yields the object that owns <c>PathSegments[k]</c>, and a
-        /// listener is attached to each for its segment. A change at any level re-targets the
-        /// deeper listeners and marks the consuming node dirty. Handles are stored in
-        /// <c>state.ChainListeners[entryIndex]</c> for cleanup. Wiring stops at the first null
-        /// hop, so a null DataContext or a null mid-path object wires only the live prefix.
+        /// listener is attached to each for its segment. A change at a hop re-targets only the
+        /// hops after it and marks the consuming node dirty. Handles are stored in
+        /// <c>state.ChainListeners[entryIndex]</c>, one per hop reached, for cleanup. Wiring stops
+        /// at the first null hop, so a null DataContext or a null mid-path object wires only the
+        /// live prefix.
         /// </summary>
         public static void WireChainedSubscription(
             GraphState state, SubscriptionEntry entry, int entryIndex)
         {
-            NativeArray<string> segments = entry.PathSegments;
-            if (object.IsNullOrUndefined(segments)) return;
+            if (object.IsNullOrUndefined(entry.PathSegments)) return;
 
             // Stored first: an owner getter that throws partway still leaves the hops attached
             // so far where UnwireChainedSubscription finds them.
             NativeArray<ChainListenerHandle> handles = new NativeArray<ChainListenerHandle>(0);
             state.ChainListeners[entryIndex] = handles;
+            GraphEngine.WireChainFrom(state, entry, entryIndex, handles, 0);
+        }
 
-            object dc = state.Sources[GraphSourceSlot.DataContext];
-            object tp = state.Sources[GraphSourceSlot.TemplateParent];
-            NativeArray<Func<object, object, object>> owners = entry.ChainParentGetters;
-
-            int count = segments.Length;
-            object owner = null;
-            for (int k = 0; k < count; k++)
+        /// <summary>
+        /// Attaches the hops of a chain from <paramref name="from"/> on. <paramref name="handles"/>
+        /// holds one handle for each hop before it.
+        /// </summary>
+        private static void WireChainFrom(
+            GraphState state, SubscriptionEntry entry, int entryIndex,
+            NativeArray<ChainListenerHandle> handles, int from)
+        {
+            NativeArray<string> segments = entry.PathSegments;
+            for (int k = from; k < segments.Length; k++)
             {
                 // Owner k is root.PathSegments[0..k-1]. When owner k-1 is null/undefined — a null
                 // DataContext (e.g. the skin was handed a foreign view-model type) or a mid-path
                 // object that is not set yet — owner k cannot exist and its getter would read a
                 // property of null. Stop at the last live hop; a change there re-wires the rest.
-                if (k > 0 && object.IsNullOrUndefined(owner)) break;
+                if (k > 0 && object.IsNullOrUndefined(handles[k - 1].Owner)) break;
 
-                owner = null;
-                if (!object.IsNullOrUndefined(owners) && k < owners.Length)
-                {
-                    Func<object, object, object> getOwner = owners[k];
-                    if (!object.IsNullOrUndefined(getOwner))
-                        owner = getOwner(dc, tp);
-                }
                 GraphEngine.AttachChainListener(
-                    handles, owner, segments[k], GraphEngine.CreateChainCallback(state, entry, entryIndex, k));
+                    handles, GraphEngine.GetChainOwner(state, entry, k), segments[k],
+                    GraphEngine.CreateChainCallback(state, entry, entryIndex, k));
             }
         }
 
         /// <summary>
-        /// Attaches one PropertyChanged listener for a chained-path hop and records a handle so it
-        /// can be removed later. No-op when the owner is not observable (e.g. a null mid-path value).
+        /// Removes the listeners of the hops from <paramref name="from"/> on and drops their handles.
+        /// </summary>
+        private static void UnwireChainFrom(NativeArray<ChainListenerHandle> handles, int from)
+        {
+            while (handles.Length > from)
+            {
+                // Removed before it is dropped: a remover that throws leaves the handle in place.
+                // A successful detach retained from an earlier full-unwire failure must not run twice.
+                ChainListenerHandle handle = handles[handles.Length - 1];
+                if (!object.IsNullOrUndefined(handle) && !handle.ListenerDetached
+                    && !object.IsNullOrUndefined(handle.Observable))
+                    handle.Observable.RemovePropertyChangedListener(handle.PropertyName, handle.Callback);
+                handles.Pop();
+            }
+        }
+
+        /// <summary>The object that owns hop <paramref name="k"/> of the chain now, or null.</summary>
+        private static object GetChainOwner(GraphState state, SubscriptionEntry entry, int k)
+        {
+            NativeArray<Func<object, object, object>> owners = entry.ChainParentGetters;
+            if (object.IsNullOrUndefined(owners) || k >= owners.Length
+                || object.IsNullOrUndefined(owners[k])) return null;
+            return owners[k](
+                state.Sources[GraphSourceSlot.DataContext], state.Sources[GraphSourceSlot.TemplateParent]);
+        }
+
+        /// <summary>
+        /// Records the owner of a chained-path hop and, when the owner is observable, attaches its
+        /// PropertyChanged listener. Every hop gets a handle, so handle k is hop k.
         /// </summary>
         private static void AttachChainListener(
             NativeArray<ChainListenerHandle> handles, object owner, string propertyName,
             Action<INotifyPropertyChanged, string> callback)
         {
+            ChainListenerHandle handle = new ChainListenerHandle();
+            handle.Owner = owner;
+            handle.PropertyName = propertyName;
+            handle.Callback = callback;
+            handles.Push(handle);
+
             INotifyPropertyChanged observable = owner as INotifyPropertyChanged;
             if (object.IsNullOrUndefined(observable)) return;
 
             observable.AddPropertyChangedListener(propertyName, callback);
-
-            ChainListenerHandle handle = new ChainListenerHandle();
             handle.Observable = observable;
-            handle.PropertyName = propertyName;
-            handle.Callback = callback;
-            handles.Push(handle);
         }
 
         /// <summary>
@@ -2464,9 +2643,13 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             for (int k = 0; k < handles.Length; k++)
             {
                 ChainListenerHandle handle = handles[k];
-                if (object.IsNullOrUndefined(handle) || object.IsNullOrUndefined(handle.Observable))
+                if (object.IsNullOrUndefined(handle) || handle.ListenerDetached
+                    || object.IsNullOrUndefined(handle.Observable))
                     continue;
                 handle.Observable.RemovePropertyChangedListener(handle.PropertyName, handle.Callback);
+                // Record only a successful removal. If a later remover throws, the retained handle
+                // list now distinguishes this detached hop from plain and still-subscribed hops.
+                handle.ListenerDetached = true;
             }
 
             state.ChainListeners[entryIndex] = null;
@@ -2474,9 +2657,10 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
 
         /// <summary>
         /// Creates the PropertyChanged callback for hop <paramref name="segmentIndex"/> of a chained
-        /// subscription. An earlier hop's change re-wires the chain (a replaced mid-path object
-        /// moves the deeper listeners onto the new object); then the consuming node is marked
-        /// dirty and flushed. Each hop gets its own callback, so a linked notification (which
+        /// subscription. The owners after this hop are read again, and the hops are re-wired from
+        /// the first whose owner changed; when none changed (the same object, or an equal string
+        /// or number) nothing is (#283). Then the consuming node is
+        /// marked dirty and flushed. Each hop gets its own callback, so a linked notification (which
         /// passes the source property's name) still says which hop fired. Built in a separate
         /// method so each hop gets its own closure scope (NScript compiles C# locals as
         /// function-scoped vars).
@@ -2486,40 +2670,55 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         {
             return delegate(INotifyPropertyChanged sender, string propName)
             {
-                if (state.Suspended) return;
+                if (!GraphEngine.CanReadChainOwners(state, entry)) return;
                 // A notification already being dispatched still reaches a chain unwired meanwhile
                 // (its branch closed): rewiring it would read the closed branch's getters.
                 if (object.IsNullOrUndefined(state.ChainListeners)
                     || object.IsNullOrUndefined(state.ChainListeners[entryIndex])) return;
 
-                // A leaf change moves no owner (owners are the path before the leaf), so the
-                // hops stay wired: re-wiring here would unhook and re-hook every row's
-                // listeners on each change of a shared model property.
-                if (segmentIndex != entry.PathSegments.Length - 1
-                    || !GraphEngine.IsLeafOwnerCurrent(state, entry, sender))
+                // Owner scans and listener removal can throw on a half-changed model. Keep every
+                // retained handle subscribed: in particular, the listener that reported this change
+                // must survive a failing suffix so a later valid replacement can still arrive.
+                try
                 {
-                    GraphEngine.UnwireChainedSubscription(state, entryIndex);
-                    GraphEngine.WireChainedSubscription(state, entry, entryIndex);
+                    // A sender that no longer owns its hop means an earlier plain hop (no listener,
+                    // issue #279) was replaced silently: every owner after it may be stale.
+                    NativeArray<ChainListenerHandle> handles = state.ChainListeners[entryIndex];
+                    if (GraphEngine.GetChainOwner(state, entry, segmentIndex) != (object)sender)
+                    {
+                        // Find the first stale owner and keep its verified prefix, especially the
+                        // root listener. A forward full unwire can detach that root before a suffix
+                        // remover throws; owner-based resume cannot tell that it is unsubscribed.
+                        GraphEngine.ResumeChainWiring(state, entry, entryIndex, handles);
+                    }
+                    else
+                    {
+                        // Only the hops after this one can move, and only from the first whose owner
+                        // changed. The next owner can stay while a deeper one moved: a plain hop
+                        // between them has no listener of its own. Re-wiring every hop on every
+                        // change would unhook and re-hook every row's listeners for a shared model.
+                        for (int k = segmentIndex + 1; k < entry.PathSegments.Length; k++)
+                        {
+                            if (handles.Length <= k
+                                || GraphEngine.GetChainOwner(state, entry, k) != handles[k].Owner)
+                            {
+                                GraphEngine.UnwireChainFrom(handles, k);
+                                GraphEngine.WireChainFrom(state, entry, entryIndex, handles, k);
+                                break;
+                            }
+
+                            if (object.IsNullOrUndefined(handles[k].Owner)) break;
+                        }
+                    }
+                }
+                catch (Exception)
+                {
+                    state.ChainRewirePending[entryIndex] = true;
+                    state.ChainWirePending = true;
                 }
 
                 GraphEngine.NotifyDirty(state, entry.NodeIdx);
             };
-        }
-
-        /// <summary>
-        /// True when the leaf listener's sender still owns the leaf. It catches a move nothing
-        /// announced: a plain hop (no listener, issue #279) replaced silently.
-        /// </summary>
-        private static bool IsLeafOwnerCurrent(
-            GraphState state, SubscriptionEntry entry, INotifyPropertyChanged sender)
-        {
-            NativeArray<Func<object, object, object>> owners = entry.ChainParentGetters;
-            int leaf = entry.PathSegments.Length - 1;
-            if (object.IsNullOrUndefined(owners) || leaf >= owners.Length
-                || object.IsNullOrUndefined(owners[leaf])) return false;
-            object currentOwner = owners[leaf](
-                state.Sources[GraphSourceSlot.DataContext], state.Sources[GraphSourceSlot.TemplateParent]);
-            return currentOwner == (object)sender;
         }
 
         private static object GetCollectionItemSource(GraphState childState, int sourceSlot)
@@ -2706,6 +2905,7 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
             if (!object.IsNullOrUndefined(root)) root.Remove();
             state.GateElements[gateNodeIdx] = null;
             if (!object.IsNullOrUndefined(state.GateRenderedSides)) state.GateRenderedSides[gateNodeIdx] = 0;
+            if (!object.IsNullOrUndefined(state.GateCleanupSides)) state.GateCleanupSides[gateNodeIdx] = 0;
 
             if (object.IsNullOrUndefined(state.GateExtraElements)) return;
             NativeArray<Element> extras = (NativeArray<Element>)state.GateExtraElements[gateNodeIdx];

@@ -762,7 +762,7 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
-        public void NegatedGateCondition_ProducesNegatedPropertyGetter()
+        public void NegatedGateCondition_EvaluatesTheWholeCondition()
         {
             // Arrange — template with @if (!Model.IsEnabled)
             var template = MakeTemplate(
@@ -775,10 +775,65 @@ namespace RazorSkinParser.Test
 
             var topology = GraphTopologyBuilder.Build(template);
 
-            // Assert — a negated gate should produce a Property node with "!" prefix getter
-            topology.Gates.Should().HaveCount(1);
-            // The negated condition creates a Property node with "!IsEnabled" getter
-            topology.GetterExpressions.Should().Contain("!IsEnabled");
+            // Assert — the gate reads a Computed node for the whole condition, fed by IsEnabled
+            var input = GateInput(topology);
+            topology.NodeTypes[input].Should().Be(GraphNodeTypeConstants.Computed);
+            topology.GetterExpressions[input].Should().Be("!Model.IsEnabled");
+            topology.Subscriptions.Select(s => s.PropertyName).Should().Contain("IsEnabled");
+        }
+
+        // #283: a chained @if follows the leaf, not just the root hop.
+        [TestMethod]
+        public void ChainedGateCondition_EvaluatesTheWholeChainAndListensOnEveryHop()
+        {
+            var cond = MakeConditional("Model.Holder.State.Label != null", "Holder", new List<IRNode>());
+            cond.Condition.Dependencies[0] = new ObservableDependency(
+                BindingSourceKind.DataContext, "Holder", "Holder.State.Label");
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(cond));
+
+            var input = GateInput(topology);
+            topology.NodeTypes[input].Should().Be(GraphNodeTypeConstants.Computed);
+            topology.GetterExpressions[input].Should().Be("Model.Holder.State.Label != null");
+            topology.Subscriptions.Should().Contain(s => s.NodeIdx == input
+                && s.PathSegments != null && s.PathSegments.SequenceEqual(new[] { "Holder", "State", "Label" }));
+        }
+
+        // #283: a compound @if follows every operand.
+        [TestMethod]
+        public void CompoundGateCondition_EvaluatesTheWholeConditionAndListensOnEachOperand()
+        {
+            var cond = MakeConditional("Model.Show && Model.Inner", "Show", new List<IRNode>());
+            cond.Condition.Dependencies.Add(new ObservableDependency(BindingSourceKind.DataContext, "Inner", "Inner"));
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(cond));
+
+            var input = GateInput(topology);
+            topology.NodeTypes[input].Should().Be(GraphNodeTypeConstants.Computed);
+            topology.GetterExpressions[input].Should().Be("Model.Show && Model.Inner");
+            topology.Subscriptions.Select(s => s.PropertyName).Should().Contain(new[] { "Show", "Inner" });
+        }
+
+        // #283: an @if on a Control chain follows the leaf.
+        [TestMethod]
+        public void ControlChainGateCondition_ListensOnEveryHop()
+        {
+            var cond = MakeConditional("Control.State.Label != null", "State", new List<IRNode>());
+            cond.Condition.Dependencies.Clear();
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(cond));
+
+            var input = GateInput(topology);
+            topology.GetterExpressions[input].Should().Be("Control.State.Label != null");
+            topology.Subscriptions.Should().Contain(s => s.NodeIdx == input && s.SourceSlot == 1
+                && s.PathSegments != null && s.PathSegments.SequenceEqual(new[] { "State", "Label" }));
+        }
+
+        /// <summary>The node, other than the source, that feeds the template's only gate.</summary>
+        private static int GateInput(GraphTopology topology)
+        {
+            var gate = topology.Gates.Should().ContainSingle().Subject;
+            return topology.ParentIndices[gate.NodeIdx].Where(i => i != 0).Should().ContainSingle().Subject;
         }
 
         [TestMethod]
@@ -967,10 +1022,10 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
-        public void ControlChainInsideForeach_KeepsOneHopShape()
+        public void ControlChainInsideForeach_ListensOnEveryHop()
         {
-            // A row has no template parent for a chain's owner getters, so Control.A.B in an item
-            // graph keeps today's one-hop subscription (the row reads the control from its tuple).
+            // #283: a row has the control as its template parent, so Control.A.B in an item graph
+            // chains like it does outside a loop.
             var binding = MakeBinding("Control.State.Label", BindingMode.OneTime,
                 ExpressionTarget.TextContent, "e0", "State");
 
@@ -980,7 +1035,34 @@ namespace RazorSkinParser.Test
 
             var subscription = itemTopology.Subscriptions.Should().ContainSingle().Subject;
             subscription.SourceSlot.Should().Be(1);
-            subscription.PropertyName.Should().Be("State");
+            subscription.PathSegments.Should().Equal("State", "Label");
+        }
+
+        // #283: when the analysis cannot type the loop item, r.X has no dependency of its own,
+        // so a one-hop row read subscribes on the row. A typed row keeps its shape.
+        [DataTestMethod]
+        [DataRow(true)]
+        [DataRow(false)]
+        public void OneHopRowRead_IsSubscribedOnlyWhenTheItemIsUntyped(bool itemTypeUnknown)
+        {
+            var binding = MakeBinding("r.Label", BindingMode.OneTime,
+                ExpressionTarget.TextContent, "e0", "Label");
+            binding.Classification.Dependencies.Clear();
+            var loop = MakeLoop("Control.Items", "r", new List<IRNode> { binding });
+            loop.ItemTypeUnknown = itemTypeUnknown;
+
+            var itemTopology = GraphTopologyBuilder.Build(MakeTemplate(loop))
+                .Collections.Single().ItemTopology;
+
+            if (!itemTypeUnknown)
+            {
+                itemTopology.Subscriptions.Should().BeEmpty();
+                return;
+            }
+
+            var subscription = itemTopology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.SourceSlot.Should().Be(2);
+            subscription.PropertyName.Should().Be("Label");
             subscription.PathSegments.Should().BeNull();
         }
 
@@ -994,6 +1076,83 @@ namespace RazorSkinParser.Test
             var topology = GraphTopologyBuilder.Build(MakeTemplate(binding));
 
             topology.Subscriptions.Should().BeEmpty();
+        }
+
+        [DataTestMethod]
+        [DataRow("(Control.Flag)", BindingSourceKind.TemplateParent, 1)]
+        [DataRow("!(Control.Flag)", BindingSourceKind.TemplateParent, 1)]
+        [DataRow("(Control.Flag) && Model.On", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Child?.Flag == true && Model.Enabled", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Child?.Flag == true || Model.Enabled", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Child?.Flag == true || Model?.Enabled == true", BindingSourceKind.Mixed, 1)]
+        [DataRow("Model?.Enabled == true || Control.Child?.Flag == true", BindingSourceKind.Mixed, 1)]
+        [DataRow("Control.Flag && Model?.Enabled == true", BindingSourceKind.Mixed, 1)]
+        [DataRow("Control.Flag && Model.Child?.Enabled == true", BindingSourceKind.Mixed, 0)]
+        [DataRow("!Control.Flag || Model.Enabled", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Flag && Model.Enabled", BindingSourceKind.Mixed, 0)]
+        [DataRow("Control.Child?.Flag == true", BindingSourceKind.TemplateParent, 1)]
+        public void GroupedControlCondition_ReadsTheTemplateParent(
+            string condition, BindingSourceKind kind, int expectedSlot)
+        {
+            // #283: a Control-only getter must run with no model, even when it is not a bare
+            // "Control." path; one that also reads Model keeps the data-context slot.
+            var gate = new ConditionalNode
+            {
+                IsReactive = true,
+                Condition = new BindingClassification
+                {
+                    CSharpExpression = condition, Mode = BindingMode.OneWay, SourceKind = kind,
+                    Dependencies = { new ObservableDependency(BindingSourceKind.TemplateParent, "Flag", "Flag") }
+                }
+            };
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(gate));
+
+            int getter = System.Array.FindIndex(topology.GetterExpressions, e => e == condition);
+            getter.Should().BeGreaterThan(0);
+            topology.GetterSourceSlots[getter].Should().Be(expectedSlot);
+            topology.GetterReadsTemplateParent[getter].Should().BeTrue(
+                "both safe and unsafe mixed getters must be invalidated when the template parent changes");
+        }
+
+        [TestMethod]
+        public void ForeachOverNullConditionalCollection_SubscribesEveryHopWithoutQuestionMark()
+        {
+            // #283: Model.Child?.Items listens on Child, then Items; `Child?` is not a property.
+            var topology = GraphTopologyBuilder.Build(new SkinTemplateNode
+            {
+                ModelTypeName = "Parent",
+                Children = { new LoopNode
+                {
+                    ItemVariableName = "r", CollectionExpression = "Model.Child?.Items",
+                    ItemTemplate = new List<IRNode>()
+                } }
+            });
+
+            var subscription = topology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.PropertyName.Should().Be("Child");
+            subscription.PathSegments.Should().Equal("Child", "Items");
+        }
+
+        [TestMethod]
+        public void RootNullConditionalGate_SubscribesTheFlagOnSlotZero()
+        {
+            // #283: the analysis reports only `Model.P`, so `Model?.Flag` needs its own listener.
+            var gate = new ConditionalNode
+            {
+                IsReactive = true,
+                Condition = new BindingClassification
+                {
+                    CSharpExpression = "Model?.Flag == true", Mode = BindingMode.OneWay,
+                    SourceKind = BindingSourceKind.DataContext
+                }
+            };
+
+            var topology = GraphTopologyBuilder.Build(MakeTemplate(gate));
+
+            var subscription = topology.Subscriptions.Should().ContainSingle().Subject;
+            subscription.SourceSlot.Should().Be(0);
+            subscription.PropertyName.Should().Be("Flag");
         }
     }
 }

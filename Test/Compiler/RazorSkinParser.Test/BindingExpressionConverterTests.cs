@@ -77,8 +77,10 @@ namespace RazorSkinParser.Test
             ToJs("Model.A == Model.B").Should().Be("Model_A == Model_B");
             ToJs("Model.A != null").Should().Be("Model_A != null");
             ToJs("Model.A && !Control.B || Model.C").Should().Be("Model_A && !Control_B || Model_C");
-            ToJs("Model.A < 1 && Model.B >= 2.5").Should().Be("Model_A < 1 && Model_B >= 2.5");
-            ToJs("Model.A <= 1 || Model.B > 2 == true").Should().Be("Model_A <= 1 || Model_B > 2 == true");
+            ToJs("Model.A < 1 && Model.B >= 2.5")
+                .Should().Be("(nc0 = Model_A, nc0 != null && nc0 < 1) && (nc1 = Model_B, nc1 != null && nc1 >= 2.5)");
+            ToJs("Model.A <= 1 || Model.B > 2 == true")
+                .Should().Be("(nc0 = Model_A, nc0 != null && nc0 <= 1) || (nc1 = Model_B, nc1 != null && nc1 > 2) == true");
             ToJs("Model.A ? \"on\" : \"off\"").Should().Be("Model_A ? \"on\" : \"off\"");
         }
 
@@ -158,7 +160,6 @@ namespace RazorSkinParser.Test
         [TestMethod]
         public void UnsupportedSyntax_FailsWithLocatedDiagnostic()
         {
-            ShouldReject("Model.A?.B", "is not supported");
             ShouldReject("$\"x{Model.A}\"", "is not supported");
             ShouldReject("'c'", "is not supported");
             ShouldReject("Model.A +", "not a valid C# expression");
@@ -168,12 +169,44 @@ namespace RazorSkinParser.Test
         }
 
         [TestMethod]
+        public void NullConditionalAccess_LeavesHopGuardsToTheResolver()
+        {
+            // #283: the emitter's resolver already reads each hop after the first null-safe and once,
+            // so a `?.` there adds no second read of its prefix. Only a `?.` on the root is checked.
+            ToJs("Model.A?.B").Should().Be("Model_A_B");
+            ToJs("Model.A?.B.C").Should().Be("Model_A_B_C");
+            ToJs("Model.A?.B?.C").Should().Be("Model_A_B_C");
+            ToJs("Model?.A").Should().Be("Model == null ? null : Model_A");
+            ToJs("Model.A?.B == true").Should().Be("Model_A_B == true");
+        }
+
+        [TestMethod]
+        public void RelationalOperands_AreCapturedLeftToRightBeforeNullChecks()
+        {
+            // #283: C# lifted `null <= 0` is false; JavaScript's is true. Each operand is read once.
+            ToJs("Model.A?.Count <= 0").Should().Be("nc0 = Model_A_Count, nc0 != null && nc0 <= 0");
+            ToJs("0 < Model.A?.Count").Should().Be("nc0 = Model_A_Count, nc0 != null && 0 < nc0");
+            ToJs("(Model.A?.Count) >= 1").Should().Be("nc0 = Model_A_Count, nc0 != null && nc0 >= 1");
+            ToJs("Model.A?.X > Model.B?.Y")
+                .Should().Be("nc0 = Model_A_X, nc1 = Model_B_Y, nc0 != null && nc1 != null && nc0 > nc1");
+            // Ordinary nullable operands are captured too; a null left must not skip the right.
+            ToJs("Model.Count <= 0").Should().Be("nc0 = Model_Count, nc0 != null && nc0 <= 0");
+            ToJs("Model.X < Model.Y").Should().Be("nc0 = Model_X, nc1 = Model_Y, nc0 != null && nc1 != null && nc0 < nc1");
+            // Literals cannot be null.
+            ToJs("1 < 2").Should().Be("1 < 2");
+            ToJs("-1 <= 2.5").Should().Be("-1 <= 2.5");
+        }
+
+        [TestMethod]
         public void CollectMemberPaths_ReturnsOnlyMaximalChains()
         {
             BindingExpressionConverter.CollectMemberPaths("\"c-\" + Control.Label == Model.A.B ? x : \"y\"")
                 .Select(p => string.Join(".", p))
                 .Should().BeEquivalentTo("Control.Label", "Model.A.B", "x");
             BindingExpressionConverter.CollectMemberPaths("Model.A +").Should().BeEmpty();
+            BindingExpressionConverter.CollectMemberPaths("Model.A?.B?.C == true")
+                .Select(p => string.Join(".", p))
+                .Should().BeEquivalentTo("Model.A.B.C");
         }
     }
 }

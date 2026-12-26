@@ -22,8 +22,11 @@ namespace Sunlight.Framework.UI.Helpers.BindingGraph
         /// </summary>
         public NativeArray<Func<object, object, object>> Getters;
 
-        /// <summary>1 when a getter reads TemplateParent independently of DataContext.</summary>
+        /// <summary>1 when a getter can run with TemplateParent even if DataContext is null.</summary>
         public NativeArray<int> GetterSourceSlots;
+
+        /// <summary>True for every getter that reads TemplateParent, including mixed getters.</summary>
+        public NativeArray<bool> GetterReadsTemplateParent;
 
         /// <summary>
         /// Adjacency list: Consumers[i] is an int[] of node indices that depend on node i.
