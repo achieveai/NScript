@@ -1,9 +1,10 @@
 function MultiArgGeneric(T, U, _callStatiConstructor) {
   var MultiArgGeneric$2_$T_x_U$_;
-  if (MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))] && MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))][U.typeId || Type__KeyOf(U)])
-    return MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))][U.typeId || Type__KeyOf(U)];
+  if (MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))] && MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))]["9" + (U.typeId || Type__KeyOf(U))])
+    return MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))]["9" + (U.typeId || Type__KeyOf(U))];
+  if (!MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))])
     MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))] = { };
-  MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))][U.typeId || Type__KeyOf(U)] = MultiArgGeneric$2_$T_x_U$_ = function RealScript__MultiArgGeneric$2() { };
+  MultiArgGeneric["9" + (T.typeId || Type__KeyOf(T))]["9" + (U.typeId || Type__KeyOf(U))] = MultiArgGeneric$2_$T_x_U$_ = function RealScript__MultiArgGeneric$2() { };
   MultiArgGeneric$2_$T_x_U$_.genericParameters = [T, U];
   MultiArgGeneric$2_$T_x_U$_.genericClosure = MultiArgGeneric;
   MultiArgGeneric$2_$T_x_U$_.typeId = "b$" + (T.typeId || Type__KeyOf(T)) + "_" + (U.typeId || Type__KeyOf(U)) + "$";
@@ -25,11 +26,13 @@ function MultiArgGeneric(T, U, _callStatiConstructor) {
 }
 function MultiArgGenerica(T, U, V, _callStatiConstructor) {
   var MultiArgGeneric$2_$T_x_U$_, MultiArgGeneric$3_$T_x_U_x_V$_;
-  if (MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))] && MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))][U.typeId || Type__KeyOf(U)] && MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))][U.typeId || Type__KeyOf(U)][V.typeId || Type__KeyOf(V)])
-    return MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))][U.typeId || Type__KeyOf(U)][V.typeId || Type__KeyOf(V)];
+  if (MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))] && MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))]["9" + (U.typeId || Type__KeyOf(U))] && MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))]["9" + (U.typeId || Type__KeyOf(U))]["9" + (V.typeId || Type__KeyOf(V))])
+    return MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))]["9" + (U.typeId || Type__KeyOf(U))]["9" + (V.typeId || Type__KeyOf(V))];
+  if (!MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))])
     MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))] = { };
-    MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))][U.typeId || Type__KeyOf(U)] = { };
-  MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))][U.typeId || Type__KeyOf(U)][V.typeId || Type__KeyOf(V)] = MultiArgGeneric$3_$T_x_U_x_V$_ = function RealScript__MultiArgGeneric$3() { };
+  if (!MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))]["9" + (U.typeId || Type__KeyOf(U))])
+    MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))]["9" + (U.typeId || Type__KeyOf(U))] = { };
+  MultiArgGenerica["9" + (T.typeId || Type__KeyOf(T))]["9" + (U.typeId || Type__KeyOf(U))]["9" + (V.typeId || Type__KeyOf(V))] = MultiArgGeneric$3_$T_x_U_x_V$_ = function RealScript__MultiArgGeneric$3() { };
   MultiArgGeneric$3_$T_x_U_x_V$_.genericParameters = [T, U, V];
   MultiArgGeneric$3_$T_x_U_x_V$_.genericClosure = MultiArgGenerica;
   MultiArgGeneric$3_$T_x_U_x_V$_.typeId = "c$" + (T.typeId || Type__KeyOf(T)) + "_" + (U.typeId || Type__KeyOf(U)) + "_" + (V.typeId || Type__KeyOf(V)) + "$";

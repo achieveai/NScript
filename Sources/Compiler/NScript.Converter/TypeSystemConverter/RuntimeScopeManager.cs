@@ -20,7 +20,10 @@ namespace NScript.Converter.TypeSystemConverter
     /// </summary>
     public class RuntimeScopeManager
     {
-        public const string GenericFirstTypeIndexPrefix = "9";
+        /// <summary>
+        /// Put before every key of a generic type's cache (<see cref="GetTypeCacheKey"/>).
+        /// </summary>
+        private const string GenericTypeKeyPrefix = "9";
 
         /// <summary>
         /// Regex pattern to find all the generic arg counts. This is used in replacing
@@ -858,23 +861,10 @@ namespace NScript.Converter.TypeSystemConverter
                         for (int iGeneric = 0; iGeneric < genericArguments.Count; iGeneric++)
                         {
                             var genericParam = genericArguments[iGeneric];
-                            JST.Expression innerIndex = GetTypeKey(
+                            JST.Expression innerIndex = GetTypeCacheKey(
                                 genericParam,
                                 scope,
                                 resolveTypeToExpressionHelper(genericParam, scope, initializeRefsAndStaticCtor));
-
-                            if (iGeneric == 0)
-                            {
-                                // Note: we need to add 'GenericFirstTypeIndexPrefix' to first generic lookup index, or else we risk
-                                // clashing the names with method / field name on 'Function' class.
-                                // This normally happens when full minification is turned on.
-                                innerIndex = new BinaryExpression(
-                                    null,
-                                    this.Scope,
-                                    BinaryOperator.Plus,
-                                    new StringLiteralExpression(this.Scope, GenericFirstTypeIndexPrefix),
-                                    innerIndex);
-                            }
 
                             rv = new IndexExpression(
                                 null,
@@ -1471,6 +1461,27 @@ namespace NScript.Converter.TypeSystemConverter
                         scope),
                     type));
         }
+
+        /// <summary>
+        /// Gets the key under which a generic type keeps what it made for this type argument. The first
+        /// argument's keys are on the generic type's function, the later ones' on plain objects, and both
+        /// inherit members. Minified, a member's name can equal a type id (#317), but no name starts with
+        /// a digit.
+        /// </summary>
+        /// <param name="typeArgument">The type argument.</param>
+        /// <param name="scope">The scope.</param>
+        /// <param name="type">Expression for the type argument.</param>
+        /// <returns>Expression for the key.</returns>
+        internal Expression GetTypeCacheKey(
+            TypeReference typeArgument,
+            IdentifierScope scope,
+            Expression type)
+            => new BinaryExpression(
+                null,
+                scope,
+                BinaryOperator.Plus,
+                new StringLiteralExpression(scope, GenericTypeKeyPrefix),
+                GetTypeKey(typeArgument, scope, type));
 
         /// <summary>
         /// Gets the type id.

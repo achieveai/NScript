@@ -2015,22 +2015,12 @@ namespace NScript.Converter.TypeSystemConverter
                         this.runtimeScopeManager.ResolveType(this.typeDefinition));
                 }
 
-                JST.Expression indexPart = this.RuntimeManager.GetTypeKey(
+                JST.Expression indexPart = this.RuntimeManager.GetTypeCacheKey(
                     this.typeDefinition.GenericParameters[argumentIndex],
                     this.Scope,
                     new IdentifierExpression(
                         this.Scope.ParameterIdentifiers[argumentIndex],
                         this.Scope));
-
-                if (argumentIndex== 0)
-                {
-                    indexPart = new BinaryExpression(
-                        null,
-                        this.Scope,
-                        BinaryOperator.Plus,
-                        new StringLiteralExpression(this.Scope, RuntimeScopeManager.GenericFirstTypeIndexPrefix),
-                        indexPart);
-                }
 
                 typePath = new IndexExpression(
                     null,
@@ -2078,6 +2068,7 @@ namespace NScript.Converter.TypeSystemConverter
             statements.Add(ifStatement);
 
             // Now let's create slot where newly created generic type with provided typeArgs is going to be stored at.
+            // A slot that is there holds the types made with other later arguments, so it stays.
             for (int argumentIndex = 0; argumentIndex < typePathPart.Count - 1; argumentIndex++)
             {
                 ifBlock = new ScopeBlock(
@@ -2103,7 +2094,7 @@ namespace NScript.Converter.TypeSystemConverter
                                 null,
                                 this.Scope)));
 
-                statements.Add(ifBlock);
+                statements.Add(ifStatement);
             }
         }
 
