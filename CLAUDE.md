@@ -47,6 +47,21 @@ NScriptToolSet/bin/Debug/net8.0/nscript.exe service --stop
 - Solution builds and Release-style builds (minify/uglify/optimize) never sync.
 - `NSCRIPT_WATCH_DROP_EVENTS` is a test hook; never set it outside tests.
 
+## Worktrees (REQUIRED)
+
+Create every git worktree under `.worktrees/` in the main checkout, never beside the repository or in another shared folder. Git ignores `.worktrees/`.
+
+```bash
+# From the root of the main checkout
+git worktree add -b feature/my-change .worktrees/my-change origin/master
+
+# When the work is merged or abandoned
+git worktree remove .worktrees/my-change
+```
+
+- From inside a worktree, don't nest another one: the first line of `git worktree list` is the main checkout.
+- This also covers temporary worktrees, such as a `master` build to compare against, and worktrees made for sub-agents.
+
 ## Validation After Any Change (REQUIRED)
 
 Framework and compiler changes are only done when the browser suites and the demo apps still work. Build Debug first, then from `Test/Framework/TestWebApplication/`:

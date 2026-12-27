@@ -95,3 +95,6 @@ launchsettings.json
 
 .claude/scheduled_tasks.lock
 .claude/launch.json
+
+# Git worktrees live here (see CLAUDE.md, "Worktrees").
+/.worktrees/

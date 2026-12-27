@@ -27,6 +27,21 @@ dotnet test Test/Compiler/NScriptTest/NScriptTest.csproj --filter "FullyQualifie
 
 **NuGet package generation**: Set `<GenerateNScriptPackages>true</GenerateNScriptPackages>` in root `Directory.Build.props`, then build Release. Packages output to `NScriptToolSet/`.
 
+## Worktrees (REQUIRED)
+
+Create every git worktree under `.worktrees/` in the main checkout, never beside the repository or in another shared folder. Git ignores `.worktrees/`.
+
+```bash
+# From the root of the main checkout
+git worktree add -b feature/my-change .worktrees/my-change origin/master
+
+# When the work is merged or abandoned
+git worktree remove .worktrees/my-change
+```
+
+- From inside a worktree, don't nest another one: the first line of `git worktree list` is the main checkout.
+- This also covers temporary worktrees, such as a `master` build to compare against, and worktrees made for sub-agents.
+
 ## Compiler Pipeline (Critical to Understand)
 
 The compilation is a **two-stage process with an assembly as the handoff artifact**:
