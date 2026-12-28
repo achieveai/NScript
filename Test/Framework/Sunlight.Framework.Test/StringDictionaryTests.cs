@@ -84,6 +84,7 @@ namespace Sunlight.Framework.Test
 
             dict["toString"] = 42;
             dict.Clear();
+            assert.IsTrue(HasNullPrototypeBacking(dict), "Clear restores a null-prototype backing object (not {})");
             assert.StrictEqual(dict.Count, 0, "Clear resets Count");
             assert.IsFalse(dict.ContainsKey("toString"), "Clear removes prototype-named keys too");
             assert.IsFalse(dict.Remove("constructor"), "Remove after Clear returns false");
@@ -95,6 +96,7 @@ namespace Sunlight.Framework.Test
             assert.StrictEqual(dict.Count, 1, "indexer __proto__ after Clear sets Count 1");
 
             dict.Clear();
+            assert.IsTrue(HasNullPrototypeBacking(dict), "second Clear also restores a null-prototype backing object");
             dict.Add("constructor", 88);
             assert.IsTrue(dict.ContainsKey("constructor"), "Add constructor after Clear creates own key");
             assert.StrictEqual(dict["constructor"], 88, "Add constructor after Clear reads back 88");
@@ -180,5 +182,8 @@ namespace Sunlight.Framework.Test
 
         [Script("var o = { x: 11 }; @:Object.defineProperty(o, 'locked', { value: 7, writable: true, enumerable: true, configurable: false }); return o;")]
         private static extern Object MakeObjectWithLockedKey();
+
+        [Script("return @:Object.getPrototypeOf(d.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict}) === null;")]
+        private static extern bool HasNullPrototypeBacking(StringDictionary<int> d);
     }
 }
