@@ -45,8 +45,14 @@ namespace System.Collections.Generic
             [Script(@"
                 var d = this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict};
                 if (!@:Object.prototype.hasOwnProperty.call(d, index))
+                {
+                    @:Object.defineProperty(d, index, { value: value, writable: true, enumerable: true, configurable: true });
                     this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::count}++;
-                d[index] = value;
+                }
+                else
+                {
+                    d[index] = value;
+                }
             ")]
             set;
         }
@@ -75,8 +81,8 @@ namespace System.Collections.Generic
             var d = this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict};
             if (@:Object.prototype.hasOwnProperty.call(d, key))
                 throw new @{[mscorlib]System.Exception}(""key already exists"");
+            @:Object.defineProperty(d, key, { value: value, writable: true, enumerable: true, configurable: true });
             this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::count}++;
-            d[key] = value;
         ")]
         public extern void Add(string key, TValue value);
 
@@ -86,6 +92,9 @@ namespace System.Collections.Generic
         [Script(@"
             var d = this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict};
             if (!@:Object.prototype.hasOwnProperty.call(d, key))
+                return false;
+            var desc = @:Object.getOwnPropertyDescriptor(d, key);
+            if (!desc || !desc.configurable)
                 return false;
             delete d[key];
             this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::count}--;
@@ -142,8 +151,7 @@ namespace System.Collections.Generic
         {
             if (this.Contains(item))
             {
-                this.Remove(item.Key);
-                return true;
+                return this.Remove(item.Key);
             }
 
             return false;

@@ -35,6 +35,7 @@ namespace NScript.Converter.Test.JsExecutionTests
                     "chain 7 7 7",
                     "indexer 9 11 11 11",
                     "refindex true true 42",
+                    "strdict true true true 88 1",
                     "static 13 13",
                     "string new new",
                     "compound 13 15 6 6 14 14",
@@ -124,6 +125,13 @@ public static class Program
         item.P = 42;
         Box x = holder.Next = item;
         WriteLine(""refindex "" + Object.ReferenceEquals(x, holder.Next) + "" "" + Object.ReferenceEquals(x, item) + "" "" + holder.Next.P);
+
+        var sd = new StringDictionary<Box>();
+        Box sb1 = new Box(); sb1.P = 77;
+        Box sb2 = new Box(); sb2.P = 88;
+        Box sr1 = (sd[""slot""] = sb1);
+        Box sr2 = (sd[""slot""] = sb2);
+        WriteLine(""strdict "" + Object.ReferenceEquals(sr1, sb1) + "" "" + Object.ReferenceEquals(sr2, sb2) + "" "" + Object.ReferenceEquals(sd[""slot""], sb2) + "" "" + sd[""slot""].P + "" "" + sd.Count);
 
         int s = Box.SP = 13;
         Box.SP = Box.SP;

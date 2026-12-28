@@ -36,6 +36,14 @@ namespace Sunlight.Framework.Test
                 assert.StrictEqual(binary.Size, 5, "binary blob size equals decoded byte count");
                 assert.StrictEqual(binary.Type, "application/octet-stream", "binary content type");
 
+                Uint8Array bytes = await ReadBytesAsync(binary);
+                assert.StrictEqual(bytes.Length, 5, "binary buffer has 5 bytes");
+                assert.StrictEqual(bytes[0], (byte)0, "byte 0 == 0x00");
+                assert.StrictEqual(bytes[1], (byte)255, "byte 1 == 0xFF");
+                assert.StrictEqual(bytes[2], (byte)128, "byte 2 == 0x80");
+                assert.StrictEqual(bytes[3], (byte)7, "byte 3 == 0x07");
+                assert.StrictEqual(bytes[4], (byte)200, "byte 4 == 0xC8");
+
                 // Default contentType and empty payload.
                 var empty = Blob.FromBase64String("");
                 assert.StrictEqual(empty.Size, 0, "empty base64 gives a 0-byte blob");
@@ -46,6 +54,9 @@ namespace Sunlight.Framework.Test
                 assert.StrictEqual(await single.Text(), "A", "single byte decodes to 'A'");
             });
         }
+
+        [Script("return blob.arrayBuffer().then(function(buf) { return new @:Uint8Array(buf); });")]
+        private static extern Task<Uint8Array> ReadBytesAsync(Blob blob);
 
         private static async void Run(AsyncTestFinisher finisher, Func<Task> body)
         {
