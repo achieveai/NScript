@@ -54,9 +54,10 @@ namespace System.Web
 
         public static Blob FromBase64String(string base64Data, string contentType = "")
         {
-
+            // Blob(parts) expects an array of parts: passing a Uint8Array directly iterates its
+            // bytes and turns each byte into decimal text instead of binary (#311).
             return new Blob(
-                (NativeArray)(object)Blob.ArrayFromBase64String(base64Data),
+                NativeArray.GetNativeArray(new Uint8Array[] { Blob.ArrayFromBase64String(base64Data) }),
                 new BlobCreateOptions{ Type= contentType });
         }
 

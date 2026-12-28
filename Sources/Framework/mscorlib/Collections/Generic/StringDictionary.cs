@@ -19,7 +19,7 @@ namespace System.Collections.Generic
 
         public StringDictionary()
         {
-            this.innerDict = new Object();
+            this.innerDict = CreateInnerDict();
         }
 
         public StringDictionary(Object innerDict)
@@ -28,18 +28,31 @@ namespace System.Collections.Generic
             this.count = this.ComputeCount();
         }
 
+        // Null-prototype backing object so keys like "__proto__" or "constructor" never hit
+        // Object.prototype, and membership checks below only count own entries (#308).
+        [Script("return @:Object.create(null);")]
+        private static extern Object CreateInnerDict();
+
         public extern TValue this[string index]
         {
             [Script(@"
-                if (!(index in this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict}))
+                var d = this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict};
+                if (!@:Object.prototype.hasOwnProperty.call(d, index))
                     throw new @{[mscorlib]System.Exception}(""Key not found"");
-                return this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict}[index];")]
+                return d[index];")]
             get;
 
             [Script(@"
-                if (!(index in this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict}))
+                var d = this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict};
+                if (!@:Object.prototype.hasOwnProperty.call(d, index))
+                {
+                    @:Object.defineProperty(d, index, { value: value, writable: true, enumerable: true, configurable: true });
                     this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::count}++;
-                this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict}[index] = value;
+                }
+                else
+                {
+                    d[index] = value;
+                }
             ")]
             set;
         }
@@ -65,20 +78,27 @@ namespace System.Collections.Generic
         }
 
         [Script(@"
-            if (key in this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict})
+            var d = this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict};
+            if (@:Object.prototype.hasOwnProperty.call(d, key))
                 throw new @{[mscorlib]System.Exception}(""key already exists"");
+            @:Object.defineProperty(d, key, { value: value, writable: true, enumerable: true, configurable: true });
             this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::count}++;
-            this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict}[key] = value;
         ")]
         public extern void Add(string key, TValue value);
 
-        [Script(@"return key in this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict};")]
+        [Script(@"return @:Object.prototype.hasOwnProperty.call(this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict}, key);")]
         public extern bool ContainsKey(string key);
 
         [Script(@"
-            var rv = delete this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict}[key];
-            if (rv) this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::count}--;
-            return rv;")]
+            var d = this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::innerDict};
+            if (!@:Object.prototype.hasOwnProperty.call(d, key))
+                return false;
+            var desc = @:Object.getOwnPropertyDescriptor(d, key);
+            if (!desc || !desc.configurable)
+                return false;
+            delete d[key];
+            this.@{[mscorlib]System.Collections.Generic.StringDictionary`1::count}--;
+            return true;")]
         public extern bool Remove(string key);
 
         public bool TryGetValue(string key, out TValue value)
@@ -100,7 +120,7 @@ namespace System.Collections.Generic
 
         public void Clear()
         {
-            this.innerDict = new object();
+            this.innerDict = CreateInnerDict();
             this.count = 0;
         }
 
@@ -131,8 +151,7 @@ namespace System.Collections.Generic
         {
             if (this.Contains(item))
             {
-                this.Remove(item.Key);
-                return true;
+                return this.Remove(item.Key);
             }
 
             return false;
