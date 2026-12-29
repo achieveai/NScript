@@ -72,7 +72,8 @@ namespace Sunlight.Framework.Test
                     assert.IsTrue(IsTriple<string, int, Third>(MakeTriple<string, int, Third>()), "the last argument's is");
                 }
 
-                assert.IsTrue(secondToken != null || thirdToken != null, "at least one fixture id was installable on Object.prototype");
+                assert.IsTrue(secondToken != null, "the second-argument fixture id was installable on Object.prototype");
+                assert.IsTrue(thirdToken != null, "the last-argument fixture id was installable on Object.prototype");
             }
             finally
             {
