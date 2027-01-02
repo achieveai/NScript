@@ -215,6 +215,17 @@ namespace NScript.JSParser.Test
             JSParserAndGeneratorHelper.ParseAndGenerateTest(body, expected, "b", "a");
         }
 
+        // #272: compact output drops spaces, so digits + dot + toString need grouping to be valid JS.
+        [TestMethod]
+        public void Write_OversizedNumberBeforeMemberDot_IsParenthesizedInCompactMode()
+        {
+            JSParserAndGeneratorHelper.ParseAndGenerateTest(
+                "b = (99999999999999999999).toString();",
+                "b=(99999999999999999999).toString();",
+                true,
+                "b");
+        }
+
         // Minified output must keep a unary + or - apart from a + or - before it:
         // a++a reads as (a++)a. A postfix ++ before a binary + already reads right.
         [DataTestMethod]

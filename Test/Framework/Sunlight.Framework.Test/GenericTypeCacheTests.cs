@@ -35,26 +35,50 @@ namespace Sunlight.Framework.Test
         {
         }
 
+        private class OtherFirst
+        {
+        }
+
         // Minified, a member that NScript puts on Object.prototype can have the same short name as a type's id.
         [Test]
         public static void Member_of_every_object_is_not_taken_for_a_type(Assert assert)
         {
             MakePair<string, int>();
             MakeTriple<string, int, int>();
+            MakeTriple<OtherFirst, int, int>(); // Warm only the parent, never its Second child.
             string second = typeof(Second).TypeId;
             string third = typeof(Third).TypeId;
-            AddToEveryObject(second);
-            AddToEveryObject(third);
+            object secondToken = null;
+            object thirdToken = null;
             try
             {
-                assert.IsTrue(MakePair<string, Second>() is Pair<string, Second>, "the second argument's id is a member of every object");
-                assert.IsTrue(MakeTriple<string, Second, int>() is Triple<string, Second, int>, "the middle argument's is");
-                assert.IsTrue(MakeTriple<string, int, Third>() is Triple<string, int, Third>, "the last argument's is");
+                secondToken = TryAddToEveryObject(second);
+                thirdToken = TryAddToEveryObject(third);
+                if (secondToken != null)
+                {
+                    // Generic helpers leave the challenged closed types cold until these calls.
+                    assert.IsTrue(IsPair<string, Second>(MakePair<string, Second>()), "the second argument's id is a member of every object");
+                    object middle = MakeTriple<string, Second, int>();
+                    assert.IsTrue(IsTriple<string, Second, int>(middle), "the middle argument's is");
+                    assert.IsTrue(MakeTriple<string, Second, int>().GetType() == middle.GetType(),
+                        "and looking the middle one up again finds the type already made");
+                    object otherFirstMiddle = MakeTriple<OtherFirst, Second, int>();
+                    assert.IsTrue(otherFirstMiddle.GetType() != middle.GetType(),
+                        "and a bare middle key must not lend another first argument's type to this one");
+                }
+
+                if (thirdToken != null)
+                {
+                    assert.IsTrue(IsTriple<string, int, Third>(MakeTriple<string, int, Third>()), "the last argument's is");
+                }
+
+                assert.IsTrue(secondToken != null, "the second-argument fixture id was installable on Object.prototype");
+                assert.IsTrue(thirdToken != null, "the last-argument fixture id was installable on Object.prototype");
             }
             finally
             {
-                RemoveFromEveryObject(second);
-                RemoveFromEveryObject(third);
+                RestoreOnEveryObject(thirdToken);
+                RestoreOnEveryObject(secondToken);
             }
         }
 
@@ -82,11 +106,23 @@ namespace Sunlight.Framework.Test
 
         private static bool IsTriple<TFirst, TSecond, TThird>(object value) => value is Triple<TFirst, TSecond, TThird>;
 
-        // Not enumerable, as NScript's own.
-        [Script("@:Object.defineProperty(@:Object.prototype, name, { value: function() { }, configurable: true });")]
-        private static extern void AddToEveryObject(string name);
+        // Installs the bare-name sentinel unless a non-configurable own property forbids it.
+        // Returns an opaque restore token, or null when Object.prototype was left untouched.
+        [Script(@"
+            var desc = @:Object.getOwnPropertyDescriptor(@:Object.prototype, name);
+            if (desc && !desc.configurable) { return null; }
+            @:Object.defineProperty(@:Object.prototype, name, { value: function() { }, configurable: true });
+            return { savedName: name, savedDesc: desc || null };")]
+        private static extern object TryAddToEveryObject(string name);
 
-        [Script("delete @:Object.prototype[name];")]
-        private static extern void RemoveFromEveryObject(string name);
+        // Restores the exact saved own descriptor, or deletes our sentinel if none existed.
+        [Script(@"
+            if (!token) { return; }
+            if (token[""savedDesc""]) {
+                @:Object.defineProperty(@:Object.prototype, token[""savedName""], token[""savedDesc""]);
+            } else {
+                delete @:Object.prototype[token[""savedName""]];
+            }")]
+        private static extern void RestoreOnEveryObject(object token);
     }
 }
